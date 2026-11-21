@@ -266,7 +266,7 @@ public enum WallpaperSkinPreference {
     /// （2026-11-21 人类主人真机点验「Terminal 还太暗了一点」）。这是**观感档位**，
     /// 与 `surfaceOpacity` / `terminalOpacity` 同一类：只影响壁纸皮肤下的取色，不碰调色板本身
     /// （不透明主题与「终端配色」设置仍走原值）。
-    public static let terminalLiftFraction = 0.5
+    public static let terminalLiftFraction = 0.6
 
     /// 开关缺省值：**开**（人类主人 2026-10-16 点名要这两张）。
     public static let defaultEnabled = true
