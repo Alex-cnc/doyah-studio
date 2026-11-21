@@ -590,6 +590,8 @@ struct ConnectionSwitchSheet: View {
 /// 它不跟着重算（父级 `MainWindow` 也不再参与）—— 拖动中变的只有布局，没有重建。
 struct LowerPaneSection<Content: View>: View {
     @EnvironmentObject private var appState: AppState
+    /// 拖动期间要跟终端打一声招呼（冻结网格重排），所以这一层也要拿到它。
+    @EnvironmentObject private var terminal: TerminalModel
 
     /// 上半区（编辑区）。**是值不是闭包**：拖动时这一层重算不带它一起重算。
     let content: Content
@@ -636,8 +638,17 @@ struct LowerPaneSection<Content: View>: View {
                         drag.update(height: appState.lowerPaneHeight,
                                     translation: translation,
                                     available: available)
+                        // 第二根因（2026-11-21 真机点验仍在闪）：终端每帧跟着重排网格 ——
+                        // 一帧一次 SIGWINCH，shell 每帧重画整屏。拖动中冻结网格，只让外框跟手。
+                        terminal.activePane.suspendsGridResize = true
                     },
-                    onEnd: { commitDrag() }
+                    onEnd: {
+                        commitDrag()
+                        // 松手：一次性把网格对齐到真实几何（冻结期间欠下的那次重排在这里补）。
+                        let pane = terminal.activePane
+                        pane.suspendsGridResize = false
+                        pane.onLayoutRequest?()
+                    }
                 )
                 LowerPaneView(tab: appState.selectedTab, isCollapsed: isCollapsed)
                     // 高度提示**由面板自己那一层算**（`LowerPaneSizing`）：

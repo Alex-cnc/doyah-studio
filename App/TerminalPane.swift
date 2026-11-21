@@ -34,6 +34,17 @@ final class TerminalPane: ObservableObject {
 
     /// 屏幕内容变了要让视图重画；由视图注册。
     private var requestRedraw: (() -> Void)?
+
+    /// 拖动下方面板分隔条期间**暂停网格重排**（`FR-STD-WS-TOOL-001` 闪烁的第二根因）。
+    ///
+    /// 为什么不能一帧一重排：`TerminalHostView.layout()` 每次尺寸变化都会
+    /// `runCache.removeAll()` + `resize()` → 给 shell 发 SIGWINCH → shell 重画提示行整屏。
+    /// 拖动是 60–120 帧/秒 ⇒ 观感就是终端内容在闪。拖动中只让**外框**跟手，
+    /// 网格等松手那一刻再一次性对齐。
+    var suspendsGridResize = false
+
+    /// 解除冻结后请视图补一次布局（`TerminalHostView` 那边设成 `needsLayout = true`）。
+    var onLayoutRequest: (() -> Void)?
     private var didStart = false
 
     init(columns: Int = 80, rows: Int = 24, session: TerminalSession? = nil) {

@@ -207,6 +207,10 @@ final class TerminalHostView: NSView, NSMenuItemValidation {
 
     override func layout() {
         super.layout()
+        // 拖动分隔条期间**只跟外框、不重排网格**：每帧 resize 会给 shell 连发 SIGWINCH，
+        // 观感就是终端内容在闪（`FR-STD-WS-TOOL-001` 2026-11-21 真机点验）。
+        // 冻结期间记下「欠一次重排」，松手由 `onLayoutRequest` 补上。
+        if model.suspendsGridResize { return }
         let columns = max(20, Int(bounds.width / cellSize.width))
         let rows = max(4, Int(bounds.height / cellSize.height))
 
@@ -869,6 +873,9 @@ struct TerminalView: NSViewRepresentable {
         view.applyCursor(preference: cursor)
         model.attach { [weak view] in
             view?.needsDisplay = true
+        }
+        model.onLayoutRequest = { [weak view] in
+            view?.needsLayout = true
         }
         return view
     }
