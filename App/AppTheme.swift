@@ -79,7 +79,13 @@ enum Theme {
         guard let level = WallpaperSkinPreference.activeLevel(theme: designTheme, in: .standard) else {
             return base
         }
-        return base.withAlphaComponent(level.terminalOpacity)
+        // 压在照片上要**提一档亮度**：终端调色板的 `background` 是按"纯深色屏"调的（#14171E），
+        // 直接半透明压在照片上就是一整块黑洞（2026-11-21 人类主人：「Terminal 还太暗了一点」）。
+        // 朝当前主题的 `panel` 混一档 —— 仍在深色家族里，只是不再死黑；倍率是**观感档位**，
+        // 要调就调这一个数（终端调色板本身不动：它还要服务不透明主题与「终端配色」设置）。
+        let lift = CGFloat(WallpaperSkinPreference.terminalLiftFraction)
+        let lifted = base.blended(withFraction: lift, of: nsColor(Surface.panel.color(in: designTheme))) ?? base
+        return lifted.withAlphaComponent(level.terminalOpacity)
     }
 
     /// **不透视**的表面色（令牌原值，永远满不透明）。

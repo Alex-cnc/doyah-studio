@@ -260,6 +260,14 @@ public enum WallpaperSkinPreference {
     /// 档位的落盘键前缀（按主题分开存：切主题不会把另一张的档位带过去）。
     public static let strengthKeyPrefix = "ui.wallpaperStrength."
 
+    /// 壁纸皮肤下终端底色的**提亮倍率**（0 = 不动，1 = 完全等于 `panel`）。
+    ///
+    /// 由头：终端调色板的 `background` 是按纯深色屏调的，半透明压在照片上是一整块黑洞
+    /// （2026-11-21 人类主人真机点验「Terminal 还太暗了一点」）。这是**观感档位**，
+    /// 与 `surfaceOpacity` / `terminalOpacity` 同一类：只影响壁纸皮肤下的取色，不碰调色板本身
+    /// （不透明主题与「终端配色」设置仍走原值）。
+    public static let terminalLiftFraction = 0.5
+
     /// 开关缺省值：**开**（人类主人 2026-10-16 点名要这两张）。
     public static let defaultEnabled = true
 
