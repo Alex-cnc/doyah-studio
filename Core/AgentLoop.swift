@@ -635,6 +635,8 @@ public struct AgentLoop: Sendable {
         var foldedSoFar = 0
         /// 空跳（既不回正文也不调工具）已经催过几次 —— 只催一次，催完还空就如实收尾。
         var hollowRetries = 0
+        /// **「只说不做」补催过几次**（`AgentPromiseWithoutAction`）：整轮只催一次。
+        var promiseRetries = 0
         // **`FR-AI-31` ② 的证据台账**：本次运行里工具层**真的**产出了什么（写盘 / 改文件 / 命令 / 读过）。
         // 只进不出 —— 模型引用得对它才算数（见 `AgentCompletionVerifier`）。
         var evidence: [AgentCompletionEvidence] = []
@@ -1099,6 +1101,33 @@ public struct AgentLoop: Sendable {
                 （系统提示）上一跳你没有返回任何正文，也没有调用工具。\(hopFinishReason.map { "端点给的结束原因：\($0)。" } ?? "")
                 请直接用**文字**给出结论（做了什么、结果如何）；若还需要工具，就继续调用工具。
                 """)
+                continue
+            }
+
+            // **只说不做兜底**（2026-11-21 真机 QQ）：模型连着几轮回「我现在跑一次」，
+            // 但一次工具都没调 —— 循环层若把它当「答完了」，用户只能自己重复问。
+            // 判据口在 Core（`AgentPromiseWithoutAction`，带负例），这里只负责催一次。
+            if promiseRetries < 1,
+               steps < limits.maxSteps,
+               AgentPromiseWithoutAction.shouldNudge(text: text,
+                                                     calledToolsThisHop: !invocations.isEmpty,
+                                                     calledToolsThisRun: !executed.isEmpty) {
+                promiseRetries += 1
+                recordTurn(context: context, kind: .approval, role: "system",
+                           text: "promiseWithoutAction · 整轮零工具调用但正文在承诺动手", at: startedAt)
+                await audit?.record(AgentActionRecord.makeModelCall(
+                    requestSummary: "promiseWithoutAction",
+                    model: request.model,
+                    durationMilliseconds: nil,
+                    outcome: .failed,
+                    detail: "promiseWithoutAction · 补催一次",
+                    endpoint: OpenAICompatibleClient.chatCompletionsURL(from: request.endpoint).absoluteString,
+                    usage: nil,
+                    sessionID: context.sessionID,
+                    hopIndex: steps - 1,
+                    chainID: context.chainID,
+                    at: startedAt))
+                observations.append(AgentPromiseWithoutAction.nudge)
                 continue
             }
 
