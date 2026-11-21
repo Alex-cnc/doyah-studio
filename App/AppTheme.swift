@@ -43,6 +43,24 @@ enum Theme {
         return opaqueSurface(surface).opacity(level.opacity(of: surface))
     }
 
+    /// **半透明表面色的 NSColor 版**（AppKit 视图专用：`NSTextView` / `NSTableView` / 自绘 `NSView`）。
+    ///
+    /// 为什么必须有这一件（2026-11-21 人类主人真机点验）：「数据库查询界面和 Terminal 的界面
+    /// 都是黑色的」，而侧栏能透出壁纸。根因在**两条取色通道不等价**：
+    /// `Theme.surface(_:)` 在壁纸皮肤下按值表半透明（SwiftUI 那一侧对了），
+    /// 而 AppKit 那一侧一直写 `Theme.nsColor(Surface.content)` —— 那个永远满不透明，
+    /// 于是编辑区 / 结果表 / 终端把壁纸整块挡死。
+    ///
+    /// 口径与 `surface(_:)` **完全同一条**：`activeLevel` 说话、值表说话，视图不自己写 alpha
+    /// （否则「哪个主题更透」就有两处口径）。
+    static func nsSurfaceColor(_ surface: Surface) -> NSColor {
+        let base = nsColor(surface.color(in: designTheme))
+        guard let level = WallpaperSkinPreference.activeLevel(theme: designTheme, in: .standard) else {
+            return base
+        }
+        return base.withAlphaComponent(level.opacity(of: surface))
+    }
+
     /// **浮层衬底（paper）**：主题自身的面板色，**刻意不走壁纸半透明**。
     ///
     /// 为什么单开一个入口：`surface(_:)` 在壁纸皮肤（如「深空苍穹」）下会按值表**故意半透明**，

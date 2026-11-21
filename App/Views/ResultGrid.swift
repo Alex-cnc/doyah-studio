@@ -105,7 +105,7 @@ struct ResultGrid: NSViewRepresentable {
         tableView.intercellSpacing = NSSize(width: Spacing.m, height: 0)
         tableView.gridStyleMask = []
         tableView.usesAlternatingRowBackgroundColors = false
-        tableView.backgroundColor = Theme.nsColor(Surface.content)
+        tableView.backgroundColor = Theme.nsSurfaceColor(Surface.content)
         tableView.style = .plain
         // 表头点击要认「点的是哪一列、有没有按 Shift」：交给 `SortableHeaderView` 自己记，
         // 不能事后读 `sortDescriptors.first`（Shift 加次要键时第一个还是老主键）。
@@ -705,7 +705,7 @@ private final class ResultRowView: NSTableRowView {
     var rowIndex: Int = 0
 
     override func drawBackground(in dirtyRect: NSRect) {
-        Theme.nsColor(Surface.content).setFill()
+        Theme.nsSurfaceColor(Surface.content).setFill()
         bounds.fill()
 
         // 斑马纹：极淡（透明度取自 `Overlay.Zebra`），只在长表里帮助横向追行

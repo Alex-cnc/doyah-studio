@@ -234,8 +234,14 @@ final class TerminalHostView: NSView, NSMenuItemValidation {
     // MARK: 绘制
 
     override func draw(_ dirtyRect: NSRect) {
-        Theme.nsColor(palette.background).setFill()
-        bounds.fill()
+        // 壁纸皮肤下**不在这里铺底色**：`layer.backgroundColor` 已经是带值表透明度的同一色，
+        // 再在这层用实色铺一遍等于把两层复合（0.8 → ≈0.96）—— 壁纸又被挡死。
+        // 不透明主题（`alpha == 1`）逐像素与旧观感一致。
+        let background = Theme.terminalBackground(palette)
+        if background.alphaComponent >= 0.999 {
+            background.setFill()
+            bounds.fill()
+        }
 
         let lines = model.displayLines()
         for (rowIndex, cells) in lines.enumerated() {

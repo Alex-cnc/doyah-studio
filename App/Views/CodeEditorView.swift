@@ -86,7 +86,7 @@ struct CodeEditorView: NSViewRepresentable {
         textView.allowsUndo = true
         textView.font = Self.baseFont
         textView.textColor = Theme.nsColor(TextTone.primary)
-        textView.backgroundColor = Theme.nsColor(Surface.content)
+        textView.backgroundColor = Theme.nsSurfaceColor(Surface.content)
         textView.insertionPointColor = Theme.nsColor(TextTone.primary)
         textView.drawsBackground = true
         // 代码里不要"智能"替换：把 `"` 换成 `"`、把 `--` 换成 `—` 会直接改坏代码。

@@ -85,7 +85,7 @@ struct SQLEditorView: NSViewRepresentable {
         // 配色差很大」的整改方向）：行号列画的是 `Surface.panel`，正文底色若还是系统
         // `textBackgroundColor`，两者会在列的接缝处对不上。
         textView.textColor = Theme.nsColor(TextTone.primary)
-        textView.backgroundColor = Theme.nsColor(Surface.content)
+        textView.backgroundColor = Theme.nsSurfaceColor(Surface.content)
         textView.drawsBackground = true
         textView.isAutomaticQuoteSubstitutionEnabled = false
         textView.isAutomaticDashSubstitutionEnabled = false
