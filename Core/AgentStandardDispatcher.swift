@@ -295,9 +295,10 @@ public struct AgentStandardDispatcher: AgentToolDispatcher {
             // 第二批：**登记在册但未启用** —— 如实拒，不假装能做。
             return .refused(.unregistered, detail: definition.capability.rawValue)
 
-        case .dispatchSubtasks:
-            // 派子代理是**异步**的（要真起子循环），由 `AgentLoop` 自己认领；
-            // 走到分发器来说明调用方绕过了循环 —— 如实拒，不假装派过。
+        case .dispatchSubtasks, .taskList:
+            // 两件都由 `AgentLoop` 自己认领：派子代理是**异步**的（要真起子循环），
+            // 登记业务步骤清单只写本会话内存。走到分发器来说明调用方绕过了循环 ——
+            // 如实拒，不假装做过。
             return .refused(.unavailable, detail: "handled-by-loop")
 
         case .mcpTool:

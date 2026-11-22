@@ -68,13 +68,11 @@ final class AgentChatCompactionProbeTests: XCTestCase {
     }
 
     /// 「This task」面板的夹具：**子任务行**（2026-11-22 起面板的数据源，不再是工具步）。
-    private func subtasks(_ count: Int) -> [AgentSubtaskRow] {
+    private func items(_ count: Int) -> [AgentTaskPanelItem] {
         (0..<count).map { index in
-            AgentSubtaskRow(id: "s\(index + 1)",
-                            goal: "子任务 \(index + 1)：清掉 src/A\(index + 1).swift 的 TODO",
-                            delegatedAtStep: index,
-                            eventCount: 3,
-                            status: index == count - 1 ? .running : .completed)
+            AgentTaskPanelItem(id: "t\(index + 1)",
+                               title: "第 \(index + 1) 步：清掉 src/A\(index + 1).swift 的 TODO",
+                               state: index == count - 1 ? .active : .done)
         }
     }
 
@@ -143,7 +141,7 @@ final class AgentChatCompactionProbeTests: XCTestCase {
 
     @MainActor
     private func panelHeight(stepCount: Int, expanded: Bool) -> CGFloat {
-        let panel = AgentStepListPanel(subtasks: subtasks(stepCount),
+        let panel = AgentStepListPanel(items: items(stepCount),
                                        isRunning: true,
                                        elapsedSeconds: 12.3,
                                        expanded: .constant(expanded))

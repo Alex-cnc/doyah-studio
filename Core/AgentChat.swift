@@ -303,6 +303,8 @@ public struct AgentChatState: Equatable, Sendable {
     /// 与 `steps` 的分工（2026-11-22 人类主人定）：`steps` = 每一跳里调过哪些工具（过程读数，
     /// 归过程块的「Tool calls」）；`subtasks` = 派出去的子任务（面板只统计这个）。
     public var subtasks: [AgentSubtaskRow] = []
+    /// **业务步骤清单**（`update_tasks` 登记；空 = 面板整块不画）。
+    public var taskRows: [AgentTaskItem] = []
     /// 本轮**步数预算**（表头计数器的**分母**）：循环真正执行的那一份上限，一轮之内是常量。
     ///
     /// 为什么要存成一个字段而不是在视图里现算：旧实现的分母是 `steps.count`（本次运行已产生的步数）
@@ -347,12 +349,14 @@ public struct AgentChatState: Equatable, Sendable {
 
     public init(messages: [AgentChatMessage] = [], cards: [AgentToolCard] = [],
                 steps: [AgentChatStep] = [], subtasks: [AgentSubtaskRow] = [],
+                taskRows: [AgentTaskItem] = [],
                 endpoint: AgentChatEndpointState = .notConfigured, isRunning: Bool = false,
                 grants: Set<String> = []) {
         self.messages = messages
         self.cards = cards
         self.steps = steps
         self.subtasks = subtasks
+        self.taskRows = taskRows
         self.endpoint = endpoint
         self.isRunning = isRunning
         self.grants = grants
@@ -471,6 +475,7 @@ public struct AgentChatState: Equatable, Sendable {
         cards.removeAll()
         steps.removeAll()
         subtasks.removeAll()
+        taskRows.removeAll()
         currentAction = nil
         contextCompression = nil
         resumeReading = nil
@@ -487,6 +492,12 @@ public struct AgentChatState: Equatable, Sendable {
     public mutating func applySubtaskRows(_ rows: [AgentSubtaskRow]) {
         guard rows != subtasks else { return }
         subtasks = rows
+    }
+
+    /// 刷新业务步骤清单（`update_tasks` 的落点）。
+    public mutating func applyTaskRows(_ rows: [AgentTaskItem]) {
+        guard rows != taskRows else { return }
+        taskRows = rows
     }
 
     public mutating func apply(_ event: AgentLoopEvent) {

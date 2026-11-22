@@ -1105,7 +1105,7 @@ struct AgentChatView: View {
     /// 「Tool calls」里；没有拆解 ⇒ 这块整块不画。
     @ViewBuilder
     private var taskList: some View {
-        AgentStepListPanel(subtasks: model.subtasks,
+        AgentStepListPanel(items: model.taskPanelItems,
                            isRunning: model.isRunning,
                            elapsedSeconds: model.lastElapsedSeconds,
                            expanded: $stepsExpanded)

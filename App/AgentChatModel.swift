@@ -591,6 +591,15 @@ final class AgentChatModel: ObservableObject, AgentLoopObserver {
 
     /// 拆解出来的子任务清单（`This task` 面板）。**不含工具步**。
     var subtasks: [AgentSubtaskRow] { state.subtasks }
+
+    /// 「本次任务」面板要画的行：**业务步骤清单优先**（`update_tasks`），
+    /// 没登记才退回派出去的子任务。两者都空 ⇒ 面板整块不画。
+    var taskPanelItems: [AgentTaskPanelItem] {
+        if !state.taskRows.isEmpty {
+            return state.taskRows.map(AgentTaskPanelItem.init(item:))
+        }
+        return state.subtasks.map(AgentTaskPanelItem.init(row:))
+    }
     var isRunning: Bool { state.isRunning }
 
     /// 排队中的提问（`/queue` 的同义物）。**归客户端所有**：循环不知道它存在，
@@ -1551,6 +1560,7 @@ final class AgentChatModel: ObservableObject, AgentLoopObserver {
     private func refreshSubtaskRows() {
         guard let loop = runningLoop else { return }
         state.applySubtaskRows(loop.subtaskRows)
+        state.applyTaskRows(loop.taskRows)
     }
 
     func observe(_ event: AgentLoopEvent) async {

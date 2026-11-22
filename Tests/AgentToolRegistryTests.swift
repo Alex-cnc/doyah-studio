@@ -9,7 +9,7 @@ final class AgentToolRegistryTests: XCTestCase {
     // MARK: - ② 每条声明字段齐全，且**指纹随 schema 变化而变**
 
     func testEveryEntryCarriesAllDeclaredFieldsAndAFingerprintThatTracksTheSchema() {
-        XCTAssertEqual(registry.definitions.count, 11, "标准表 = MVP 十件（含 2026-10-31 联网 `web_search` 与启用的 `fetch_url`）+ 第二批一件（`read_notes`，如实登记，不写成已做）")
+        XCTAssertEqual(registry.definitions.count, 12, "标准表 = MVP 十件（含 2026-10-31 联网 `web_search` 与启用的 `fetch_url`）+ 第二批一件（`read_notes`）+ 2026-11-22 的 `update_tasks`（业务步骤清单）")
         for definition in registry.definitions {
             XCTAssertFalse(definition.name.isEmpty, "name 不许空")
             XCTAssertFalse(definition.summary.isEmpty, "summary 不许空")
@@ -48,12 +48,12 @@ final class AgentToolRegistryTests: XCTestCase {
 
     func testInjectedToolsEqualTheEnabledEntriesExactly() {
         let enabled = registry.enabledDefinitions
-        XCTAssertEqual(enabled.count, 10, "MVP 十件 —— 含 2026-10-16 增的 `edit_file`、2026-10-27 增的 `dispatch_subtasks`、2026-10-31 联网的 `web_search` 与启用的 `fetch_url`（第二批只剩 `read_notes`）")
+        XCTAssertEqual(enabled.count, 11, "MVP 十件 —— 含 2026-10-16 增的 `edit_file`、2026-10-27 增的 `dispatch_subtasks`、2026-10-31 联网的 `web_search` 与启用的 `fetch_url`、2026-11-22 增的 `update_tasks`（第二批只剩 `read_notes`）")
         XCTAssertEqual(registry.enabledTools.map(\.name), enabled.map(\.name), "一条不多、一条不少，顺序也一致")
 
         // 与 `LLMRequest` 那条通道接得上：工具名与 schema 原样进 payload
         let tools = registry.enabledTools
-        XCTAssertEqual(Set(tools.map(\.name)), Set(["read_file", "list_dir", "search", "query_db", "write_file", "edit_file", "run_command", "dispatch_subtasks", "web_search", "fetch_url"]))
+        XCTAssertEqual(Set(tools.map(\.name)), Set(["read_file", "list_dir", "search", "query_db", "write_file", "edit_file", "run_command", "dispatch_subtasks", "web_search", "fetch_url", "update_tasks"]))
         let request = LLMRequest(endpoint: URL(string: "http://127.0.0.1:11434/v1")!, model: "m",
                                  systemPrompt: "s", userPrompt: "u", tools: tools, toolChoice: .automatic, stream: true)
         let body = try? OpenAICompatibleClient.makeBody(request)

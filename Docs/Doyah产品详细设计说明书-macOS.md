@@ -1209,11 +1209,13 @@
 
 主人原话：「这个 task 的原意我是想在 Agent 具备子任务派发能力之后在这里统计**已拆解的任务清单**，现在变成了调用工具的 steps 清单，不是我要的功能了。」
 
-- **数据源只有一处**：`AgentLoop.subtaskRows` ← 委派账 `AgentSubtaskLedger.rows`（派出去那一刻立一条，执行器跑完把结局写回 `status`）。`running` = 派出未回报，其余七档映射子任务结局（`completed` / `partial` / `failed` / `timedOut` / `skipped` / `needsApproval`）。
+- **数据源（优先级二选一）**：① **`update_tasks` 工具登记的业务步骤清单**（`Core/AgentTaskList.swift` → `AgentTaskListStore` → `AgentLoop.taskRows`，`pending` / `active` / `done` / `blocked` 四档，每次**全量覆盖**）；② 没登记时退回 `AgentLoop.subtaskRows` ← 委派账 `AgentSubtaskLedger.rows`（派出去那一刻立一条，执行器跑完把结局写回 `status`，`running` = 派出未回报）。
+- **不需要拆分就没有这块面板**：`update_tasks` 的工具说明里写死「只在确实要把活拆成几步时调；不需要拆分、一次就能做完就别调」；两者都空 ⇒ 面板整块不画。
+- **一条必须是业务含义**（「定位对话区正文的渲染入口」），**不是** `read_file` / `list_dir` 这种工具调用 —— 面板声明里写死这条，判据按解析结果咬。
 - **一行 = 子任务目标 + 状态字形**（`◐ ✓ ~ ✗ ⏱ – !`，等宽文字、不用 SF Symbol）；主循环自己那一路（`origin == .mainLoop`）**不进清单**。
 - **清单为空整块不画**（没有拆解就没有这张表）；工具步不在这里 —— 它在上一行的「工具调用块」。
 - **高度按实际条数算**（`collapsedContentHeight`）：1 条就 1 行高，不再钉死「2 行 + 内边距」（同一批修掉「只有 1 步也留一行空白」）。
-- 判据：`Tests/AgentSubtaskRowsTests`（3 例：派出即 `running` / 回报改状态 / 主循环不入清单）。
+- 判据：`Tests/AgentTaskListTests`（4 例：数组 / 字符串两种参数形状 · 空清单与坏条目如实拒 · 全量覆盖）+ `Tests/AgentSubtaskRowsTests`（3 例：派出即 `running` / 回报改状态 / 主循环不入清单）；工具表条数判据同步 11 → 12（`AgentToolRegistryTests`）。
 
 **台账为什么折成一行、而不是删掉**：claims 是**审计台账**（每条 = 「这句话我有没有依据」，`FR-AGT-QUAL-VERIFY-003/004`），**不是阅读内容**。删掉等于把「凭什么」丢了；全展等于把台账糊在结论上。折成一行 + 记账可展开，是这一条要求的形状。
 

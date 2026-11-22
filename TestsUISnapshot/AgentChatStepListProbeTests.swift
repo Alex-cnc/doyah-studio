@@ -58,13 +58,11 @@ final class AgentChatStepListProbeTests: XCTestCase {
     }
 
     /// 「This task」面板的夹具：**子任务行**（2026-11-22 起面板的数据源，不再是工具步）。
-    private func subtasks(_ count: Int) -> [AgentSubtaskRow] {
+    private func items(_ count: Int) -> [AgentTaskPanelItem] {
         (0..<count).map { index in
-            AgentSubtaskRow(id: "s\(index + 1)",
-                            goal: "子任务 \(index + 1)：清掉 src/A\(index + 1).swift 的 TODO",
-                            delegatedAtStep: index,
-                            eventCount: 3,
-                            status: index == count - 1 ? .running : .completed)
+            AgentTaskPanelItem(id: "t\(index + 1)",
+                               title: "第 \(index + 1) 步：清掉 src/A\(index + 1).swift 的 TODO",
+                               state: index == count - 1 ? .active : .done)
         }
     }
 
@@ -75,7 +73,7 @@ final class AgentChatStepListProbeTests: XCTestCase {
             .init(role: .assistant, text: "先扫一遍。")
         ],
                        steps: steps(stepCount),
-                       subtasks: subtasks(stepCount),
+                       subtasks: [], taskRows: [AgentTaskItem(id: "t1", title: "定位渲染入口", status: .active)],
                        endpoint: .ready(model: "deepseek-v4-flash", endpoint: "api.deepseek.com"),
                        isRunning: true)
     }
@@ -86,7 +84,7 @@ final class AgentChatStepListProbeTests: XCTestCase {
     /// SwiftUI 自己排出来的高度 —— 没有上限时它等于「步数 × 行高」，有上限时被钉在 `maxHeight`。
     @MainActor
     private func panelFittingHeight(stepCount: Int) -> CGFloat {
-        let panel = AgentStepListPanel(subtasks: subtasks(stepCount),
+        let panel = AgentStepListPanel(items: items(stepCount),
                                        isRunning: true,
                                        elapsedSeconds: 12.3,
                                        expanded: .constant(true))

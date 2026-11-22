@@ -35,6 +35,11 @@ public enum AgentToolCapability: String, Codable, Equatable, Sendable, CaseItera
     /// 由 `AgentSubagentExecutor` 并行跑、主控只收带来源的摘要。
     /// 等级按**执行**算（子代理会写、会跑命令），审批同样逐次要。
     case dispatchSubtasks
+    /// **登记本次任务的业务步骤清单**（「本次任务」面板的数据源，2026-11-22）。
+    ///
+    /// 与 `dispatchSubtasks` 分开：拆不拆分是 Agent 自己的判断 —— 不拆就不登记，面板整块不画。
+    /// 等级按**只读**算：它只写本会话内存里的清单，不碰文件、不碰外部状态。
+    case taskList
 }
 
 /// 交付阶段：MVP 六件 / 第二批（`FR-AI-20` ⑥ 要求如实登记，不许写成已做）。
@@ -226,6 +231,19 @@ public struct AgentToolRegistry: Sendable {
                                 parameters: ["tasks": "string"],
                                 required: ["tasks"],
                                 level: .executable, approval: .required),
+            // **业务步骤清单**（2026-11-22 人类主人）：面板只统计「有业务含义的子任务」，
+            // 不是 `read_file` 这种工具调用。**不需要拆分就别调** —— 不调就没有这块面板。
+            AgentToolDefinition(name: "update_tasks",
+                                summary: "登记/更新本次任务的**业务步骤清单**（一条 = 一件有业务含义的活，"
+                                    + "例如「定位对话区正文的渲染入口」，**不是** read_file / list_dir 这种工具调用）。"
+                                    + "**只在确实要把活拆成几步时调**；不需要拆分、一次就能做完就别调。"
+                                    + "每次给**全量**（这份清单的当前全貌，不是增量）。"
+                                    + "参数 tasks 是 JSON 数组字符串，每项 {\"title\",\"status\"?}，"
+                                    + "status ∈ pending | active | done | blocked",
+                                capability: .taskList,
+                                parameters: ["tasks": "string"],
+                                required: ["tasks"],
+                                level: .readOnly, approval: .none),
         ])
     }
 

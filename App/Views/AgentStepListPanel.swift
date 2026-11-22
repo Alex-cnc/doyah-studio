@@ -1,7 +1,56 @@
 import SwiftUI
 import DoyahCore
 
-/// 输入框上方的「本次任务」面板 = **拆解出来的子任务清单**。
+/// 面板的一行（把两个来源统一成一种形状再画）。
+///
+/// 来源二选一：
+/// · `update_tasks` 登记的业务步骤清单（**首选** —— 人类主人要的就是这个）；
+/// · 没有登记时退回 `dispatch_subtasks` 派出去的子任务（也是业务目标）。
+struct AgentTaskPanelItem: Identifiable, Equatable {
+
+    enum State: Equatable {
+        case pending, active, done, blocked, failed, partial, timedOut, skipped, waitingApproval
+    }
+
+    let id: String
+    let title: String
+    let state: State
+
+    init(id: String, title: String, state: State) {
+        self.id = id
+        self.title = title
+        self.state = state
+    }
+
+    /// `update_tasks` 的一步。
+    init(item: AgentTaskItem) {
+        self.id = item.id
+        self.title = item.title
+        switch item.status {
+        case .pending: state = .pending
+        case .active: state = .active
+        case .done: state = .done
+        case .blocked: state = .blocked
+        }
+    }
+
+    /// 派出去的一路子任务。
+    init(row: AgentSubtaskRow) {
+        self.id = row.id
+        self.title = row.goal.isEmpty ? row.id : row.goal
+        switch row.status {
+        case .running: state = .active
+        case .completed: state = .done
+        case .partial: state = .partial
+        case .failed: state = .failed
+        case .timedOut: state = .timedOut
+        case .skipped: state = .skipped
+        case .needsApproval: state = .waitingApproval
+        }
+    }
+}
+
+/// 输入框上方的「本次任务」面板 = **有业务含义的任务步骤清单**。
 ///
 /// ## 它是什么、不是什么（2026-11-22 人类主人定盘）
 ///
@@ -53,8 +102,8 @@ struct AgentStepListPanel: View {
     }
 
     /// 收起态**真正要画的行**：最多 `collapsedRows` 行（看最后两条）。
-    private var collapsedContent: [AgentSubtaskRow] {
-        Array(subtasks.suffix(Self.collapsedRows))
+    private var collapsedContent: [AgentTaskPanelItem] {
+        Array(items.suffix(Self.collapsedRows))
     }
 
     /// 收起态的**实际高度**：按画出来的行数算（0 行只有表头、1 行只占 1 行高）。
@@ -65,8 +114,8 @@ struct AgentStepListPanel: View {
             + max(0, rows - 1) * Spacing.hair + Spacing.s * 2
     }
 
-    /// 拆解出来的子任务（`AgentLoop.subtaskRows`）。空 ⇒ 整块不画。
-    let subtasks: [AgentSubtaskRow]
+    /// 清单（业务步骤优先，没登记才退回派出去的子任务）。空 ⇒ 整块不画。
+    let items: [AgentTaskPanelItem]
     let isRunning: Bool
     let elapsedSeconds: Double?
     @Binding var expanded: Bool
@@ -74,7 +123,7 @@ struct AgentStepListPanel: View {
     private static let font = Theme.font(.mono)
 
     var body: some View {
-        if !subtasks.isEmpty {
+        if !items.isEmpty {
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 header
                 if expanded {
@@ -100,7 +149,7 @@ struct AgentStepListPanel: View {
                 Text(expanded ? "▾" : "▸")
                     .font(Self.font)
                     .foregroundStyle(Theme.accentColor)
-                Text(L(.agentChatSubtasksTitle, "\(subtasks.count)"))
+                Text(L(.agentChatSubtasksTitle, "\(items.count)"))
                     .font(Self.font)
                     .lineLimit(1)
                 if let seconds = elapsedSeconds {
@@ -111,8 +160,8 @@ struct AgentStepListPanel: View {
                 }
                 Spacer(minLength: 0)
                 // 收起态被截断 ⇒ 如实说还有几条没画（不静默吞掉）。
-                if !expanded, subtasks.count > Self.collapsedRows {
-                    Text("+\(subtasks.count - collapsedContent.count)")
+                if !expanded, items.count > Self.collapsedRows {
+                    Text("+\(items.count - collapsedContent.count)")
                         .font(Self.font)
                         .foregroundStyle(Theme.text(.tertiary))
                         .lineLimit(1)
@@ -145,8 +194,8 @@ struct AgentStepListPanel: View {
     private var expandedRows: some View {
         ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: Spacing.hair) {
-                ForEach(Array(subtasks.enumerated()), id: \.element.id) { index, task in
-                    row(task, isLast: index == subtasks.count - 1)
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, task in
+                    row(task, isLast: index == items.count - 1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -155,17 +204,17 @@ struct AgentStepListPanel: View {
         .frame(maxHeight: Self.maxHeight)
     }
 
-    private func row(_ task: AgentSubtaskRow, isLast: Bool) -> some View {
+    private func row(_ task: AgentTaskPanelItem, isLast: Bool) -> some View {
         HStack(spacing: Spacing.s) {
             // 树轨：TUI 的 `├─` / `└─`
             Text(isLast ? "└─" : "├─")
                 .font(Self.font)
                 .foregroundStyle(Theme.text(.tertiary))
-            Text(mark(for: task.status))
+            Text(mark(for: task.state))
                 .font(Self.font)
-                .foregroundStyle(tint(for: task.status))
+                .foregroundStyle(tint(for: task.state))
             // 一行就是一行：目标再长也只吃这一行的高度（超出截断，不换行长高）。
-            Text(task.goal.isEmpty ? task.id : task.goal)
+            Text(task.title.isEmpty ? task.id : task.title)
                 .font(Self.font)
                 .foregroundStyle(Theme.text(.secondary))
                 .lineLimit(1)
@@ -177,24 +226,26 @@ struct AgentStepListPanel: View {
     }
 
     /// 状态标记（文字，不用 SF Symbol —— §7.9.10 硬规则 ②：一律等宽）。
-    private func mark(for status: AgentSubtaskRunState) -> String {
-        switch status {
-        case .running: return "◐"
-        case .completed: return "✓"
+    private func mark(for state: AgentTaskPanelItem.State) -> String {
+        switch state {
+        case .pending: return "○"
+        case .active: return "◐"
+        case .done: return "✓"
         case .partial: return "~"
         case .failed: return "✗"
+        case .blocked: return "!"
         case .timedOut: return "⏱"
         case .skipped: return "–"
-        case .needsApproval: return "!"
+        case .waitingApproval: return "!"
         }
     }
 
-    private func tint(for status: AgentSubtaskRunState) -> Color {
-        switch status {
-        case .running, .needsApproval: return Theme.accentColor
-        case .completed, .partial: return Theme.text(.secondary)
-        case .failed, .timedOut: return Theme.status(.warning)
-        case .skipped: return Theme.text(.tertiary)
+    private func tint(for state: AgentTaskPanelItem.State) -> Color {
+        switch state {
+        case .active, .waitingApproval: return Theme.accentColor
+        case .done, .partial: return Theme.text(.secondary)
+        case .failed, .timedOut, .blocked: return Theme.status(.warning)
+        case .pending, .skipped: return Theme.text(.tertiary)
         }
     }
 }

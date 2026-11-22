@@ -485,6 +485,14 @@ public struct AgentLoop: Sendable {
     /// 派活时把这一本交给 `AgentLoopSubtaskRunner`，主控/界面只读快照。
     public var subtaskEvents: AgentSubtaskEventStore
 
+    /// **业务步骤清单**（`update_tasks` 的落点；「本次任务」面板的数据源）。
+    public var taskListStore: AgentTaskListStore
+
+    /// 界面读的清单（**空 = 这块面板整块不画**）。
+    public var taskRows: [AgentTaskItem] {
+        taskListStore.snapshot()
+    }
+
     /// **界面读的「This task」行**：本会话派出去的子任务清单（含状态）。
     ///
     /// 口径（2026-11-22 人类主人）：「task 的原意是统计**已拆解的任务清单**，不是调用工具的
@@ -515,7 +523,8 @@ public struct AgentLoop: Sendable {
                 subagentPolicy: AgentSubagentPolicy? = nil,
                 eventOrigin: AgentSubtaskOrigin = .mainLoop,
                 deadline: Date? = nil,
-                subtaskEvents: AgentSubtaskEventStore = AgentSubtaskEventStore()) {
+                subtaskEvents: AgentSubtaskEventStore = AgentSubtaskEventStore(),
+                taskListStore: AgentTaskListStore = AgentTaskListStore()) {
         self.client = client
         self.dispatcher = dispatcher
         self.registry = registry
@@ -538,6 +547,7 @@ public struct AgentLoop: Sendable {
         self.eventOrigin = eventOrigin
         self.deadline = deadline
         self.subtaskEvents = subtaskEvents
+        self.taskListStore = taskListStore
     }
 
     /// 报一条事件 —— **只有这一处**往观察口送，并带上本循环的来源。
@@ -1497,7 +1507,22 @@ public struct AgentLoop: Sendable {
                 var outcome: AgentToolOutcome
                 /// 已经推给界面的那张单（等审批时先推、再等；下方记录分支不要重复推一次）。
                 var approvalAnnounced: String?
-                if definition.capability == .dispatchSubtasks {
+                if definition.capability == .taskList {
+                    // **业务步骤清单**：只写本会话内存（不碰文件/外部状态），所以同步就地做。
+                    switch AgentTaskListParse.parse(argumentsJSON: invocation.argumentsJSON) {
+                    case .success(let items):
+                        taskListStore.replace(with: items)
+                        let listing = items.enumerated()
+                            .map { "\($0.offset + 1). [\($0.element.status.rawValue)] \($0.element.title)" }
+                            .joined(separator: "\n")
+                        outcome = .file(AgentToolFileOutput(path: "update_tasks",
+                                                            text: "已登记 \(items.count) 步：\n\(listing)",
+                                                            truncated: false,
+                                                            totalBytes: listing.utf8.count))
+                    case .failure(let problem):
+                        outcome = .refused(.badArguments, detail: "tasks-\(problem.rawValue)")
+                    }
+                } else if definition.capability == .dispatchSubtasks {
                     dispatchBatches += 1
                     let dispatched = await runSubagentDispatch(invocation: invocation, context: context,
                                                                baseLedger: quotaLedger, batch: dispatchBatches)
