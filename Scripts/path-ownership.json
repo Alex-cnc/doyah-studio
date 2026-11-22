@@ -143,6 +143,12 @@
   ],
   "shared_ledger": [
     {
+      "glob": "Scripts/core-localization-baseline.json",
+      "reason": "Core 展示文本本地化棘轮基线（JSON 无注释语法）—— 2026-11-22 新增 Core/AgentTaskList.swift 按实测上调 1077/114 → 1093/115，理由写在文件自身的 comment 里",
+      "by": "macos",
+      "at": "2026-11-22"
+    },
+    {
       "glob": "Scripts/self-test-counts.json",
       "reason": "负例族用例数台账（JSON 无注释语法，无法走「新增行注」）——本轮随新增实测用例 34→36 同批改",
       "by": "macos",
