@@ -62,7 +62,7 @@ final class LowerPaneDragSourceTests: XCTestCase {
     /// ② 拖动回调里**一个字都不许写模型 / 不许碰 `UserDefaults`** —— 只许更新临时值。
     func testTheDragCallbackNeverTouchesTheModel() throws {
         let window = try source("App/Views/MainWindow.swift")
-        let onDrag = try region(window, from: "onDrag: { translation in", to: "onEnd: { commitDrag() }")
+        let onDrag = try region(window, from: "onDrag: { translation in", to: "onEnd: {")
         XCTAssertTrue(onDrag.contains("drag.update("),
                       "拖动回调必须走过程账（`drag.update`）：一帧只更新临时值")
         XCTAssertFalse(onDrag.contains("appState.lowerPaneHeight ="),
