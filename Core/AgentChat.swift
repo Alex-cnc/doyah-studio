@@ -298,6 +298,11 @@ public struct AgentChatState: Equatable, Sendable {
     public var cards: [AgentToolCard]
     /// 本次任务的步骤清单（输入框上方那块）。
     public var steps: [AgentChatStep]
+    /// **拆解出来的子任务清单**（「This task」面板的数据源）。
+    ///
+    /// 与 `steps` 的分工（2026-11-22 人类主人定）：`steps` = 每一跳里调过哪些工具（过程读数，
+    /// 归过程块的「Tool calls」）；`subtasks` = 派出去的子任务（面板只统计这个）。
+    public var subtasks: [AgentSubtaskRow] = []
     /// 本轮**步数预算**（表头计数器的**分母**）：循环真正执行的那一份上限，一轮之内是常量。
     ///
     /// 为什么要存成一个字段而不是在视图里现算：旧实现的分母是 `steps.count`（本次运行已产生的步数）
@@ -341,12 +346,13 @@ public struct AgentChatState: Equatable, Sendable {
     public private(set) var stallReported = false
 
     public init(messages: [AgentChatMessage] = [], cards: [AgentToolCard] = [],
-                steps: [AgentChatStep] = [],
+                steps: [AgentChatStep] = [], subtasks: [AgentSubtaskRow] = [],
                 endpoint: AgentChatEndpointState = .notConfigured, isRunning: Bool = false,
                 grants: Set<String> = []) {
         self.messages = messages
         self.cards = cards
         self.steps = steps
+        self.subtasks = subtasks
         self.endpoint = endpoint
         self.isRunning = isRunning
         self.grants = grants
@@ -464,6 +470,7 @@ public struct AgentChatState: Equatable, Sendable {
         messages.removeAll()
         cards.removeAll()
         steps.removeAll()
+        subtasks.removeAll()
         currentAction = nil
         contextCompression = nil
         resumeReading = nil
@@ -472,6 +479,15 @@ public struct AgentChatState: Equatable, Sendable {
     }
 
     // MARK: - 循环进度（② 增量 / ③ 卡片）
+
+    /// 刷新「This task」清单（宿主每收到一次工具事件 / 每轮收尾就刷一次）。
+    ///
+    /// 为什么由宿主推、不在这里自己算：子任务账在 `AgentLoop.subtaskEvents`（并发落点），
+    /// 这本册子只管界面状态，不去反查循环内部。
+    public mutating func applySubtaskRows(_ rows: [AgentSubtaskRow]) {
+        guard rows != subtasks else { return }
+        subtasks = rows
+    }
 
     public mutating func apply(_ event: AgentLoopEvent) {
         // 收到任何事件都算「有进展」的迹象 —— 心跳在这一处刷（看门狗吃它，`FR-AI-31` ③「卡住」那一档）。

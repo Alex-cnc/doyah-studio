@@ -67,6 +67,17 @@ final class AgentChatCompactionProbeTests: XCTestCase {
         AgentStepCounter(executed: max(0, count - 1), budget: AgentLoopLimits.defaultMaxSteps)
     }
 
+    /// 「This task」面板的夹具：**子任务行**（2026-11-22 起面板的数据源，不再是工具步）。
+    private func subtasks(_ count: Int) -> [AgentSubtaskRow] {
+        (0..<count).map { index in
+            AgentSubtaskRow(id: "s\(index + 1)",
+                            goal: "子任务 \(index + 1)：清掉 src/A\(index + 1).swift 的 TODO",
+                            delegatedAtStep: index,
+                            eventCount: 3,
+                            status: index == count - 1 ? .running : .completed)
+        }
+    }
+
     /// `count` 张 `.applied` 卡（一次批量写入的形状：命令名 + 参数）。
     private func appliedCards(_ count: Int) -> [AgentToolCard] {
         (0..<count).map { index in
@@ -132,8 +143,7 @@ final class AgentChatCompactionProbeTests: XCTestCase {
 
     @MainActor
     private func panelHeight(stepCount: Int, expanded: Bool) -> CGFloat {
-        let panel = AgentStepListPanel(steps: steps(stepCount),
-                                       counter: counter(for: stepCount),
+        let panel = AgentStepListPanel(subtasks: subtasks(stepCount),
                                        isRunning: true,
                                        elapsedSeconds: 12.3,
                                        expanded: .constant(expanded))

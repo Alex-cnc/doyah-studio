@@ -588,6 +588,9 @@ final class AgentChatModel: ObservableObject, AgentLoopObserver {
     var cards: [AgentToolCard] { state.cards }
     /// 输入框上方那块清单（一步步走）。
     var steps: [AgentChatStep] { state.steps }
+
+    /// 拆解出来的子任务清单（`This task` 面板）。**不含工具步**。
+    var subtasks: [AgentSubtaskRow] { state.subtasks }
     var isRunning: Bool { state.isRunning }
 
     /// 排队中的提问（`/queue` 的同义物）。**归客户端所有**：循环不知道它存在，
@@ -1413,6 +1416,7 @@ final class AgentChatModel: ObservableObject, AgentLoopObserver {
                                                    prompt: prompt, record: record)
                     do { try store.save(hint) } catch { self.state.appendNotice("sessionUnavailable") }
                 }
+                self.refreshSubtaskRows()
                 self.finish(result)
             }
         }
@@ -1540,6 +1544,15 @@ final class AgentChatModel: ObservableObject, AgentLoopObserver {
 
     // MARK: - 循环进度
 
+    /// 把循环里的**子任务账**搬进界面状态（`This task` 面板的数据源）。
+    ///
+    /// 只搬「派出去的子任务」这一层（`AgentLoop.subtaskRows`）：工具步不进这个清单 ——
+    /// 那是过程块「Tool calls」的正事（2026-11-22 人类主人的原意）。
+    private func refreshSubtaskRows() {
+        guard let loop = runningLoop else { return }
+        state.applySubtaskRows(loop.subtaskRows)
+    }
+
     func observe(_ event: AgentLoopEvent) async {
         if case let .hopStarted(index) = event { currentHop = index }
         // **增量先入 buffer**（§3.33.2）：token 级回调不再一次一条地改 `@Published state`。
@@ -1550,6 +1563,9 @@ final class AgentChatModel: ObservableObject, AgentLoopObserver {
         } else {
             flushStream()
             state.apply(event)
+            // 「This task」清单跟着结构边界刷：派出那一刻（`toolStarted`）就能看见 `running`，
+            // 收尾那一刻（`toolFinished`）刷成结局。别的结构事件也刷一次 —— 快照相等时不做改动。
+            refreshSubtaskRows()
         }
         // **IM 那一轮的过程播报**（`FR-AGT-LINK-CHAN-003` 可见性补齐）：节流与发送都在
         // `AgentIMProgressReporter` 里，这里只把「第几跳 / 在跑哪个工具」喂进去。

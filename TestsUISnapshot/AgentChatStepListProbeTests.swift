@@ -57,6 +57,17 @@ final class AgentChatStepListProbeTests: XCTestCase {
         AgentStepCounter(executed: max(0, count - 1), budget: AgentLoopLimits.defaultMaxSteps)
     }
 
+    /// 「This task」面板的夹具：**子任务行**（2026-11-22 起面板的数据源，不再是工具步）。
+    private func subtasks(_ count: Int) -> [AgentSubtaskRow] {
+        (0..<count).map { index in
+            AgentSubtaskRow(id: "s\(index + 1)",
+                            goal: "子任务 \(index + 1)：清掉 src/A\(index + 1).swift 的 TODO",
+                            delegatedAtStep: index,
+                            eventCount: 3,
+                            status: index == count - 1 ? .running : .completed)
+        }
+    }
+
     @MainActor
     private func state(stepCount: Int) -> AgentChatState {
         AgentChatState(messages: [
@@ -64,6 +75,7 @@ final class AgentChatStepListProbeTests: XCTestCase {
             .init(role: .assistant, text: "先扫一遍。")
         ],
                        steps: steps(stepCount),
+                       subtasks: subtasks(stepCount),
                        endpoint: .ready(model: "deepseek-v4-flash", endpoint: "api.deepseek.com"),
                        isRunning: true)
     }
@@ -74,8 +86,7 @@ final class AgentChatStepListProbeTests: XCTestCase {
     /// SwiftUI 自己排出来的高度 —— 没有上限时它等于「步数 × 行高」，有上限时被钉在 `maxHeight`。
     @MainActor
     private func panelFittingHeight(stepCount: Int) -> CGFloat {
-        let panel = AgentStepListPanel(steps: steps(stepCount),
-                                       counter: counter(for: stepCount),
+        let panel = AgentStepListPanel(subtasks: subtasks(stepCount),
                                        isRunning: true,
                                        elapsedSeconds: 12.3,
                                        expanded: .constant(true))

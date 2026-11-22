@@ -233,6 +233,8 @@ public struct AgentLoopSubtaskRunner: AgentSubtaskRunner, AgentSubtaskPartialSou
         if let end = result.quotaLedger {
             mapped.quotaUsage = end.delta(since: baseLedger)
         }
+        // 结局写回这一路的账：界面「This task」面板按它画状态（派出去那一刻是 `running`）。
+        events.markStatus(id: spec.id, status: AgentSubtaskRunState(mapped.status))
         return mapped
     }
 

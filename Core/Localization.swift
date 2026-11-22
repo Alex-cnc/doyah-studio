@@ -2728,6 +2728,10 @@ case agentIMApprovalAlreadyUsed
     case menuAgentSchedule
     case agentChatStepsDone
     case agentChatStepsTitle
+    /// 输入框上方「本次任务」面板的表头（2026-11-22 起 = **拆解出来的子任务**条数）：%@ = 条数。
+    ///
+    /// 与 `.agentChatStepsTitle`（工具步）分开：两条口径不同，不能让一个键串两份意思。
+    case agentChatSubtasksTitle
     /// 对话区「已应用」摘要行（`App/Views/AgentAppliedSummaryRow.swift`）：%@ = 处数。
     ///
     /// 2026-11-06 真机：一次批量写入的每张 `.applied` 卡各占三行（`✓ ▸ 命令` / `⎿ applied` /
@@ -5323,6 +5327,7 @@ public enum LocalizedStrings {
         .agentTestConnection: [.simplifiedChinese: "测试连接", .english: "Test connection"],
         .agentChatStepsDone: [.simplifiedChinese: "已执行 %@ 步 · 点开看明细", .english: "%@ steps · click for detail"],
         .agentChatStepsTitle: [.simplifiedChinese: "本次任务 · %@ 步", .english: "This task · %@ steps"],
+        .agentChatSubtasksTitle: [.simplifiedChinese: "本次任务 · %@ 个子任务", .english: "This task · %@ subtasks"],
         .agentChatAppliedCount: [.simplifiedChinese: "已应用 %@ 处", .english: "Applied %@"],
         .agentStatusModel: [.simplifiedChinese: "模型 %@", .english: "Model %@"],
         .agentChatRunning2: [.simplifiedChinese: "跑着呢", .english: "running"],

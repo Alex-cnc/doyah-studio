@@ -49,6 +49,12 @@ public final class AgentSubtaskEventStore: @unchecked Sendable {
         ledger.delegate(id: id, goal: goal, atStep: atStep)
     }
 
+    /// 这一路收尾了：把结局写进它的账（界面按这个画状态标记）。
+    public func markStatus(id: String, status: AgentSubtaskRunState) {
+        lock.lock(); defer { lock.unlock() }
+        ledger.markStatus(id: id, status: status)
+    }
+
     /// 收一条子路事件：只进这一路自己的账。
     public func absorb(_ event: AgentLoopEvent, subtaskID: String) {
         lock.lock(); defer { lock.unlock() }

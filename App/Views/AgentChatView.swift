@@ -1097,17 +1097,15 @@ struct AgentChatView: View {
 
     // MARK: - 任务清单（走到哪了）
 
-    /// 输入框上方那块（`AgentStepListPanel`）：表头 `▸ 任务清单 · N 步 (95/150)`，展开是**有高度上限、
-    /// 内部滚动**的步骤行。
+    /// 输入框上方那块（`AgentStepListPanel`）：表头 `▸ 本次任务 · N 个子任务`，展开是**有高度上限、
+    /// 内部滚动**的子任务行。
     ///
-    /// 2026-11-04 真机两处缺陷都落在这块上，所以整块搬进了 `AgentStepListPanel`：
-    /// ① 计数器分母写成 `model.steps.count`（本次运行已产生的步数）⇒ 分母跟着步数长；
-    /// ② 步骤行直接摊在页面的 `VStack` 里、无上限无滚动 ⇒ 几百步之后把对话区与输入框整体顶出屏幕。
-    /// 这个视图现在只负责**传值**（步数 / 计数器 / 展开态），不再自己排步骤行。
+    /// **数据源是子任务清单，不是工具步**（2026-11-22 人类主人定盘：「task 的原意是统计已拆解的
+    /// 任务清单，现在变成了调用工具的 steps 清单，不是我要的功能了」）。工具步在过程块的
+    /// 「Tool calls」里；没有拆解 ⇒ 这块整块不画。
     @ViewBuilder
     private var taskList: some View {
-        AgentStepListPanel(steps: model.steps,
-                           counter: model.stepCounter,
+        AgentStepListPanel(subtasks: model.subtasks,
                            isRunning: model.isRunning,
                            elapsedSeconds: model.lastElapsedSeconds,
                            expanded: $stepsExpanded)

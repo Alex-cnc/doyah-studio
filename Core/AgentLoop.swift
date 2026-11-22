@@ -485,6 +485,15 @@ public struct AgentLoop: Sendable {
     /// 派活时把这一本交给 `AgentLoopSubtaskRunner`，主控/界面只读快照。
     public var subtaskEvents: AgentSubtaskEventStore
 
+    /// **界面读的「This task」行**：本会话派出去的子任务清单（含状态）。
+    ///
+    /// 口径（2026-11-22 人类主人）：「task 的原意是统计**已拆解的任务清单**，不是调用工具的
+    /// steps 清单」。所以这里只出委派账里的子任务；工具步不进这一行 —— 它在过程块的
+    /// 「Tool calls」里。
+    public var subtaskRows: [AgentSubtaskRow] {
+        subtaskEvents.snapshot().rows
+    }
+
     public init(client: any LLMStreamingClient,
                 dispatcher: any AgentToolDispatcher,
                 registry: AgentToolRegistry = .standard,
