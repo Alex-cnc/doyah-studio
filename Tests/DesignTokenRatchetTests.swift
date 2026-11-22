@@ -625,11 +625,12 @@ final class DesignTokenRatchetTests: XCTestCase {
     /// ｜ 2026-11-22 三批同日落（「本次任务」面板换业务步骤清单 + `update_tasks` / 思考区按可用高封顶 /
     ///    跑着的对话顶对齐）：代码行 46421 → **46520**（+99；新增 `Core/AgentTaskList.swift` 与
     ///    `AgentLoop` / `AgentChat` / `AgentStepListPanel` 的接线，无裸颜色、无裸字号 ⇒ 令牌合计不变）。
+    /// ｜ 同日补：视口高写入口加阻尼（`adoptViewportHeight`，拒瞬时塌陷 + 24pt 抖动阈值）：代码行 46520 → **46525**（+5）。
     /// 这一条是「搬过来没换口径」的证据 —— 计数差一处它就红。
     func testMeasuredReadingMatchesTheOldGatesNumbers() throws {
         let face = try repoScan()
         XCTAssertEqual(face.files, 187, "扫描面的文件数与老脚本不一致")
-        XCTAssertEqual(face.codeLines, 46520, "扫描面的代码行数与老脚本不一致")
+        XCTAssertEqual(face.codeLines, 46525, "扫描面的代码行数与老脚本不一致")
         XCTAssertEqual(face.counts["App/Views/ProductOverviewSheet.swift"],
                        ["bare-textstyle": 5, "bare-foreground": 3],
                        "HEAD 上那两处红的读数是老脚本的 rc=1 读数")
