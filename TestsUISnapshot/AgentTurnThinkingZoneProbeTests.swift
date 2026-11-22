@@ -143,17 +143,40 @@ final class AgentTurnThinkingZoneProbeTests: XCTestCase {
         return ["页面上有 \(count) 个思考区（应 \(expected) 个）⇒ 一轮的思考没合并成一个区"]
     }
 
-    /// ② 定高 200pt、视口 178pt、内部可滚。
+    /// ② 视口 = min(文档高, 上限)；整块 = 抬头 + 发丝 + 视口。
+    ///
+    /// **2026-11-22 改口径**（人类主人：「Thinking 被固定了一个最大高度，如果 Tool calls 的条数不够，
+    /// 没把 Thinking 区域推上去，界面顶部就一片空白」）：上限不再恒 200pt，运行中由调用方按
+    /// **对话区可用高**给（`AgentChatView.thinkingExpandedCap`）。所以这里改为咬三条不变量：
+    /// · 整块高 = `collapsedHeight + hairGap + 视口`（自洽，不许出现第三段空白）；
+    /// · 视口 ≥ 老口径 178pt（可用高够大时不许比老口径还小）；
+    /// · 视口 ≤ 文档高（内容没那么多就不许空着）—— `document == 0` 时不判这条。
     static func viewportViolations(height: CGFloat, viewport: CGFloat, document: CGFloat) -> [String] {
         var issues: [String] = []
-        if abs(height - AgentThinkingViewport.totalHeight) > 0.5 {
-            issues.append("思考区整块高 \(height)pt ≠ 定高 \(AgentThinkingViewport.totalHeight)pt")
+        let expected = AgentThinkingViewport.collapsedHeight + AgentThinkingViewport.hairGap + viewport
+        if abs(height - expected) > 0.5 {
+            issues.append("思考区整块高 \(height)pt ≠ 抬头+发丝+视口 \(expected)pt")
         }
-        if abs(viewport - AgentThinkingViewport.viewportHeight) > 0.5 {
-            issues.append("内容视口高 \(viewport)pt ≠ \(AgentThinkingViewport.viewportHeight)pt")
+        if viewport < AgentThinkingViewport.viewportHeight - 0.5 {
+            issues.append("内容视口高 \(viewport)pt < 老口径 \(AgentThinkingViewport.viewportHeight)pt"
+                          + " ⇒ 可用高够大时反而比定高时代更小")
         }
-        if document <= viewport {
-            issues.append("文档高 \(document)pt ≤ 视口 \(viewport)pt ⇒ 五段内容根本撑不出内部滚动，判据没测到真场景")
+        // 视口比文档高一点是**正常**的：视口按整行量化、文档里还有段间距，差一行以内不算空。
+        let slack = AgentThinkingViewport.lineHeight + 0.5
+        if document > 0, viewport > document + slack {
+            issues.append("视口 \(viewport)pt 比文档 \(document)pt 高出一行以上 ⇒ 内容没那么多却空一块")
+        }
+        return issues
+    }
+
+    /// ④b 展开态：一个区、整轮高**明显高于一行**。
+    ///
+    /// 上限自 2026-11-22 起随「对话区可用高」走（不再恒 200pt），所以这里不再咬死数字，
+    /// 只咬「点展开真的把整轮展开了」，具体高度与视口的自洽由 `viewportViolations` 判。
+    static func expandViolations(count: Int, height: CGFloat) -> [String] {
+        var issues = zoneCountViolations(count: count)
+        if height <= AgentThinkingViewport.collapsedHeight + 1 {
+            issues.append("点展开后整轮仍只有 \(height)pt ⇒ 展开没起作用")
         }
         return issues
     }
@@ -312,10 +335,10 @@ final class AgentTurnThinkingZoneProbeTests: XCTestCase {
         XCTAssertEqual(legacyCount, 5, "反例应有 5 个区（五步五块），实得 \(legacyCount) 个")
     }
 
-    // MARK: - ② 定高 200pt + 内部滚动到末尾
+    // MARK: - ② 视口随可用高封顶 + 内部滚动到末尾
 
     @MainActor
-    func testZoneIsFixed200ptWithInnerScrollToTheEnd() {
+    func testZoneFillsAvailableHeightAndScrollsToTheEnd() {
         let messages = Self.messages()
         withPage(messages, isRunning: true) { live in
             guard let marker = zoneMarkers(live).first else {
@@ -323,7 +346,7 @@ final class AgentTurnThinkingZoneProbeTests: XCTestCase {
             }
             let height = marker.frame.height
             guard let scroll = zoneScroll(live) else {
-                return XCTFail("思考区里没有内部滚动容器 ⇒ 200pt 定高把滚动也一起丢了")
+                return XCTFail("思考区里没有内部滚动容器 ⇒ 上限改口径时把滚动也一起丢了")
             }
             let viewport = scroll.contentView.bounds.height
             let document = scroll.documentView?.bounds.height ?? 0
@@ -341,7 +364,7 @@ final class AgentTurnThinkingZoneProbeTests: XCTestCase {
             let issues = Self.viewportViolations(height: height, viewport: viewport, document: document)
             print("🧪 ② 思考区：整块 \(height)pt / 视口 \(viewport)pt / 文档 \(document)pt"
                   + " / 滚到底距底 \(distanceToBottom)pt（flipped \(flipped)）"
-                  + (issues.isEmpty && distanceToBottom < 1 ? " ⇒ 定高 200 + 内部可滚到底 ✅"
+                  + (issues.isEmpty && distanceToBottom < 1 ? " ⇒ 上限随可用高 + 内部可滚到底 ✅"
                      : " ⇒ " + (issues + (distanceToBottom < 1 ? [] : ["滚不到末尾（距底 \(distanceToBottom)pt）"]))
                      .joined(separator: "；")))
 
@@ -405,11 +428,22 @@ final class AgentTurnThinkingZoneProbeTests: XCTestCase {
             return issues
         }
 
+        func sampleExpanded(_ label: String) -> [String] {
+            live.settle()
+            live.pump(0.1)
+            let count = zoneMarkers(live).count
+            let height = zoneMarkers(live).first?.frame.height ?? 0
+            let issues = Self.expandViolations(count: count, height: height)
+            print("🧪 ④ \(label)：区 \(count) 个 / 整轮高 \(height)pt"
+                  + (issues.isEmpty ? " ✅" : " ⇒ \(issues.joined(separator: "；"))"))
+            return issues
+        }
+
         // 终态默认折成一行（20pt）。
         let folded = sample("终态（默认折一行）", expected: AgentThinkingViewport.collapsedHeight)
         // 点一次展开 ⇒ 整轮 200pt（不是「某一段展开」）。
         harness.manual = !AgentThinkingFold.isExpanded(phase: harness.phase, manual: harness.manual)
-        let expanded = sample("点一次展开", expected: AgentThinkingViewport.totalHeight)
+        let expanded = sampleExpanded("点一次展开")
         // 再点一次 ⇒ 整轮回到一行。
         harness.manual = !AgentThinkingFold.isExpanded(phase: harness.phase, manual: harness.manual)
         let refolded = sample("再点一次收起", expected: AgentThinkingViewport.collapsedHeight)

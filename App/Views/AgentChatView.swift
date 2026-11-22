@@ -289,6 +289,10 @@ struct AgentChatView: View {
                         // 整块都要往上重新对齐，读起来就是「往回跳」。起手页与跑着的那一轮都顶对齐；
                         // 只有**已结束的短会话**才贴底（真正需要「贴着输入框」的那种）。
                         .frame(minHeight: max(0, viewport.size.height - Spacing.m * 2),
+                               // **运行中顶对齐**（2026-11-22 人类主人：「文字输出的最开始几轮会不停地
+                               // 往回跳，感觉像是在刷新会话一样」）：贴底 + 内容比视口短 ⇒ 每来一段增量
+                               // 整块都往上重新对齐，读起来就是往回跳。起手页与**跑着的那一轮**都顶对齐，
+                               // 只有**已结束**的短会话才贴底。
                                alignment: (showsStartupPanel || model.isRunning) ? .top : .bottom)
                         .padding(.horizontal, Spacing.l).padding(.vertical, Spacing.m)
                         // 贴底判定（§3.33.3）：读数器一次给三样（吸顶 / 距底 / 贴底），
@@ -316,12 +320,13 @@ struct AgentChatView: View {
                         })
                     }
                     // 初次进入也落在底部（内容短时上面那条 minHeight 已经把它按住了）。
-                    // **运行中不给底锚**：底锚会在每次内容长高时重新吸附，观感就是「往回跳」。
-                    .defaultScrollAnchor(model.isRunning ? nil : .bottom)
+                    // 底锚保持（§3.33.5）：它对「内容比视口短」本来就不起作用，真正的贴底由
+                    // 上面那条 `minHeight` + `alignment` 管；运行中改成顶对齐就够，别动锚。
+                    .defaultScrollAnchor(.bottom)
                     // 视口高参与**思考区的上限**（运行中不钉死 178pt，见 `transcriptViewportHeight`）。
-                    .onAppear { transcriptViewportHeight = viewport.size.height }
+                    .onAppear { adoptViewportHeight(viewport.size.height) }
                     .onChange(of: viewport.size.height) { _, height in
-                        transcriptViewportHeight = height
+                        adoptViewportHeight(height)
                     }
                     }
                     .onAppear { follow() }
@@ -1785,6 +1790,19 @@ struct AgentChatView: View {
     /// 三态由 Core 判（`AgentThinkingFold`）：运行中展开 / 任一终态折一行 / 手动动过本轮内 sticky。
     /// 折 / 展**一次作用于整轮**：区只有一个抬头，`onToggle` 改的是这一轮的手动态。
     @ViewBuilder
+    /// 视口高的**唯一写入口**（带阻尼）。
+    ///
+    /// 两档都要挡（2026-11-22 实测出来的教训）：`GeometryReader` 在首帧/布局收敛过程中会报出
+    /// 明显不成立的值（探针里读到过 `19.0pt`），如果把它当上限，思考区跟着缩一下、内容再长回来，
+    /// 就是**自己推自己**的来回跳 —— 主人说的「文字不停往回跳，像在刷新会话」正是这个形状。
+    /// · 低于 `minSaneViewport`（160pt）的一律不采纳（那不是视口，是布局中间态）；
+    /// · 与当前值差不到 `viewportQuantum`（24pt）的不写 —— 小抖动不触发重排。
+    private func adoptViewportHeight(_ height: CGFloat) {
+        guard height >= 160 else { return }
+        guard abs(height - transcriptViewportHeight) >= 24 else { return }
+        transcriptViewportHeight = height
+    }
+
     /// 思考区展开态的**内容视口上限**。
     ///
     /// 运行中不钉死 178pt：可用高 = 对话区视口高 − 一点余量（给下面的工具/正文抬头）。
