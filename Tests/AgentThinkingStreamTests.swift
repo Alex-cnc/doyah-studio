@@ -338,4 +338,23 @@ final class AgentThinkingStreamTests: XCTestCase {
         XCTAssertEqual(many, cap, accuracy: 0.001, "60 行没卡在 216pt")
         XCTAssertEqual(AgentProcessBody.height(rows: 0, spacing: 2, cap: cap), 0, accuracy: 0.001)
     }
+
+    // MARK: - ⑤ 运行中改由「可用高」封顶（2026-11-22 人类主人）
+
+    /// 老口径：不传 `cap` 时就是 178pt 上限（既有判据不动）。
+    /// 新口径：给了 `cap`（对话区可用高）就按它封顶 —— 内容多时不再挤在 178pt 小框里翻滚。
+    func testExpandedViewportHonoursCallerCap() {
+        let long: CGFloat = 1000
+        XCTAssertEqual(AgentThinkingViewport.expandedViewportHeight(contentHeight: long),
+                       AgentThinkingViewport.viewportHeight,
+                       "不传 cap 时上限必须还是 178pt（老口径）")
+        XCTAssertEqual(AgentThinkingViewport.expandedViewportHeight(contentHeight: long, cap: 400),
+                       400,
+                       "给了 cap 就该用它封顶 —— 否则内容一多又回到那个小视口")
+        // 内容比 cap 矮时仍贴内容收（不空一块）。
+        XCTAssertEqual(AgentThinkingViewport.expandedViewportHeight(contentHeight: 60, cap: 400), 60)
+        // 整块高也跟着 cap 走。
+        XCTAssertEqual(AgentThinkingViewport.expandedHeight(contentHeight: long, cap: 400),
+                       AgentThinkingViewport.collapsedHeight + AgentThinkingViewport.hairGap + 400)
+    }
 }

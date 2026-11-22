@@ -198,6 +198,11 @@ struct AgentThinkingZone: View {
     let highlight: String?
     let language: AppLanguage
     let onToggle: (Bool) -> Void
+    /// 展开态**内容视口的上限**（`nil` = 老口径 178pt）。
+    ///
+    /// 运行中由对话区可用高给（2026-11-22 人类主人：固定上限 + 工具行不够 ⇒ 顶部一片空白、
+    /// 思考文字在 178pt 小框里翻滚）。
+    var expandedCap: CGFloat? = nil
 
     /// 单段形态（探针 / 只有一个调用点的简短路径）：等价于只有第 1 段的一轮。
     init(text: String,
@@ -228,7 +233,8 @@ struct AgentThinkingZone: View {
          tokens: Int? = nil,
          highlight: String?,
          language: AppLanguage,
-         onToggle: @escaping (Bool) -> Void) {
+         onToggle: @escaping (Bool) -> Void,
+         expandedCap: CGFloat? = nil) {
         self.segments = segments
         self.phase = phase
         self.manual = manual
@@ -238,6 +244,7 @@ struct AgentThinkingZone: View {
         self.highlight = highlight
         self.language = language
         self.onToggle = onToggle
+        self.expandedCap = expandedCap
     }
 
     @Environment(\.colorScheme) private var colorScheme
@@ -316,7 +323,7 @@ struct AgentThinkingZone: View {
             // **高度 = min(内容实测高, 上限)**（§3.37）：折叠态一行；展开态贴着内容收，
             // 到 200pt 才停。两档之间**不加 `withAnimation`**（动画逐帧插值 = 又一档闪）。
             .frame(height: expanded
-                   ? AgentThinkingViewport.expandedHeight(contentHeight: measuredContentHeight)
+                   ? AgentThinkingViewport.expandedHeight(contentHeight: measuredContentHeight, cap: expandedCap)
                    : Self.collapsedHeight,
                    alignment: .topLeading)
             // **判据①的计数点**（§3.33.4）：一个思考区一个锚 —— 折叠态也在，
@@ -374,7 +381,7 @@ struct AgentThinkingZone: View {
             // **视口高 = min(实测内容高, 178)**（§3.37）：内容少就只占内容那么多（不空一块），
             // 内容多就卡在 178 由内部滚动接手。**按整行量化**，所以不会一个 token 变一次。
             .frame(height: AgentThinkingViewport.expandedViewportHeight(
-                contentHeight: measuredContentHeight))
+                contentHeight: measuredContentHeight, cap: expandedCap))
             // **滚动条策略**（§3.33.2 ⑤）：运行中**隐藏** —— 内容每 50ms 长一截，指示器
             // 每次都得按新内容高重算滑块尺寸，那正是「闪」的来源；视口只有 178pt，
             // 一屏之内不需要位置指示。终态手动展开是**静态内容**，交回系统默认（可见）。

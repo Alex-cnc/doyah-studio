@@ -131,6 +131,13 @@ struct AgentChatView: View {
     /// 它决定对话区底部那一条**保留窄条**占不占位：出现时占 40pt、不出现时 0pt（空间还给正文）。
     @State private var showsJumpToBottom = false
 
+    /// **对话区可用高**（`ScrollView` 视口）—— 思考区运行中的上限用它封顶。
+    ///
+    /// 2026-11-22 人类主人：「Thinking 被固定了一个最大高度，如果 Tool calls 的条数不够，
+    /// 没把 Thinking 区域推上去，界面顶部就一片空白，而 Thinking 自己的文字在一个小区域里
+    /// 不停翻滚。」
+    @State private var transcriptViewportHeight: CGFloat = 0
+
     /// 当前要钉的那一条（`nil` = 条不出现）：本轮那条问题**已经滚出视口顶**时才有值。
     private var stickyQuestion: AgentStickyQuestion? {
         guard questionScrolledOut else { return nil }
@@ -306,6 +313,11 @@ struct AgentChatView: View {
                     }
                     // 初次进入也落在底部（内容短时上面那条 minHeight 已经把它按住了）。
                     .defaultScrollAnchor(.bottom)
+                    // 视口高参与**思考区的上限**（运行中不钉死 178pt，见 `transcriptViewportHeight`）。
+                    .onAppear { transcriptViewportHeight = viewport.size.height }
+                    .onChange(of: viewport.size.height) { _, height in
+                        transcriptViewportHeight = height
+                    }
                     }
                     .onAppear { follow() }
                     .onChange(of: followRequests) { _, _ in follow() }
@@ -1768,20 +1780,32 @@ struct AgentChatView: View {
     /// 三态由 Core 判（`AgentThinkingFold`）：运行中展开 / 任一终态折一行 / 手动动过本轮内 sticky。
     /// 折 / 展**一次作用于整轮**：区只有一个抬头，`onToggle` 改的是这一轮的手动态。
     @ViewBuilder
+    /// 思考区展开态的**内容视口上限**。
+    ///
+    /// 运行中不钉死 178pt：可用高 = 对话区视口高 − 一点余量（给下面的工具/正文抬头）。
+    /// 为什么这样做（2026-11-22 人类主人）：「Thinking 被固定了一个最大高度，如果 Tool calls
+    /// 的条数不够，没把 Thinking 区域推上去，界面顶部就一片空白，而 Thinking 自己的文字在一个
+    /// 小区域里不停翻滚。」视口还没量到（`0`）时返回 `nil` ⇒ 退回老口径，不猜。
+    private var thinkingExpandedCap: CGFloat? {
+        guard transcriptViewportHeight > 0 else { return nil }
+        let reserve: CGFloat = Spacing.xl   // 24pt：给下面那几行留口气
+        return max(AgentThinkingViewport.viewportHeight, transcriptViewportHeight - reserve)
+    }
+
     private func turnThinkingZone(_ zone: AgentTurnThinkingZone,
                                   tokens: Int?,
                                   isLastTurn: Bool) -> some View {
         let phase: AgentThinkingPhase = (model.isRunning && isLastTurn) ? .running : .finished
-        AgentThinkingZone(segments: zone.segments,
+        return AgentThinkingZone(segments: zone.segments,
                           phase: phase,
                           manual: thinkingManual.manual(for: zone.turnKey),
                           steps: zone.stepCount,
                           elapsedSeconds: model.lastElapsedSeconds,
                           tokens: tokens,
                           highlight: highlightNeedle,
-                          language: LocalizationManager.shared.effectiveLanguage) { expanded in
-            thinkingManual.set(expanded)
-        }
+                          language: LocalizationManager.shared.effectiveLanguage,
+                          onToggle: { expanded in thinkingManual.set(expanded) },
+                          expandedCap: thinkingExpandedCap)
     }
 
     /// 正文（结论）区。

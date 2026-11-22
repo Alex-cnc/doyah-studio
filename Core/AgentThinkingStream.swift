@@ -144,14 +144,20 @@ public enum AgentThinkingViewport {
         return (raw / lineHeight).rounded(.up) * lineHeight
     }
 
-    /// 展开态**内容视口**高 = min(量化后的实测高, 178)。
-    public static func expandedViewportHeight(contentHeight raw: CGFloat) -> CGFloat {
-        min(quantizedContentHeight(raw), viewportHeight)
+    /// 展开态**内容视口**高 = min(量化后的实测高, 上限)。
+    ///
+    /// `cap` 给了就用它当上限（2026-11-22 人类主人：「Thinking 被固定了一个最大高度，
+    /// 如果 Tool calls 的条数不够，没把 Thinking 区域推上去，界面顶部就一片空白，
+    /// 而 Thinking 自己的文字在一个小区域里不停翻滚」）——
+    /// 运行中改由**对话区可用高**封顶，不再钉死 178pt；不给 = 老行为（判据仍按 178 咬）。
+    public static func expandedViewportHeight(contentHeight raw: CGFloat,
+                                             cap: CGFloat? = nil) -> CGFloat {
+        min(quantizedContentHeight(raw), cap ?? viewportHeight)
     }
 
-    /// 展开态**整块**高 = 抬头 + 间距 + 视口（≤ 200）。
-    public static func expandedHeight(contentHeight raw: CGFloat) -> CGFloat {
-        collapsedHeight + hairGap + expandedViewportHeight(contentHeight: raw)
+    /// 展开态**整块**高 = 抬头 + 间距 + 视口（默认 ≤ 200；给了 `cap` 就按它封顶）。
+    public static func expandedHeight(contentHeight raw: CGFloat, cap: CGFloat? = nil) -> CGFloat {
+        collapsedHeight + hairGap + expandedViewportHeight(contentHeight: raw, cap: cap)
     }
 
     /// 内容是否已经顶到上限（⇒ 内部滚动生效、按 §3.33.2 ⑤ 的指示器策略走）。

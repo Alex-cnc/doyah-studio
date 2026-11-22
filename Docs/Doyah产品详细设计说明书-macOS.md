@@ -1201,7 +1201,7 @@
 |---|---|---|---|
 | 结论（助手正文） | `App/Views/AgentChatView.swift`（`assistantBody` / `conclusionBody`）+ `Core/AgentAnswerSplit.swift`（`AgentAnswerClassifier`，边界见 §3.33.1 ②）+ `Core/AgentDisplayPreferences.swift`（`contractDefault = .off` 与 v1→v2 迁移） | **整段**（含代码块） | 不设上限（结论就该看完） |
 | 断言台账 claims | `App/Views/AgentClaimAuditRow.swift:30/36/42`（一行 + 明细）+ `Core/AgentClaimTrace.swift:107/171/225`（机器头 / `AgentClaimAudit` / `parse`）+ `App/Views/AgentChatView.swift:415`（`noticeRow` 认机器头） | **一行** | 折叠 `summaryHeight = 20pt`；展开 `expandedMaxHeight = 262pt`（= 20 + 间距 2 + 明细上限 **240pt**） |
-| 思考区（过程独白 + 思考段，**一轮一个区**） | `App/Views/AgentProcessBlocks.swift`（`AgentThinkingZone`）+ `Core/AgentTurnThinking.swift`（一轮的段聚合，§3.33.4）+ `Core/AgentAnswerSplit.swift`（`AgentThinkingFold` / `AgentThinkingManualState`）+ `Core/AgentThinkingStream.swift`（视口常量 / 跟随判定 / 合并器，§3.33.2） | **运行中展开 / 任一终态折一行 / 手动动过本轮内 sticky**（§3.33.1 ③）；**整轮一个区**、区内按步轻分隔（§3.33.4） | 折叠 `collapsedHeight = 20pt`；展开**整块恒 200pt**（抬头 20 + 发丝 2 + 视口 178，定高不跟内容长），内容内部滚动 |
+| 思考区（过程独白 + 思考段，**一轮一个区**） | `App/Views/AgentProcessBlocks.swift`（`AgentThinkingZone`）+ `Core/AgentTurnThinking.swift`（一轮的段聚合，§3.33.4）+ `Core/AgentAnswerSplit.swift`（`AgentThinkingFold` / `AgentThinkingManualState`）+ `Core/AgentThinkingStream.swift`（视口常量 / 跟随判定 / 合并器，§3.33.2） | **运行中展开 / 任一终态折一行 / 手动动过本轮内 sticky**（§3.33.1 ③）；**整轮一个区**、区内按步轻分隔（§3.33.4） | 折叠 `collapsedHeight = 20pt`；展开**上限按调用方给的 `expandedCap`**（2026-11-22 起：运行中用**对话区可用高**，不再钉死 200pt），不给则退回 200pt（抬头 20 + 发丝 2 + 视口 178）；内容超上限才内部滚动 |
 | 工具调用块 | `App/Views/AgentProcessBlocks.swift`（`AgentToolBlockView`）+ `App/Views/AgentChatChrome.swift`（`AgentToolBlockSummary`） | **一行摘要** `▸ 56 次工具调用 · 8.2s · 展开`（§3.33.1 ④） | 折叠 20pt；展开整块 **238pt**（抬头 20 + 发丝 2 + 行体 216 ≤ 240pt），行体内部滚动 |
 | 本次任务面板（**子任务清单**，2026-11-22 改口径） | `App/Views/AgentStepListPanel.swift`（§3.29 / §3.31 已落；**2026-11-22 换数据源**）+ `Core/AgentSubtaskDelegation.swift`（`AgentSubtaskRunState` / `rows`） | 表头 + **最多 2 条子任务**；**没有子任务 ⇒ 整块不画** | 收起**按实际条数**（1 条 = 表头 + 1 行体；画满 2 条 ≈ 80pt）/ 展开 `maxHeight = 168pt` |
 
@@ -1215,6 +1215,7 @@
 - **一行 = 子任务目标 + 状态字形**（`◐ ✓ ~ ✗ ⏱ – !`，等宽文字、不用 SF Symbol）；主循环自己那一路（`origin == .mainLoop`）**不进清单**。
 - **清单为空整块不画**（没有拆解就没有这张表）；工具步不在这里 —— 它在上一行的「工具调用块」。
 - **高度按实际条数算**（`collapsedContentHeight`）：1 条就 1 行高，不再钉死「2 行 + 内边距」（同一批修掉「只有 1 步也留一行空白」）。
+- **思考区上限（2026-11-22 同日第二处）**：主人报「Thinking 被固定了一个最大高度，如果 Tool calls 的条数不够，没把 Thinking 区域推上去，界面顶部就一片空白，而 Thinking 自己的文字在一个小区域里不停翻滚」。改为 `AgentThinkingViewport.expandedViewportHeight(contentHeight:cap:)`：运行中 `cap = 对话区视口高 − 24pt`（`AgentChatView.thinkingExpandedCap`），内容比 cap 矮时仍贴内容收；`cap == nil`（视口还没量到）退回 178pt 老口径。判据 `AgentThinkingStreamTests` ⑤（不传 cap = 178 / 给 cap = 按它封顶 / 内容矮仍贴收 / 整块高同步）。
 - 判据：`Tests/AgentTaskListTests`（4 例：数组 / 字符串两种参数形状 · 空清单与坏条目如实拒 · 全量覆盖）+ `Tests/AgentSubtaskRowsTests`（3 例：派出即 `running` / 回报改状态 / 主循环不入清单）；工具表条数判据同步 11 → 12（`AgentToolRegistryTests`）。
 
 **台账为什么折成一行、而不是删掉**：claims 是**审计台账**（每条 = 「这句话我有没有依据」，`FR-AGT-QUAL-VERIFY-003/004`），**不是阅读内容**。删掉等于把「凭什么」丢了；全展等于把台账糊在结论上。折成一行 + 记账可展开，是这一条要求的形状。
