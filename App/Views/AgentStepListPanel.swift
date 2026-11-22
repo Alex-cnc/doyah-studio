@@ -47,6 +47,26 @@ struct AgentStepListPanel: View {
         CGFloat(collapsedRows) * rowHeight + Spacing.hair
     }
 
+    /// 收起态**真正要画的行**：最多 `collapsedRows` 行，而且**空行不占位**。
+    ///
+    /// 为什么要有这一条（2026-11-22 人类主人：「This task 原来是最多显示 2 行，现在又搞成
+    /// 固定高度，下面一堆空白」）：只有 1 步时也按「2 行 + 内边距」钉死高，下面那一行就是
+    /// 纯空白；而刚起步的那一步 `tools` 还是空数组时，画出来只有一个「○」，也是空白。
+    private var collapsedContent: [AgentChatStep] {
+        Array(steps.lazy.filter { !$0.tools.isEmpty }.suffix(Self.collapsedRows))
+    }
+
+    /// 收起态的**实际高度**：按画出来的行数算（0 行 ⇒ 只有表头；1 行 ⇒ 只占 1 行高）。
+    ///
+    /// 与 `collapsedHeight` 的关系：它是「最多 2 行」的**上限**，这里是**实际值** ——
+    /// 步数满 2 行及以上时两者相等（探针 `AgentChatStepListProbeTests` 量「3 步 = 300 步」照样成立）。
+    private var collapsedContentHeight: CGFloat {
+        let rows = CGFloat(collapsedContent.count)
+        guard rows > 0 else { return Self.headerHeight + Spacing.s * 2 }
+        return Self.headerHeight + Spacing.hair + rows * Self.rowHeight
+            + max(0, rows - 1) * Spacing.hair + Spacing.s * 2
+    }
+
     /// 收起态整块的**确定高度**：表头 + 间距 + 2 行行体 + 上下内边距（≈ 80pt）。
     ///
     /// 写在类型上而不是「让 SwiftUI 自己算」：判据要一个能逐点比对的数
@@ -85,7 +105,7 @@ struct AgentStepListPanel: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             // 命门：**整块高度不随步数变**。收起态钉在 `collapsedHeight`，
             // 展开态由 `expandedRows` 的 `maxHeight` 钉住（这里只兜底一层上限）。
-            .frame(maxHeight: expanded ? Self.expandedMaxHeight : Self.collapsedHeight)
+            .frame(maxHeight: expanded ? Self.expandedMaxHeight : collapsedContentHeight)
         }
     }
 
@@ -116,7 +136,7 @@ struct AgentStepListPanel: View {
                 Spacer(minLength: 0)
                 // 收起态被截断 ⇒ 如实说还有几步没画（不静默吞）。
                 if !expanded, steps.count > Self.collapsedRows {
-                    Text("+\(steps.count - Self.collapsedRows)")
+                    Text("+\(steps.count - collapsedContent.count)")
                         .font(Self.font)
                         .foregroundStyle(Theme.text(.tertiary))
                         .lineLimit(1)
@@ -133,13 +153,14 @@ struct AgentStepListPanel: View {
 
     private var collapsedRowsView: some View {
         // 收着看**最后两步**：知道它此刻在干什么就够了（跑完也保持同一个形状，不跳高度）。
-        let shown = Array(steps.suffix(Self.collapsedRows))
+        let shown = collapsedContent
         return VStack(alignment: .leading, spacing: Spacing.hair) {
             ForEach(Array(shown.enumerated()), id: \.element.id) { index, step in
                 row(step, isLast: index == shown.count - 1)
             }
         }
-        .frame(height: Self.collapsedRowsHeight,
+        .frame(height: max(0, CGFloat(shown.count) * Self.rowHeight
+                             + max(0, CGFloat(shown.count) - 1) * Spacing.hair),
                alignment: .topLeading)
         .clipped()
     }
