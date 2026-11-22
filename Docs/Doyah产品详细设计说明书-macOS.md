@@ -1203,7 +1203,17 @@
 | 断言台账 claims | `App/Views/AgentClaimAuditRow.swift:30/36/42`（一行 + 明细）+ `Core/AgentClaimTrace.swift:107/171/225`（机器头 / `AgentClaimAudit` / `parse`）+ `App/Views/AgentChatView.swift:415`（`noticeRow` 认机器头） | **一行** | 折叠 `summaryHeight = 20pt`；展开 `expandedMaxHeight = 262pt`（= 20 + 间距 2 + 明细上限 **240pt**） |
 | 思考区（过程独白 + 思考段，**一轮一个区**） | `App/Views/AgentProcessBlocks.swift`（`AgentThinkingZone`）+ `Core/AgentTurnThinking.swift`（一轮的段聚合，§3.33.4）+ `Core/AgentAnswerSplit.swift`（`AgentThinkingFold` / `AgentThinkingManualState`）+ `Core/AgentThinkingStream.swift`（视口常量 / 跟随判定 / 合并器，§3.33.2） | **运行中展开 / 任一终态折一行 / 手动动过本轮内 sticky**（§3.33.1 ③）；**整轮一个区**、区内按步轻分隔（§3.33.4） | 折叠 `collapsedHeight = 20pt`；展开**整块恒 200pt**（抬头 20 + 发丝 2 + 视口 178，定高不跟内容长），内容内部滚动 |
 | 工具调用块 | `App/Views/AgentProcessBlocks.swift`（`AgentToolBlockView`）+ `App/Views/AgentChatChrome.swift`（`AgentToolBlockSummary`） | **一行摘要** `▸ 56 次工具调用 · 8.2s · 展开`（§3.33.1 ④） | 折叠 20pt；展开整块 **238pt**（抬头 20 + 发丝 2 + 行体 216 ≤ 240pt），行体内部滚动 |
-| 执行步骤详单 | `App/Views/AgentStepListPanel.swift`（§3.29 / §3.31 已落，本节不改） | 表头 + **2 行** | 收起 `collapsedHeight`（≈ 80pt）/ 展开 `maxHeight = 168pt` |
+| 本次任务面板（**子任务清单**，2026-11-22 改口径） | `App/Views/AgentStepListPanel.swift`（§3.29 / §3.31 已落；**2026-11-22 换数据源**）+ `Core/AgentSubtaskDelegation.swift`（`AgentSubtaskRunState` / `rows`） | 表头 + **最多 2 条子任务**；**没有子任务 ⇒ 整块不画** | 收起**按实际条数**（1 条 = 表头 + 1 行体；画满 2 条 ≈ 80pt）/ 展开 `maxHeight = 168pt` |
+
+**2026-11-22 改口径：这块面板统计的是「拆解出来的子任务」，不是工具步。**
+
+主人原话：「这个 task 的原意我是想在 Agent 具备子任务派发能力之后在这里统计**已拆解的任务清单**，现在变成了调用工具的 steps 清单，不是我要的功能了。」
+
+- **数据源只有一处**：`AgentLoop.subtaskRows` ← 委派账 `AgentSubtaskLedger.rows`（派出去那一刻立一条，执行器跑完把结局写回 `status`）。`running` = 派出未回报，其余七档映射子任务结局（`completed` / `partial` / `failed` / `timedOut` / `skipped` / `needsApproval`）。
+- **一行 = 子任务目标 + 状态字形**（`◐ ✓ ~ ✗ ⏱ – !`，等宽文字、不用 SF Symbol）；主循环自己那一路（`origin == .mainLoop`）**不进清单**。
+- **清单为空整块不画**（没有拆解就没有这张表）；工具步不在这里 —— 它在上一行的「工具调用块」。
+- **高度按实际条数算**（`collapsedContentHeight`）：1 条就 1 行高，不再钉死「2 行 + 内边距」（同一批修掉「只有 1 步也留一行空白」）。
+- 判据：`Tests/AgentSubtaskRowsTests`（3 例：派出即 `running` / 回报改状态 / 主循环不入清单）。
 
 **台账为什么折成一行、而不是删掉**：claims 是**审计台账**（每条 = 「这句话我有没有依据」，`FR-AGT-QUAL-VERIFY-003/004`），**不是阅读内容**。删掉等于把「凭什么」丢了；全展等于把台账糊在结论上。折成一行 + 记账可展开，是这一条要求的形状。
 
