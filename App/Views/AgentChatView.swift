@@ -284,8 +284,12 @@ struct AgentChatView: View {
                         // 下面一大片空背景，看着像布局坏了）。
                         // 只有**真会话**才贴底；空态那块（图标 / 产品名 / 可用工具数）是「起手页」，
                         // 它本来就该在**上面** —— 贴底等于把它按在输入框上（2026-11-13 真机反馈）。
+                        // **运行中顶对齐**（2026-11-22 人类主人：「文字输出的最开始几轮会不停地
+                        // 往回跳，感觉像是在刷新会话一样」）：贴底 + 内容比视口短 ⇒ 每来一段增量
+                        // 整块都要往上重新对齐，读起来就是「往回跳」。起手页与跑着的那一轮都顶对齐；
+                        // 只有**已结束的短会话**才贴底（真正需要「贴着输入框」的那种）。
                         .frame(minHeight: max(0, viewport.size.height - Spacing.m * 2),
-                               alignment: showsStartupPanel ? .top : .bottom)
+                               alignment: (showsStartupPanel || model.isRunning) ? .top : .bottom)
                         .padding(.horizontal, Spacing.l).padding(.vertical, Spacing.m)
                         // 贴底判定（§3.33.3）：读数器一次给三样（吸顶 / 距底 / 贴底），
                         // 判定本身住在 `StickyQuestionSpy` 的状态机里。挂在内容根上（不是底部哨兵）——
@@ -312,7 +316,8 @@ struct AgentChatView: View {
                         })
                     }
                     // 初次进入也落在底部（内容短时上面那条 minHeight 已经把它按住了）。
-                    .defaultScrollAnchor(.bottom)
+                    // **运行中不给底锚**：底锚会在每次内容长高时重新吸附，观感就是「往回跳」。
+                    .defaultScrollAnchor(model.isRunning ? nil : .bottom)
                     // 视口高参与**思考区的上限**（运行中不钉死 178pt，见 `transcriptViewportHeight`）。
                     .onAppear { transcriptViewportHeight = viewport.size.height }
                     .onChange(of: viewport.size.height) { _, height in

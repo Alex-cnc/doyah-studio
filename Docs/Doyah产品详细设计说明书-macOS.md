@@ -1215,6 +1215,7 @@
 - **一行 = 子任务目标 + 状态字形**（`◐ ✓ ~ ✗ ⏱ – !`，等宽文字、不用 SF Symbol）；主循环自己那一路（`origin == .mainLoop`）**不进清单**。
 - **清单为空整块不画**（没有拆解就没有这张表）；工具步不在这里 —— 它在上一行的「工具调用块」。
 - **高度按实际条数算**（`collapsedContentHeight`）：1 条就 1 行高，不再钉死「2 行 + 内边距」（同一批修掉「只有 1 步也留一行空白」）。
+- **运行中不底面吸附、内容顶对齐（2026-11-22 同日第三处）**：主人报「文字输出的最开始几轮会不停地往回跳，感觉像是在刷新会话一样」。根因：内容比视口短时那一层 `minHeight` 底对齐 + `.defaultScrollAnchor(.bottom)`，每来一段增量整块都重新吸附到底 ⇒ 读起来就是往回跳。改为：`alignment = (起手页 || 正在跑) ? .top : .bottom`，底锚只在**已结束**的会话生效（`.defaultScrollAnchor(model.isRunning ? nil : .bottom)`）。`T-3.33-14` 仍成立（起手页在上 / **已结束的**短会话贴底：字迹重心 356pt vs 537pt，2 例 0 失败）。
 - **思考区上限（2026-11-22 同日第二处）**：主人报「Thinking 被固定了一个最大高度，如果 Tool calls 的条数不够，没把 Thinking 区域推上去，界面顶部就一片空白，而 Thinking 自己的文字在一个小区域里不停翻滚」。改为 `AgentThinkingViewport.expandedViewportHeight(contentHeight:cap:)`：运行中 `cap = 对话区视口高 − 24pt`（`AgentChatView.thinkingExpandedCap`），内容比 cap 矮时仍贴内容收；`cap == nil`（视口还没量到）退回 178pt 老口径。判据 `AgentThinkingStreamTests` ⑤（不传 cap = 178 / 给 cap = 按它封顶 / 内容矮仍贴收 / 整块高同步）。
 - 判据：`Tests/AgentTaskListTests`（4 例：数组 / 字符串两种参数形状 · 空清单与坏条目如实拒 · 全量覆盖）+ `Tests/AgentSubtaskRowsTests`（3 例：派出即 `running` / 回报改状态 / 主循环不入清单）；工具表条数判据同步 11 → 12（`AgentToolRegistryTests`）。
 
