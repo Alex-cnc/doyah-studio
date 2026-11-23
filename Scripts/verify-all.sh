@@ -4,11 +4,11 @@ set -euo pipefail
 # 本工程的一条命令验证闭环。
 #
 # 拆开跑过很多次、也就漏跑过很多次（尤其是文档计数与设计令牌这两项），
-# 所以合成一条：**改完代码跑它，十九项全过才算完**。
+# 所以合成一条：**改完代码跑它，二十一项全过才算完**。
 #
 # ⚠️ **中止行为与「未执行项」**（队列 L-110，2026-10-11 第 488 轮）：本脚本是 `set -euo pipefail`
 # —— 失败**当场中止**，后面的项**根本没跑**（2026-09-30 实测：第 1 项红了 ⇒ 只能报「第 1 项红」，
-# 当时文档里那句「十九项里只有第 1 项红」是**没有证据**的写法：**未执行 ≠ 通过**）。现在两条都成机制：
+# 当时文档里那句「二十一项里只有第 1 项红」是**没有证据**的写法：**未执行 ≠ 通过**）。现在两条都成机制：
 #   · 默认跑法：中止前由 `ERR` 陷阱**自己打印**「失败的是第几项 / 脚本第几行 / **哪些项没跑**」；
 #   · `./Scripts/verify-all.sh --keep-going`：**跑完再汇总** —— 单项失败不中止，收尾给一张
 #     逐项判定表（通过 / 失败（含行号）/ 平台跳过），有失败则统一 `exit 1`；
@@ -161,7 +161,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
 cd "${ROOT}"
 
 # ── 平台判定与「跳过」语义（L-33，开发循环第 29 轮）────────────────────────────
-# 十九项里有 **两项是 macOS 专属**：第 1 项（Core 单测）与第 11 项（打包 .app）——
+# 二十一项里有 **两项是 macOS 专属**：第 1 项（Core 单测）与第 11 项（打包 .app）——
 # 两者都要 Xcode 工具链（`DEVELOPER_DIR` → `/Applications/Xcode.app/Contents/Developer`；两份脚本各自在设置段
 # `${DEVELOPER_DIR:-…}` 兜底并可被外部覆盖，且每次跑都把工具链版本打进输出 —— 回执可复现，见单 T-20261009-095 ②）。
 # 在非 macOS 机器（另一平台 / Linux）上跑，原先会以「命令或路径不存在」的形式**硬失败**，
@@ -191,7 +191,7 @@ for argument in "$@"; do
     --keep-going) KEEP_GOING=1 ;;
     --list)
       # 门禁清单的唯一源就是本脚本：项名与顺序从自身源码取，不另抄一份（抄了必漂）
-      grep -oE '==> [0-9]+/19 [^"]+' "$0" | sed 's/==> //'
+      grep -oE '==> [0-9]+/21 [^"]+' "$0" | sed 's/==> //'
       exit 0 ;;
     *) echo "❌ 认不出的参数：${argument}（只认 --require-all / --keep-going / --list）" >&2; exit 2 ;;
   esac
@@ -204,7 +204,7 @@ skip_step() {   # skip_step <项号> <说明>
   SKIPPED_COUNT=$((SKIPPED_COUNT + 1))
   SKIPPED_ITEMS="${SKIPPED_ITEMS}   · 第 $1 项 ${2}
 "
-  echo "==> $1/19 ⏭ 跳过（平台不适用：PLATFORM=${PLATFORM}，缺 Xcode 工具链）—— ${2}"
+  echo "==> $1/21 ⏭ 跳过（平台不适用：PLATFORM=${PLATFORM}，缺 Xcode 工具链）—— ${2}"
   echo "    等价物见 Docs/Doyah产品概要设计说明书.md §8.3（每端必需项清单）与 §8.5.3（另一平台的 PowerShell 版）"
 }
 
@@ -249,7 +249,7 @@ platform_skipped_items() {   # 本平台会被 skip_step 跳过的项号（与�
 unexecuted_summary() {   # unexecuted_summary <已中止项号> ⇒ 点名「本平台接下来本会跑、但没跑」的项
   local from="$1" n out="" skipped
   skipped="$(platform_skipped_items)"
-  for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19; do
+  for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21; do
     if [ "${n}" -le "${from}" ]; then continue; fi
     case " ${skipped} " in
       *" ${n} "*) continue ;;
@@ -308,13 +308,13 @@ if [ "${PLATFORM}" = "macos" ]; then
   # 「这一轮的实测」（第 4 项那条判据只认同一次运行的数）。删掉之后，本轮没跑第 1 项时
   # 判据会如实报「跳过实测」——而不是拿一个陈旧数字冒充现状。
   rm -f .build/core-test-count.txt
-  echo "==> 1/19 Core 与平台适配层单测"
+  echo "==> 1/21 Core 与平台适配层单测"
   ./Scripts/verify-core.sh
 else
   skip_step 1 "Core 与平台适配层单测（Scripts/verify-core.sh 要 Xcode 工具链的 swift）"
 fi
 
-echo "==> 2/19 平台中立性（Core 不含平台专属依赖 · 脚本不含平台专属路径标识 · 语言登记形状）"
+echo "==> 2/21 平台中立性（Core 不含平台专属依赖 · 脚本不含平台专属路径标识 · 语言登记形状）"
 python3 Scripts/check-core-portability.py
 # 第 91 轮（提案 0005 **采纳**）：第二条管的是 **`Scripts/*.py` 自己** ——
 # `Scripts/` 是**两侧都在跑**的判据（Windows 侧 `platform/windows/Tools/verify-all.ps1` 第 ③ 项就是
@@ -357,7 +357,7 @@ python3 Scripts/check-script-portability.py
 #   check-ui-snapshot-languages  → TestsUISnapshot/UISnapshotLanguageCoverageTests.swift（快照收尾）
 # 旧脚本与它们的负例 runner 原样留在 `Scripts/archive/`（不删，只摘离闭环）。
 
-echo "==> 3/19 本地化：Core 展示文本棘轮（R-037）+「当前语言只有一个来源」（L-13）+「文案即所见」（L-19）+「语言是传进来的」（L-47）"
+echo "==> 3/21 本地化：Core 展示文本棘轮（R-037）+「当前语言只有一个来源」（L-13）+「文案即所见」（L-19）+「语言是传进来的」（L-47）"
 # L-109（2026-10-11 第 487 轮）：同一条命令跑**两条**棘轮 —— ① 含汉字的字面量（R-037，基线
 # `Scripts/core-localization-baseline.json`）② 写死的英文展示文案（白名单
 # `Scripts/core-localization-english.json`：白名单之外一律报红、只许缩小；每条登记项带 `kind`）。
@@ -414,7 +414,7 @@ echo "==> 3/19 本地化：Core 展示文本棘轮（R-037）+「当前语言只
 python3 Scripts/check-button-icon-only.py
 python3 Scripts/check-button-icon-only.py --self-test
 
-echo "==> 4/19 文档表格与派生计数"
+echo "==> 4/21 文档表格与派生计数"
 # L-33（2026-09-27 第 29 轮）：本项的默认清单里有 **12 份被 `.gitignore` 排除的文档**
 # （兼容性矩阵 / GBase-技术验证 / 测试用例 / 发布方案 / 手工验收运行手册 + **L-41 起纳入的
 # `智能体助手-开发规范.md` 与 `design/开发循环-任务队列.md`** + **L-89 起纳入的 6 份**：
@@ -591,7 +591,7 @@ python3 Scripts/check-self-test-counts.py --self-test
 python3 Scripts/check-doc-sync.py --limit 12 \
   || echo "⚠ 待补文档判据自身出错（不是「无待补」）—— 见上面那行 stderr"
 
-echo "==> 5/19 文档口径对账（状态括注 / 版本范围 / 台账↔需求索引覆盖 / §4.2 条数 / 派生队列与 next_try）"
+echo "==> 5/21 文档口径对账（状态括注 / 版本范围 / 台账↔需求索引覆盖 / §4.2 条数 / 派生队列与 next_try）"
 python3 Scripts/check-status-consistency.py
 # L-69 ③（2026-09-28 第 56 轮）：上面那条管的是「其它文档括注 ↔ 台账**状态一致**」（2026-10-20 改口径，
 # 原为「索引 ↔ 定义行」），管不了「这条 🟡 到底算不算本版范围」。
@@ -629,7 +629,7 @@ python3 Scripts/check-plan-coverage.py --self-test
 #   负例（2026-11-03 实测）：手改 `plan.yaml` 一条 `next_try` ⇒ rc=1 点名该 id；还原后复绿。
 python3 Scripts/plan-batches.py --check
 
-echo "==> 6/19 设计令牌棘轮（2026-11-09 搬进 swift test；同批摘离四条，理由见各脚本头一行）"
+echo "==> 6/21 设计令牌棘轮（2026-11-09 搬进 swift test；同批摘离四条，理由见各脚本头一行）"
 # 判据 `Scripts/check-design-tokens.py` → `Tests/DesignTokenRatchetTests.swift`（15 例，随本项跑的 swift test 一起）：
 #   ① 六条规则逐处判：裸色（**字面色值永远判红**；`NSColor` 语义色按白名单放行）/ 裸字号 / 裸间距 / 裸圆角 /
 #      系统文本样式 / 系统语义前景色 —— 判定物只认**代码**那半（块注释 / 行尾注释 / 字符串与多行串都先切开）；
@@ -649,7 +649,7 @@ echo "==> 6/19 设计令牌棘轮（2026-11-09 搬进 swift test；同批摘离�
 # （三面同底 · 切主题切深浅成套 · 7 例）与 `NotesEditorSaveProbeTests`；终端配色由
 # `Scripts/test-terminal-palette.sh`（真跑 `CLI terminal-palette --json` + WCAG 独立复算 + 文档落点）。
 
-echo "==> 7/19 平台等价矩阵 + P-* 平台差异登记对账"
+echo "==> 7/21 平台等价矩阵 + P-* 平台差异登记对账"
 # L-26（2026-09-27 第 25 轮）：这一项跑两条 ——
 # ① `--check`：SRS §10.10 的表是否与 `Docs/平台实现状态.json` 台账一致（列由台账决定，
 #    加平台 = 加台账里的一项，见脚本头注释）；
@@ -690,10 +690,10 @@ python3 Scripts/gen-platform-board.py --self-test
 python3 Scripts/check-board-parity.py
 python3 Scripts/check-board-parity.py --self-test
 
-echo "==> 8/19 平台中立性棘轮"
+echo "==> 8/21 平台中立性棘轮"
 python3 Scripts/check-platform-neutrality.py
 
-echo "==> 9/19 界面接线与状态归属（命令面板 FR-STD-WS-UI-005 / 侧边栏折叠 FR-STD-DB-CONN-012 / 空数据按钮 L-50 / 终端多会话页签 L-84）"
+echo "==> 9/21 界面接线与状态归属（命令面板 FR-STD-WS-UI-005 / 侧边栏折叠 FR-STD-DB-CONN-012 / 空数据按钮 L-50 / 终端多会话页签 L-84）"
 # **2026-11-10 判据搬家第三批（UI 交互 9 条）**：按「先查拦截史，没拦过就删」逐条处置。
 # 本项原先跑六个 `Scripts/check-*.py`，现在**一条 python 都不跑**（项号仍是第 9 项）：
 #   · 命令面板接线（FR-STD-WS-UI-005）—— 拦截史 1 次（`7507af20` 笔记面 6 条落点补登记）⇒ 摘离。
@@ -758,7 +758,7 @@ python3 Scripts/check-perf-ledger.py --self-test
 python3 Scripts/check-agent-provider-presets.py
 python3 Scripts/check-agent-provider-presets.py --self-test
 
-echo "==> 10/19 插件装配链（FR-STD-ALL-PLUG-001~03 / 06 / 07 + ADR-35）"
+echo "==> 10/21 插件装配链（FR-STD-ALL-PLUG-001~03 / 06 / 07 + ADR-35）"
 python3 Scripts/check-note-module-isolation.py
 python3 Scripts/check-plugin-assembly.py
 # L-22：FR-STD-ALL-PLUG-005 的「Linux 笔记＝本地离线、数据不外发（公司合规）」不能只是一句话 ——
@@ -827,8 +827,11 @@ python3 Scripts/check-markdown-single-source.py --self-test
 # （把浏览器页签渲染进数据库侧应不可达），要么把这条判定并进 `WorkspaceFileRoutingProbeTests`。
 
 if [ "${PLATFORM}" = "macos" ]; then
-  echo "==> 11/19 打包 .app（沙箱）"
-  ./Scripts/build-app.sh
+  echo "==> 11/21 打包 .app（沙箱 · 通用二进制）"
+  # **2026-11-22 改：出包默认出 universal（arm64 + x86_64）**。理由不是"顺手"，是第八十一条：
+  # 平台矩阵的每一格必须由**真产物**实测（`lipo -archs` 说话），只 arm64 的产物让第 20 项恒红，
+  # 而"配置里写了 universal"不算实测。代价是本项耗时约翻倍；收益是"双架构在盘"这件事每轮都被证明。
+  DOYAH_ARCH=universal ./Scripts/build-app.sh
   # L-145（2026-10-01 内测丙2 · 「中文菜单里有 2 个英文菜单」）：**菜单栏那一层**的判据。
   # 由头 = 界面快照拍不到菜单栏（它不在任何视图里）、源码判据也读不到它（`NSMenuItem.title` 是
   # 运行期值）⇒ 键都登记了、表也齐全、门禁全绿，菜单栏却停在**启动语言**上（实测：切完语言后
@@ -871,16 +874,16 @@ else
   skip_step 11 "打包 .app（Scripts/build-app.sh 走 xcodebuild，且产物是 .app 包）"
 fi
 
-echo "==> 12/19 脚本 shell 多字节安全（bash 3.2 变量名坑）"
+echo "==> 12/21 脚本 shell 多字节安全（bash 3.2 变量名坑）"
 python3 Scripts/check-shell-locale-safety.py
 
-echo "==> 13/19 脚本连接信息参数化（连真库的脚本不许写死端口 / 地址 / 账号）"
+echo "==> 13/21 脚本连接信息参数化（连真库的脚本不许写死端口 / 地址 / 账号）"
 python3 Scripts/check-script-env-parameterization.py
 
-echo "==> 14/19 连接失败的文案覆盖面（驱动错误码 ↔ 文案台账）"
+echo "==> 14/21 连接失败的文案覆盖面（驱动错误码 ↔ 文案台账）"
 python3 Scripts/check-connection-failure-coverage.py
 
-echo "==> 15/19 可读化覆盖面（L-15 命令行失败输出 + L-74 非文本类型那一格的值）"
+echo "==> 15/21 可读化覆盖面（L-15 命令行失败输出 + L-74 非文本类型那一格的值）"
 # L-15：CLI 有 57 处「把失败说给用户看」的输出原先各写各的（`print("…：\(error.localizedDescription)")`），
 # 打出来是 `The operation couldn't be completed. (PostgresNIO.PSQLError error 1.)` —— 既不是人话、
 # 也没给方向，而驱动其实说过原因（SQLSTATE / 驱动码），只是没人接。这一项把「每一处用户可见的
@@ -898,7 +901,7 @@ python3 Scripts/check-cli-failure-readability.py
 python3 Scripts/check-cell-decode-coverage.py
 python3 Scripts/check-cell-decode-coverage.py --self-test
 
-echo "==> 16/19 越界检查（三书独占节 + 路径归属：改动不得落在对侧节 / 对侧子树上）"
+echo "==> 16/21 越界检查（三书独占节 + 路径归属：改动不得落在对侧节 / 对侧子树上）"
 # 形态 A（2026-09-27 拍板）：三书单点定稿，但「平台实现」层按端独占 —— 标记 `[独占:macos]` /
 # `[独占:windows]` 的节只由该侧改；本机 = macOS 侧。判据与逃生门见脚本头注释。
 # 第二条是**门禁自己的证据**（L-42）：**44 例**负例里含「非所有者新开 `[开放]` 节」这条窄通道 ——（**2026-10-03 订正 23 → 29 → 35**（29 → 35 = 派活单 `T-20261003-003` 的契约所有者 = 演员名 6 例；**35 → 41 = 派活单 `T-20261005-038` 的演员名跟版护栏 6 例**；**41 → 44 = 派单 `T-20261013-005` §四.1 的平台词表 `watchos`**）：实跑 `python3 Scripts/check-exclusive-sections.py --self-test` = **44/44 通过**（2026-11-02 实测；此前这条尾巴写「41 → 45 / 45/45」，与脚本里 `self_test()` 的 44 个 `r.append` 和 `self-test-counts.json` 的 `cases: 44` 都对不上，按实跑归位）；数字的唯一来源 = `Scripts/self-test-counts.json` 的 `exclusive-sections`，`check-doc-numbers` 对账）
@@ -958,7 +961,7 @@ DOYAH_SIDE="$DOYAH_PLATFORM_SIDE" python3 Scripts/check-path-ownership.py --self
 python3 Scripts/check-tri-repo-parity.py
 python3 Scripts/check-tri-repo-parity.py --self-test
 
-echo "==> 17/19 vendored SQLite（FR-STD-ALL-PLUG-008 / Q23）：台账对账 + 负例 + 现编现跑自证"
+echo "==> 17/21 vendored SQLite（FR-STD-ALL-PLUG-008 / Q23）：台账对账 + 负例 + 现编现跑自证"
 # 为什么这三条必须一起跑（第 18 轮 L-25 第 1 批）：
 #   · 这份 `sqlite3.c` 是 9.5 MB 的**生成文件**，换版本 / 手改一行 / 编译宏掉一个都**不会有症状**，
 #     只会让三端行为悄悄不一致（FR-STD-ALL-PLUG-008 的口径是「三端同一份引擎，不许换系统 libsqlite3」）；
@@ -982,7 +985,7 @@ python3 Scripts/smoke-vendored-sqlite.py
 python3 Scripts/check-note-storage-unity.py
 python3 Scripts/check-note-storage-unity.py --self-test
 
-echo "==> 18/19 生成物一致性（L-43）：生成物 ↔ vendored 头文件逐字节"
+echo "==> 18/21 生成物一致性（L-43）：生成物 ↔ vendored 头文件逐字节"
 # 为什么这一项必须有（第 30 轮 L-43）：`Core/NoteStorage/SQLiteConstants.swift` 是**生成物**，
 # 生成器 `gen-sqlite-constants.py` 早就写好了 `--check`，**而且脚本头部自己就写着
 # 「本 check 未接进 verify-all.sh」** —— 有判据、没闭环。后果：手改生成物一行、
@@ -1001,7 +1004,7 @@ python3 Scripts/gen-sqlite-constants.py --self-test
 python3 Scripts/check-release-version.py
 python3 Scripts/check-release-version.py --self-test
 
-echo "==> 19/19 台账两列一致（实现列 ↔ 判据列）：实现已 ✅ 而判据还是 ⬜/🟡 的行必须为 0"
+echo "==> 19/21 台账两列一致（实现列 ↔ 判据列）：实现已 ✅ 而判据还是 ⬜/🟡 的行必须为 0"
 # 为什么要有这一项（2026-11-02）：v0.4.0 收口时按**实现列**报「13/14 已收口」，而 8 条判据格还空着 ——
 # 同一件事在两列里各说各话，最晚到 v1.0.0 门前才会以「总数对不上」的形态爆出来。
 # 判据 `Scripts/check-status-gap.py`：§3 台账**全部行**逐行比第 6 格（实现）与第 7 格（判据）；
@@ -1018,10 +1021,39 @@ python3 Scripts/check-status-gap.py --self-test
 python3 Scripts/check-blocker-table.py
 python3 Scripts/check-blocker-table.py --self-test
 
+echo "==> 20/21 平台矩阵实测（第八十一条：每一格由真产物实测，配置面通过不算通过）"
+# 为什么这一项必须有（2026-11-22 按规范重跑时查出）：`measure-platform-matrix.py` 早就写好了，
+# 却**只出现在本文件的注释里**（原第 866 行附近），没进项块 —— 于是"配置面全绿 + 真产物只有 arm64"
+# 这个组合在闭环里看不见（`check-platform-compat.py` 不带 `--readings` 时只判配置）。
+# 判据分两步，一步都不许省：
+#   ① `measure-platform-matrix.py`：对**真产物**量 `lipo -archs` / 每个切片的 `minos` /
+#      真启动收据 / Rosetta `proc_translated`，产出读数 JSON；
+#   ② `check-platform-compat.py --readings <json>`：把读数与阈值对账（它自己不做测量）。
+# 覆盖范围（如实登记）：只判**本机**能跑的两档（arm64 原生 / x86_64 走 Rosetta），
+# 判不了真 Intel 硬件、也判不了 macOS 14 / 15 真机（本机 macOS 27）；那两格只能写"未测"。
+if [ "${PLATFORM}" = "macos" ]; then
+  python3 Scripts/measure-platform-matrix.py --json-out .build/platform-matrix.json
+  python3 Scripts/check-platform-compat.py --readings .build/platform-matrix.json
+else
+  skip_step 20 "平台矩阵实测（要 macOS 产物 + lipo / vtool / Rosetta）"
+fi
+
+echo "==> 21/21 新行为必须有同批用例（第六十九条：新行为配用例，删断言不许仍然绿）"
+# 为什么这一项必须有（2026-11-22 查出）：第六十九条的判据原文只有"`swift test` 收尾行 0 失败 +
+# 人判反证一次" ⇒ "新行为有没有配用例"这件事**没有机器判据**，`count-evidence-assertions.py`
+# 又只是个计数器（要喂日志），不在闭环里。这里补的是**接线层**的粗判据：
+#   · 本次提交（HEAD 相对父提交）改了 `Core/` 或 `App/` 的源码 ⇒ 同批必须有 `Tests/` 或
+#     `TestsUISnapshot/` 的改动；没有就红。
+#   · 确实没有新行为（纯重构 / 文案 / 注释）⇒ 在提交信息里写一行 `[无新行为] <理由>`，判据认这一行。
+# 覆盖范围（如实登记，别当"用例质量"）：只判**有没有同批动测试**，判不了用例能不能红、
+# 也判不了断言删了是否仍然绿 —— 那两件归用例写作者的反证（人判，第六十九条原文）。
+python3 Scripts/check-new-behaviour-evidence.py
+python3 Scripts/check-new-behaviour-evidence.py --self-test
+
 if [ "${KEEP_GOING}" = "1" ]; then
   echo ""
   echo "── 逐项判定（--keep-going：跑完再汇总）──────────────────────────────"
-  for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19; do
+  for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21; do
     n_status="✅ 通过"
     case " ${FAILED_ITEMS} " in
       *" ${n} "*) n_status="❌ 失败" ;;
@@ -1049,10 +1081,10 @@ if [ "${REQUIRE_ALL}" = "1" ] && [ "${SKIPPED_COUNT}" -gt 0 ]; then
 fi
 
 if [ "${SKIPPED_COUNT}" -gt 0 ]; then
-  echo "✅ 本平台（${PLATFORM}）可跑的项全部通过：十九项中跑 $((19 - SKIPPED_COUNT)) 项、跳过 ${SKIPPED_COUNT} 项"
+  echo "✅ 本平台（${PLATFORM}）可跑的项全部通过：二十一项中跑 $((21 - SKIPPED_COUNT)) 项、跳过 ${SKIPPED_COUNT} 项"
   echo "   —— **跳过 ≠ 通过**，跳过的是平台不适用项，逐条如下（等价物见 §8.3 / §8.5.3）："
   echo "${SKIPPED_ITEMS}"
 else
-  echo "✅ 验证闭环全部通过（十九项）"
+  echo "✅ 验证闭环全部通过（二十一项）"
 fi
 python3 "$ROOT/Scripts/check-doc-placement.py" || FAIL=1

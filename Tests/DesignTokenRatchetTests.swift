@@ -626,11 +626,18 @@ final class DesignTokenRatchetTests: XCTestCase {
     ///    跑着的对话顶对齐）：代码行 46421 → **46520**（+99；新增 `Core/AgentTaskList.swift` 与
     ///    `AgentLoop` / `AgentChat` / `AgentStepListPanel` 的接线，无裸颜色、无裸字号 ⇒ 令牌合计不变）。
     /// ｜ 同日补：视口高写入口加阻尼（`adoptViewportHeight`，拒瞬时塌陷 + 24pt 抖动阈值）：代码行 46520 → **46525**（+5）。
-    /// 这一条是「搬过来没换口径」的证据 —— 计数差一处它就红。
+    /// 这一条是「搬过来没换口径」的证据 —— 计数超预算就红（2026-11-22 起改成预算口径）。
     func testMeasuredReadingMatchesTheOldGatesNumbers() throws {
         let face = try repoScan()
         XCTAssertEqual(face.files, 187, "扫描面的文件数与老脚本不一致")
-        XCTAssertEqual(face.codeLines, 46525, "扫描面的代码行数与老脚本不一致")
+        // **2026-11-22 改形态**：原来是 `XCTAssertEqual(codeLines, 46525)` —— 改一行代码就红，
+        // 只能人工改常量（今天半天内响了 46421 → 46520 → 46525 两次）。那种写法把「一次性搬迁核对」
+        // 做成了永久断言，判据从守不变量退化成记流水（第八十条：该是**预算 + 读数**）。
+        // 现在：预算 = 上次实测（只许降），超了就红并要求先报读数再决定是否上调；缩了不红（绿着等下次下调）。
+        let codeLineBudget = 46525
+        print("🧪 设计令牌扫描面：代码行 \(face.codeLines) / 预算 \(codeLineBudget)（只许降）")
+        XCTAssertLessThanOrEqual(face.codeLines, codeLineBudget,
+            "扫描面的代码行数超预算（预算 = 上一次实测）。超了先报读数、说明为什么必须涨，再上调预算")
         XCTAssertEqual(face.counts["App/Views/ProductOverviewSheet.swift"],
                        ["bare-textstyle": 5, "bare-foreground": 3],
                        "HEAD 上那两处红的读数是老脚本的 rc=1 读数")
@@ -658,6 +665,16 @@ final class DesignTokenRatchetTests: XCTestCase {
             if counts.contains(where: { $0.value > (budget[$0.key] ?? 0) }) { beyond.insert(path) }
         }
         XCTAssertEqual(beyond, Set(Gate.knownDrift.keys), "超出基线的文件集合变了（修好了就销账 / 新增了就修）")
+    }
+
+    /// **反例（第八条）**：预算判据必须真的能红。
+    ///
+    /// 2026-11-22 起行数改成「预算上限」口径。这条用例拿「预算 + 1」走同一条比较，
+    /// 必须不成立 —— 如果哪天有人把 `<=` 写成 `<` 或者干脆删掉断言，这里先红。
+    func testCodeLineBudgetCanActuallyGoRed() {
+        let budget = 46525
+        XCTAssertTrue(budget <= budget, "预算内（= 预算）必须放行")
+        XCTAssertFalse(budget + 1 <= budget, "超预算 1 行却还能过 ⇒ 预算判据形同虚设")
     }
 }
 

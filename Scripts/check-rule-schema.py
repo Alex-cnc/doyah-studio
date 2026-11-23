@@ -455,6 +455,64 @@ def landing_purity(text: str) -> list[str]:
     return bad
 
 
+LANDING_EXEMPT = ROOT / "Scripts" / "rule-landing-exempt.json"
+_LANDING_ROW_RE = re.compile(r"^\| #(?P<id>\d+) \| (?P<what>[^|]+)\| (?P<env>[^|]+)\| (?P<use>[^|]+)\|", re.M)
+
+
+def _landing_covered(generic: str, project: str) -> tuple[list[dict], set[int]]:
+    """(通用册条文, 被落点表「用在」点到的条文下标集合)。认法与 landing_drift ② 逐字同源。"""
+    clauses = _generic_clause_refs(generic)
+    covered: set[int] = set()
+    for mt in _LANDING_ROW_RE.finditer(project):
+        use = mt.group("use").strip()
+        cand = [use.strip().strip("…").strip()] + [s.strip().strip("…").strip() for s in re.split(r"[、，]", use)]
+        cand = [c for c in cand if len(c) >= 3]
+        for i, c in enumerate(clauses):
+            if any(c["title"].startswith(cd) for cd in cand):
+                covered.add(i)
+    return clauses, covered
+
+
+def landing_coverage(generic: str, project: str, exempt: dict | None) -> list[str]:
+    """条文 → 落点（**第二方向**，2026-11-22 补）。
+
+    `landing_drift` 只判「落点表的每一行 → 通用册条文」（项目→通用）。反方向没人判：
+    **通用册哪一条没有落点**。2026-11-22 按规范重跑实测：122 条里 45 条没有被任何落点行点到，
+    其中包括第六十四条「缺判据即判红」自己 —— 静默缺口，第一百一十九条的棘轮也不数它。
+
+    三样照判：
+      ① 每条条文必须被至少一个落点行点到；没有就必须登记在 `Scripts/rule-landing-exempt.json`
+        （免落点台账：判据形态是【人判】、本仓确实没有脚本的那一族）；
+      ② 台账条目必须带 reason（逐字抄该条「判据」字段），空理由判红 —— **登记 ≠ 通过**；
+      ③ 台账条目数只许降（`maxEntries`）；已被落点覆盖却还挂在台账里的 = 死条目，判红（该销账）。
+    """
+    issues: list[str] = []
+    clauses, covered = _landing_covered(generic, project)
+    entries = (exempt or {}).get("entries") or []
+    by_title = {str(e.get("article", "")).strip(): e for e in entries}
+
+    for i, c in enumerate(clauses):
+        if i in covered:
+            continue
+        e = by_title.get(c["title"])
+        if e is None:
+            issues.append(f"通用册条文「{c['title']}」既没有落点行，也不在免落点台账 ⇒ "
+                          f"双向判据判红（补一行落点，或登记理由：Scripts/rule-landing-exempt.json）")
+            continue
+        if not str(e.get("reason", "")).strip():
+            issues.append(f"免落点台账条目「{c['title']}」没有 reason ⇒ 登记 ≠ 通过，必须写清为什么本仓没有脚本")
+
+    titles = {c["title"] for i, c in enumerate(clauses) if i in covered}
+    for title in by_title:
+        if title in titles:
+            issues.append(f"免落点台账条目「{title}」已被落点表覆盖 ⇒ 死条目，该销账（台账只许变小）")
+
+    cap = (exempt or {}).get("maxEntries")
+    if isinstance(cap, int) and len(entries) > cap:
+        issues.append(f"免落点台账 {len(entries)} 条 > maxEntries {cap} ⇒ 只许降，不许把新条文塞进免落点")
+    return issues
+
+
 def _generic_clause_refs(text: str) -> list[dict]:
     """通用册条文 → 标题 / 归属环节 / 引用的落点号（含标题行上的引用）。"""
     clause_re = re.compile(r"^(?:\d+\.|-)\s+\*\*(?P<t>[^*]{2,120}?)\*\*")
@@ -758,6 +816,17 @@ def main(argv: list[str]) -> int:
     project_text = (DOCS / "项目管理规范.md").read_text(encoding="utf-8")
     for drift in landing_drift(generic_text, project_text):
         bad.append(f"落点表: {drift}")
+    # 第二方向（2026-11-22）：条文 → 落点，缺的在免落点台账里要写明理由
+    try:
+        exempt = json.loads(LANDING_EXEMPT.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        exempt = None
+    for gap in landing_coverage(generic_text, project_text, exempt):
+        bad.append(f"落点覆盖: {gap}")
+    _clauses, _covered = _landing_covered(generic_text, project_text)
+    _exempt_n = len((exempt or {}).get("entries") or [])
+    rows.append(f"  落点覆盖: 条文 {len(_clauses)} 条 · 有落点 {len(_covered)} · 免落点台账 {_exempt_n}"
+                f" · 无落点且无理由 {sum(1 for x in landing_coverage(generic_text, project_text, exempt) if '既没有落点行' in x)}")
 
     print("条文写法判据（六字段）")
     print("\n".join(rows))
@@ -947,7 +1016,30 @@ def self_test(schema: dict) -> int:
         print(("  ✓ " if ok_case else "  ✗ ") + f"{name} ⇒ {'判红' if hits else '放行'}")
         if ok_case:
             ok += 1
-    total_cases = len(cases) + len(drift_cases) + len(term_cases) + len(structure_cases) + len(genre_cases) + len(pre_cases) + len(num_cases) + len(ref_cases)
+    # 第二方向：条文 → 落点（2026-11-22 新增）。四例 = 正例 + 三条反例。
+    _gen = "第一条【甲乙丙丁】\n第二条【戊己庚】\n"
+    _proj_two = "| #01 | `./x.sh` | C3 | 甲乙丙丁 |\n| #02 | `./y.sh` | C3 | 戊己庚 |\n"
+    _proj_one = "| #01 | `./x.sh` | C3 | 甲乙丙丁 |\n"
+    coverage_cases = [
+        ("每条都有落点 ⇒ 放行", _gen, _proj_two, None, False),
+        ("有一条没有落点也没有台账 ⇒ **判红**（负例）", _gen, _proj_one, None, True),
+        ("缺的那个登记在免落点台账且带理由 ⇒ 放行", _gen, _proj_one,
+         {"maxEntries": 1, "entries": [{"article": "戊己庚", "reason": "【人判】接收方现场核"}]}, False),
+        ("台账条目没有 reason ⇒ 判红", _gen, _proj_one,
+         {"maxEntries": 1, "entries": [{"article": "戊己庚", "reason": "  "}]}, True),
+        ("台账条目已被落点覆盖（死条目）⇒ 判红", _gen, _proj_two,
+         {"maxEntries": 1, "entries": [{"article": "戊己庚", "reason": "【人判】核"}]}, True),
+        ("台账条数超过 maxEntries ⇒ 判红", _gen, _proj_one,
+         {"maxEntries": 0, "entries": [{"article": "戊己庚", "reason": "【人判】核"}]}, True),
+    ]
+    for name, g, pr, ex, want_red in coverage_cases:
+        got = landing_coverage(g, pr, ex)
+        ok_case = bool(got) == want_red
+        print(("  ✓ " if ok_case else "  ✗ ") + f"{name} ⇒ {'判红' if got else '放行'}")
+        if ok_case:
+            ok += 1
+
+    total_cases = len(cases) + len(drift_cases) + len(term_cases) + len(structure_cases) + len(genre_cases) + len(pre_cases) + len(num_cases) + len(ref_cases) + len(coverage_cases)
     print(f"自检 {ok}/{total_cases} 达到预期")
     return 0 if ok == total_cases else 1
 
