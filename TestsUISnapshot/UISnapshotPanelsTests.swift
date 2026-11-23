@@ -1032,7 +1032,12 @@ final class UISnapshotPanelsTests: XCTestCase {
         /// PNG 往返的容差（实测最多 4，见 `UISnapshot.sampledRGB`）——**不是**视觉容差。
         let encodeTolerance = 8
 
-        XCTAssertEqual(cornerSamples.count, 8, "四主题 × 深浅两态 = 8 张，一张不能少")
+        // **张数跟着主题枚举走，不许写死**（2026-11-23）：写死 8 的时候 Themes 已经是 5 个
+        // （techBlue / beanGreen / roseGold / stardust / deepSpace），判据自己先过期、
+        // 把 10 张正确的样张判成红。这里按 `DesignTheme.allCases` 现算。
+        let expectedSamples = DesignTheme.allCases.count * 2
+        XCTAssertEqual(cornerSamples.count, expectedSamples,
+                       "\(DesignTheme.allCases.count) 个主题 × 深浅两态 = \(expectedSamples) 张，一张不能少")
         for theme in DesignTheme.all {
             guard let light = cornerSamples.first(where: { $0.theme == theme && $0.scheme == .light }),
                   let dark = cornerSamples.first(where: { $0.theme == theme && $0.scheme == .dark }) else {
@@ -1061,7 +1066,9 @@ final class UISnapshotPanelsTests: XCTestCase {
         let darks = DesignTheme.all.compactMap { theme in
             cornerSamples.first { $0.theme == theme && $0.scheme == .dark }
         }
-        XCTAssertEqual(darks.count, 4)
+        // 写死 4 也过期了：主题枚举现在 5 个（2026-11-23 核实 `DesignTheme` = techBlue / beanGreen /
+        // roseGold / stardust / deepSpace）⇒ 按枚举现算，别再跟着主题增删改判据。
+        XCTAssertEqual(darks.count, DesignTheme.allCases.count)
         for (index, lhs) in darks.enumerated() {
             for rhs in darks[(index + 1)...] {
                 XCTAssertGreaterThan(
