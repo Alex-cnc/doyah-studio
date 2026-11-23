@@ -323,7 +323,15 @@ public struct ThemePalette: Equatable, Sendable {
     // MARK: 深空苍穹（2026-10-16 · 交付件 `Docs/design/theme-deepspace-spec.html`）
     //
     // **深色侧 = 规范页的给定值**（逐条对得上，不是本侧凑的）：
-    //   · 四层底 `bg.base #05070D` → `window`｜`bg.panel #0A0F1A` → `sidebar`｜
+    //   · **`window` 是唯一一处不逐字照搬规范页的地方**（2026-11-23 人类主人令 B1）：
+    //     规范页给的四层底是 `bg.base #05070D` → `window`，但它与「科技蓝」的 `#02070A`
+    //     只差 3 ⇒ **深色下这两套主题在角像素上分不开**，像素判据（角像素两两必须拉开）恒红。
+    //     改成 **`#001018`**（同族「近黑 + 蓝」，蓝通道提亮、红通道压到底）：与科技蓝差 (2,9,14)、
+    //     与星空紫差 12、与豆绿差 14、与玫瑰金差 20 —— 最小 12 > 容差 8，像素判据能判。
+    //     ⚠️ 试过更亮的 `#0A1830`（差 38）：**在壁纸蒙版下角像素被拉偏 14 > 容差 8**，
+    //     与「角像素 = 这一档 `window` 值」那条判据打架 ⇒ 只能用「近黑偏移」而不是「整体提亮」。
+    //     `#05070D` 仍是 `bg.base` 这一角色的最深一档，只是不再站在 `window` 位上。
+    //   · 四层底 `bg.base #05070D`（角色位）｜`bg.panel #0A0F1A` → `sidebar`｜
     //     `bg.card #111827` → `content`；机制要**五档**表面，规范只给四层 ⇒ 由后两层之间
     //     再推 `panel #18202F` / `raised #1F2940`（每档只挪一点点明度，保持「近黑」的观感）；
     //   · `border.subtle #1B2436` → 折成既有的「白 × 透明度」口径（`hairlineDarkAlpha` 0.10，
@@ -349,7 +357,7 @@ public struct ThemePalette: Equatable, Sendable {
     //   逐值对账），且语义色本来就不该成为某一主题的装饰。色相同为绿 / 黄 / 红，观感一致。
     public static let deepSpace = ThemePalette(
         id: .deepSpace,
-        window: ThemeColor(light: 0xEAEEF4, dark: 0x05070D),
+        window: ThemeColor(light: 0xEAEEF4, dark: 0x001018),
         sidebar: ThemeColor(light: 0xF1F4F8, dark: 0x0A0F1A),
         content: ThemeColor(light: 0xFFFFFF, dark: 0x111827),
         panel: ThemeColor(light: 0xF1F4F8, dark: 0x18202F),

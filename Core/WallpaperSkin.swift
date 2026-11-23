@@ -50,7 +50,7 @@ public enum WallpaperSkin {
 /// 蒙版的一个停靠点：`location` 是纵向位置（0 = 顶，1 = 底），`alpha` 是这一点的遮罩浓度。
 ///
 /// 遮罩颜色**不在这里** —— 它是主题的 `window` 值（`rgba(windowColor, alpha)`）：
-/// 蒙版要用「这个主题自己的底」去压，「深空苍穹」的底是 `#05070D`，不是随便一个黑。
+/// 蒙版要用「这个主题自己的底」去压，「深空苍穹」的底是 `#001018`，不是随便一个黑。
 public struct WallpaperMaskStop: Equatable, Sendable {
 
     public let location: Double

@@ -56,7 +56,7 @@ struct WallpaperBackground: View {
         }
     }
 
-    /// 蒙版：用**这个主题自己的窗口底色**去压（深空苍穹的底是 `#05070D`，不是随便一个黑）。
+    /// 蒙版：用**这个主题自己的窗口底色**去压（深空苍穹的底是 `#001018`，不是随便一个黑）。
     private func mask(_ level: WallpaperSkinLevel) -> some View {
         LinearGradient(
             stops: level.maskStops.map {
