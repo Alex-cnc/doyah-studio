@@ -357,6 +357,24 @@
       "reason": "补接 AgentChatAnchorProbeTests 到 FILTER（清单 98→99；实测 2 例 0 失败 + 反例判红）",
       "by": "macos",
       "at": "2026-11-18"
+    },
+    {
+      "glob": "Docs/design/待人工验收清单.md",
+      "reason": "共享面台账（两侧都会读；2026-11-23 随闭环项数十九→二十一改一处中文项数写法）",
+      "by": "macos",
+      "at": "2026-11-23"
+    },
+    {
+      "glob": "Scripts/check-new-behaviour-evidence.py",
+      "reason": "共享面判据（闭环第 21 项：新行为必须同批带用例；两侧仓都跑 verify-all）",
+      "by": "macos",
+      "at": "2026-11-23"
+    },
+    {
+      "glob": "Scripts/rule-landing-exempt.json",
+      "reason": "共享面台账（免落点登记：通用册条文里本仓无脚本的【人判】族；check-rule-schema 双向判据读它）",
+      "by": "macos",
+      "at": "2026-11-23"
     }
   ]
 }
