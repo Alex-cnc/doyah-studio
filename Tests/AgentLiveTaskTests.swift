@@ -221,7 +221,10 @@ final class AgentLiveTaskTests: XCTestCase {
     }
 
     private func report(_ name: String, _ outcome: LiveOutcome, workspace: URL) {
-        print("""
+        // **诊断留痕**（2026-11-23）：`swift test` 会把测试里的 print 吞掉，失败时只剩
+        // `XCTAssertTrue failed - 本轮没答完：stopped:stepLimit(18)`，看不到跳数与工具轨迹 ⇒
+        // 同一段读数同时写进 `.build/live-reports/<名字>.txt`，判因不必再靠猜。
+        let block = """
 
         ── 真机跑：\(name) ──────────────────────────────
         用时        \(String(format: "%.1f", outcome.seconds))s
@@ -238,7 +241,15 @@ final class AgentLiveTaskTests: XCTestCase {
         \(RequestMirror.shared.snapshot().last.map { String($0.suffix(1200)) } ?? "（无请求）")
         工作区      \(workspace.path)
         ────────────────────────────────────────────────
-        """)
+        """
+        print(block)
+        let dir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent(".build/live-reports", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let slug = name.replacingOccurrences(of: " ", with: "-")
+            .replacingOccurrences(of: "/", with: "-")
+        try? block.write(to: dir.appendingPathComponent("\(slug).txt"),
+                         atomically: true, encoding: .utf8)
     }
 
     // MARK: - ① 完成一个真实开发任务（写文件 → 跑起来 → 自验）

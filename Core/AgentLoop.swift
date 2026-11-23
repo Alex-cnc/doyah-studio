@@ -642,6 +642,10 @@ public struct AgentLoop: Sendable {
         // 监控报了 `spinning:3/3` 却只报警不停 ⇒ 5 跳白烧）。与 `AgentRepeatGuard` 分工：
         // 那道闸只管只读三件、写后清账；这里**按 (工具, 参数) 全量计数**，到顶就不执行。
         var callStrikes: [String: Int] = [:]
+        // **同一份结果反复拿到**（2026-11-23 真机 ② 实录：9 字节的 `gamma=391` 被读了 20 次，
+        // 18 跳耗光，子代理始终不收敛）。`callStrikes` 按 (工具, 参数) 计数，模型改 offset / limit
+        // 换个参数就绕开了 ⇒ 这里补一条**按结果指纹**的计数：结果没变化 = 没有新信息。
+        var repeatedOutcomes: [String: Int] = [:]
         // 走死路的次数（同一条调用被拒超过宽限就记一次）；攒够阈值就本轮**关掉工具**。
         // 由头：2026-11-16 真机 —— `repeat-ceiling` 从第 4 次一路拒到第 15 次，
         // 模型拿到的只是「已经做过 3 次」这种软话，于是继续重发：48 次被拒、21 分钟没结论、CPU 99.7%。
@@ -1464,6 +1468,21 @@ public struct AgentLoop: Sendable {
                 }
                 // **同一条调用不许无限重来**：结果没变，再跑也不会有新东西。
                 // 到顶就不执行，并把「你已经做过 N 次」回灌 —— 让模型换手段，而不是再烧一跳。
+                // **关掉工具就真的关**（2026-11-23）：以前 `forceNoTools` 只把工具从请求里摘掉、
+                // 模型硬发照样执行 —— 真机 ② 就是这么把 18 跳烧光的（换了参数的 read_file 一直执行）。
+                if forceNoTools {
+                    let feedback = "\(invocation.name): tools-off/本轮工具已关\n"
+                        + "本轮已经连续走死路，工具已被关掉。不要再发调用：直接用已有结果给结论，缺什么就直说缺什么。"
+                    observations.append(feedback)
+                    recordTurn(context: context, kind: .tool, role: "tool", text: feedback,
+                               toolName: invocation.name, toolCallID: invocation.callID, at: startedAt)
+                    await audit?.record(AgentActionRecord.makeToolCall(
+                        toolName: invocation.name, argumentsSummary: invocation.argumentsJSON,
+                        outcome: .denied, detail: "tools-off",
+                        sessionID: context.sessionID, hopIndex: steps - 1,
+                        chainID: context.chainID, at: startedAt))
+                    continue
+                }
                 let strikeKey = "\(invocation.name)|\(AgentRepeatGuard.canonical(invocation.argumentsJSON))"
                 callStrikes[strikeKey, default: 0] += 1
                 let strike = callStrikes[strikeKey] ?? 1
@@ -1491,7 +1510,7 @@ public struct AgentLoop: Sendable {
                         sessionID: context.sessionID, hopIndex: steps - 1,
                         chainID: context.chainID, at: startedAt))
                     // **攒够死路就关工具**：不关的话，模型可以靠「被拒」把步数耗完 —— 真机就是这么烧掉 21 分钟的。
-                    if deadEndRefusals >= 6, !forceNoTools {
+                    if deadEndRefusals >= Self.deadEndLimit(for: context), !forceNoTools {
                         forceNoTools = true
                         let stop = "本轮已经连续 \(deadEndRefusals) 次走死路（同一条/同一类调用反复被拒）。"
                             + "从现在起本轮**不许再调工具**：直接基于已有结果给出结论，缺什么就直说缺什么。"
@@ -1523,7 +1542,34 @@ public struct AgentLoop: Sendable {
                         outcome = .refused(.badArguments, detail: "tasks-\(problem.rawValue)")
                     }
                 } else if definition.capability == .dispatchSubtasks {
+                    // **一轮里派超过 3 批 = 打转**（2026-11-23 真机 ② 实录：18 跳全是 dispatch；
+                    // 每批的 id 都不重复 ⇒ 按 id 去重抓不到；重派又会让上一批结论作废，
+                    // 于是「派 → 子路没成文 → 再派」一直烧到步数上限）。
+                    // 判据 = **本轮派发批数**：第 4 批起直接拒，并计入死路（攒够就关工具）。
                     dispatchBatches += 1
+                    if dispatchBatches > 3 {
+                        deadEndRefusals += 1
+                        let feedback = "dispatch_subtasks: repeat-batch/本轮已经派过 \(dispatchBatches - 1) 批\n"
+                            + "同一轮里反复重派子任务，只会让上一批结论作废、不会有新结果。\n"
+                            + "现在直接用已经拿到的子任务结论（或原始输出）给结论；缺哪一路就直说缺哪一路。"
+                        observations.append(feedback)
+                        recordTurn(context: context, kind: .tool, role: "tool", text: feedback,
+                                   toolName: invocation.name, toolCallID: invocation.callID, at: startedAt)
+                        await audit?.record(AgentActionRecord.makeToolCall(
+                            toolName: invocation.name, argumentsSummary: invocation.argumentsJSON,
+                            outcome: .denied, detail: "repeat-batch/\(dispatchBatches)",
+                            sessionID: context.sessionID, hopIndex: steps - 1,
+                            chainID: context.chainID, at: startedAt))
+                        if deadEndRefusals >= Self.deadEndLimit(for: context), !forceNoTools {
+                            forceNoTools = true
+                            let stop = "本轮已经连续 \(deadEndRefusals) 次走死路（同一批重派 / 同一份结果反复拿到）。"
+                                + "从现在起本轮**不许再调工具**：直接基于已有结果给出结论。"
+                            observations.append(stop)
+                            recordTurn(context: context, kind: .tool, role: "tool", text: stop,
+                                       toolName: nil, toolCallID: nil, at: startedAt)
+                        }
+                        continue
+                    }
                     let dispatched = await runSubagentDispatch(invocation: invocation, context: context,
                                                                baseLedger: quotaLedger, batch: dispatchBatches)
                     outcome = dispatched.0
@@ -1609,6 +1655,22 @@ public struct AgentLoop: Sendable {
                     }
                     await emit(.toolFinished(name: invocation.name, outcome: "executed", millis: toolMillis))
                     let summary = Self.summary(of: outcome)
+                    // **同一份结果反复拿到 ⇒ 记死路**（见 `repeatedOutcomes` 声明处的由来）。
+                    // 判据 = (工具, 输出指纹)：`gamma=391` 读 20 次指纹只有一个，第 3 次起算账。
+                    let outcomeDigest = "\(invocation.name)|\(Self.digest(of: [summary]))"
+                    let repeatCount = (repeatedOutcomes[outcomeDigest] ?? 0) + 1
+                    repeatedOutcomes[outcomeDigest] = repeatCount
+                    if repeatCount >= Self.repeatedOutcomeCeiling {
+                        deadEndRefusals += 1
+                        if deadEndRefusals >= Self.deadEndLimit(for: context), !forceNoTools {
+                            forceNoTools = true
+                            let stop = "本轮已经连续 \(deadEndRefusals) 次走死路（同一份结果反复拿到 / 同一条调用反复被拒）。"
+                                + "从现在起本轮**不许再调工具**：直接基于已有结果给出结论，缺什么就直说缺什么。"
+                            observations.append(stop)
+                            recordTurn(context: context, kind: .tool, role: "tool", text: stop,
+                                       toolName: nil, toolCallID: nil, at: startedAt)
+                        }
+                    }
                     observations.append("\(invocation.name): \(summary)")
                     recordTurn(context: context, kind: .tool, role: "tool",
                                text: "\(invocation.name) => \(summary)",
@@ -1922,6 +1984,15 @@ public struct AgentLoop: Sendable {
     /// 白名单命令名（拼进拒绝反馈，别让模型继续瞎猜该用什么）。
     /// 同一条调用最多执行几次（第 N+1 次起不执行，直接回一句「别再试」）。
     static let callRepeatCeiling = 3
+
+    /// 同一份结果（同工具 + 同输出指纹）拿到几次就记一次死路 —— 参数变了但结果没变，也是白烧跳。
+    static let repeatedOutcomeCeiling = 3
+
+    /// 攒够几次死路就关工具。**子代理更紧**（2）：子路只有 60 秒预算，
+    /// 真机 ② 里子路读 3 次同一份文件后一直在被拒的回灌里打转，60 秒用完也没成文 ⇒ 上层只能重派。
+    static func deadEndLimit(for context: AgentLoopContext) -> Int {
+        context.sessionID.contains("#sub-") ? 2 : 6
+    }
 
     static let allowedCommandNames: [String] = AgentCommandPolicy.standard.allowedExecutables.sorted()
 

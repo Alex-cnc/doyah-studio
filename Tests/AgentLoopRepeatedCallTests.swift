@@ -52,6 +52,43 @@ final class AgentLoopRepeatedCallTests: XCTestCase {
         }
     }
 
+
+    /// **换参数绕闸的形态**（2026-11-23 真机 ② 实录）：模型每一跳都改 `offset` / `limit`，
+    /// 于是 `callStrikes`（按 (工具, 参数) 计数）一次都不触发；而结果一直都是同一份 ——
+    /// 9 字节的 `gamma=391` 被读了 20 次，18 跳耗光、子代理始终不收敛。
+    private final class VaryingArgsClient: LLMStreamingClient, @unchecked Sendable {
+        private let lock = NSLock()
+        private(set) var calls = 0
+        private(set) var emptyToolsSeen = false
+        private(set) var argsSeen: [String] = []
+        let toolHops: Int
+        init(toolHops: Int) { self.toolHops = toolHops }
+
+        func stream(_ request: LLMRequest) async throws -> AsyncThrowingStream<LLMStreamEvent, Error> {
+            lock.lock()
+            calls += 1
+            let index = calls
+            if let tools = request.tools, tools.isEmpty { emptyToolsSeen = true }
+            lock.unlock()
+            if index <= toolHops {
+                // 每一跳的 offset 都不同 ⇒ 参数键不同 ⇒ 老闸不认；结果却完全一样。
+                let args = "{\"path\":\"a.txt\",\"offset\":\(index)}"
+                lock.lock(); argsSeen.append(args); lock.unlock()
+                return AsyncThrowingStream { continuation in
+                    continuation.yield(.toolCallDelta(index: 0, id: "call-\(index)", name: "read_file",
+                                                      argumentsFragment: args))
+                    continuation.yield(.done)
+                    continuation.finish()
+                }
+            }
+            return AsyncThrowingStream { continuation in
+                continuation.yield(.textDelta("结论：173 / 284 / 391。"))
+                continuation.yield(.done)
+                continuation.finish()
+            }
+        }
+    }
+
     private var directory: URL!
 
     override func setUpWithError() throws {
@@ -112,5 +149,26 @@ final class AgentLoopRepeatedCallTests: XCTestCase {
     func testTwoRepeatsAreStillAllowed() async {
         let (_, dispatcher) = await run(hops: 2)
         XCTAssertEqual(dispatcher.executed, 2, "两次相同调用是正常行为，不许提前掐")
+    }
+
+    /// **换参数绕闸也要被判红**（2026-11-23 真机 ② 的形态）：每跳换 `offset`、结果一模一样。
+    /// 判据：① 不许把工具调用一路烧到步数上限（`executed` 必须远小于 hops）；
+    /// ② 关工具之后仍要给出结论。原来的 `callStrikes` 按 (工具, 参数) 计数，这条形态它抓不到。
+    func testVaryingArgsWithSameOutcomeAlsoTurnsToolsOff() async {
+        let dispatcher = CountingDispatcher()
+        let client = VaryingArgsClient(toolHops: 30)
+        let loop = AgentLoop(client: client, dispatcher: dispatcher,
+                             sessionStore: AgentSessionStore(directory: directory))
+        let context = AgentLoopContext(systemPrompt: "s", userPrompt: "读三个数",
+                                       baseRequest: LLMRequest(endpoint: URL(string: "http://127.0.0.1:11434/v1")!,
+                                                               model: "m", systemPrompt: "", userPrompt: ""),
+                                       sessionID: UUID().uuidString, workspace: directory.path)
+        let result = await loop.run(context: context)
+        XCTAssertGreaterThan(client.argsSeen.count, AgentLoop.repeatedOutcomeCeiling,
+                             "夹具没跑出「参数在变」的形态")
+        XCTAssertLessThan(dispatcher.executed, 30,
+                          "同一份结果反复拿到时不许把 30 跳全烧完，实际执行 \(dispatcher.executed)")
+        XCTAssertTrue(client.emptyToolsSeen, "攒够死路之后必须把工具摘掉")
+        XCTAssertTrue(result.text.contains("结论"), "关工具之后仍要给出结论：\(result.text)")
     }
 }
