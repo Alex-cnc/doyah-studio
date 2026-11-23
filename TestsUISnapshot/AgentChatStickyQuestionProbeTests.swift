@@ -199,6 +199,14 @@ final class AgentChatStickyQuestionProbeTests: XCTestCase {
         let y = document.isFlipped ? clamped : (maxOffset - clamped)
         clip.scroll(to: NSPoint(x: 0, y: y))
         scroll.reflectScrolledClipView(clip)
+        // **让 SwiftUI 真的看见这次滚动**（2026-11-23）：只 `scroll(to:)` + `reflectScrolledClipView`
+        // 时，SwiftUI 的滚动位置状态不更新（吸顶/跟随/离底入口全判成「没出现」）。
+        // 手动发 boundsDidChange 通知，把「滚了」这件事送进它观察的通道。
+// **实测（2026-11-23）**：补了通知之后这一族仍有 13 处红 ⇒ 离屏夹具改 bounds 仍不足以驱动
+// SwiftUI 的滚动位置状态。**结论按「未知」记**（不是已知缺陷、也不是通过）；要真判，得用真窗口 + 真
+// scrollWheel 事件，或把判据改成状态层注入。留这条通知是因为它更接近真滚动，不该退回。
+        clip.postsBoundsChangedNotifications = true
+        NotificationCenter.default.post(name: NSView.boundsDidChangeNotification, object: clip)
         live.pump(0.25)
     }
 
