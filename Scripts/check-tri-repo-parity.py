@@ -406,12 +406,7 @@ def main() -> int:
     if args.self_test:
         return self_test()
     root = pathlib.Path(args.root).resolve() if args.root else ROOT
-    if args.projects_dir:
-        projects_dir = pathlib.Path(args.projects_dir).resolve()
-    else:
-        # 本机三仓真身都在 ~/.dsh/projects；只按「本仓父目录」猜会静默跳过另两仓（跳过 ≠ 通过）
-        cand = pathlib.Path.home() / ".dsh" / "projects"
-        projects_dir = cand if (cand / "DoyahNotes").is_dir() else root.parent
+    projects_dir = pathlib.Path(args.projects_dir).resolve() if args.projects_dir else root.parent
     return run(root, projects_dir, args.require_all)
 
 

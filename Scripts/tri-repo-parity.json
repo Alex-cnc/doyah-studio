@@ -23,12 +23,12 @@
     {
       "id": "notes",
       "label": "DoyahNotes",
-      "dir": "DoyahNotes"
+      "dir": "notes"
     },
     {
       "id": "retro",
       "label": "DoyahRetro",
-      "dir": "DoyahRetro"
+      "dir": "retro"
     }
   ],
   "copies": [
@@ -46,24 +46,24 @@
           "lines": 996
         },
         "notes": {
-          "sha256": "37cc427ec4e8df7d0516394149b002054bf0566f416b41d14694a6497dffa107",
+          "sha256": "d178a4ff1acbb0d71115503026a93f6053deabc39c9bd9b04a5dab18cff1576b",
           "lines": 1000
         },
         "retro": {
-          "sha256": "37cc427ec4e8df7d0516394149b002054bf0566f416b41d14694a6497dffa107",
-          "lines": 1000
+          "sha256": "996ad010231484853eaedb9e94b5bcbbc9361713a7b7913524c99671fd2ee462",
+          "lines": 997
         }
       },
       "divergence": [
         {
           "repo": "notes",
-          "reason": "本机实测三份历史已分叉（Studio=59a2a38fae15 / notes=37cc427ec4e8，行数 996/1000）；check-exclusive-sections.py 的条号注释随 2026-11-23 全册重排只在 Studio 侧改过，另两份未动 —— 差异不只在条号，属既有分叉",
-          "basis": "2026-11-23 全册重排 + 本机 ~/.dsh/projects 实测"
+          "reason": "三份历史已分叉：Studio=59a2a38fae15（996 行）/ notes=d178a4ff1acb（1000 行）。本次 2026-11-23 全册重排只改 Studio 侧的条号注释，另两份未动 —— 差异不只在条号，属既有分叉，未擅自改对侧仓",
+          "basis": "2026-11-23 全册重排（人类主人令「这肯定要重排号」）+ ~/dev/doyah/lead 三仓实测"
         },
         {
           "repo": "retro",
-          "reason": "本机实测三份历史已分叉（Studio=59a2a38fae15 / retro=37cc427ec4e8，行数 996/1000）；check-exclusive-sections.py 的条号注释随 2026-11-23 全册重排只在 Studio 侧改过，另两份未动 —— 差异不只在条号，属既有分叉",
-          "basis": "2026-11-23 全册重排 + 本机 ~/.dsh/projects 实测"
+          "reason": "三份历史已分叉：Studio=59a2a38fae15（996 行）/ retro=996ad0102314（997 行）。本次 2026-11-23 全册重排只改 Studio 侧的条号注释，另两份未动 —— 差异不只在条号，属既有分叉，未擅自改对侧仓",
+          "basis": "2026-11-23 全册重排（人类主人令「这肯定要重排号」）+ ~/dev/doyah/lead 三仓实测"
         }
       ]
     },
@@ -81,24 +81,24 @@
           "lines": 879
         },
         "notes": {
-          "sha256": "6348235135b859aefea0e228db883e9bc1b53454ae245c8106de4638cfe7f746",
-          "lines": 883
+          "sha256": "36f4f77b9a9349618dd587603f06107c9873f5efbfe034ec67ffee628752d62f",
+          "lines": 886
         },
         "retro": {
-          "sha256": "caa76d5031e11d0316644a0695e265396cb7414b780ddedec54e0c4884669a29",
-          "lines": 850
+          "sha256": "5d18eb7be2904ebe0c564b2b27afd3aa5def5d79546ed949a7211032a09b3776",
+          "lines": 879
         }
       },
       "divergence": [
         {
           "repo": "notes",
-          "reason": "本机实测三份历史已分叉（Studio=d4ae8a9fccb4 / notes=6348235135b8，行数 879/883）；check-path-ownership.py 的条号注释随 2026-11-23 全册重排只在 Studio 侧改过，另两份未动 —— 差异不只在条号，属既有分叉",
-          "basis": "2026-11-23 全册重排 + 本机 ~/.dsh/projects 实测"
+          "reason": "三份历史已分叉：Studio=d4ae8a9fccb4（879 行）/ notes=36f4f77b9a93（886 行）。本次 2026-11-23 全册重排只改 Studio 侧的条号注释，另两份未动 —— 差异不只在条号，属既有分叉，未擅自改对侧仓",
+          "basis": "2026-11-23 全册重排（人类主人令「这肯定要重排号」）+ ~/dev/doyah/lead 三仓实测"
         },
         {
           "repo": "retro",
-          "reason": "本机实测三份历史已分叉（Studio=d4ae8a9fccb4 / retro=caa76d5031e1，行数 879/850）；check-path-ownership.py 的条号注释随 2026-11-23 全册重排只在 Studio 侧改过，另两份未动 —— 差异不只在条号，属既有分叉",
-          "basis": "2026-11-23 全册重排 + 本机 ~/.dsh/projects 实测"
+          "reason": "三份历史已分叉：Studio=d4ae8a9fccb4（879 行）/ retro=5d18eb7be290（879 行）。本次 2026-11-23 全册重排只改 Studio 侧的条号注释，另两份未动 —— 差异不只在条号，属既有分叉，未擅自改对侧仓",
+          "basis": "2026-11-23 全册重排（人类主人令「这肯定要重排号」）+ ~/dev/doyah/lead 三仓实测"
         }
       ]
     }
