@@ -258,6 +258,8 @@ def clause_genre(text: str, schema: dict, book: str) -> tuple[list[str], list[st
     cap_floor = int(per_book.get("能力前提基线", 0))
     total = missing_why = missing_cap = 0
     for _title, body in split_clauses(text, names, require_judge=False):
+        if is_retired(body):
+            continue
         total += 1
         if _blank_why(body):
             missing_why += 1
@@ -488,12 +490,18 @@ def landing_coverage(generic: str, project: str, exempt: dict | None) -> list[st
     """
     issues: list[str] = []
     clauses, covered = _landing_covered(generic, project)
+    _rt = retired_titles(generic)
+    _keep = [i for i, c in enumerate(clauses) if c["title"] not in _rt]
+    clauses = [clauses[i] for i in _keep]
+    covered = {n for n, i in enumerate(_keep) if i in covered}   # 下标必须跟着重排，否则「死条目」误报
     entries = (exempt or {}).get("entries") or []
     by_title = {str(e.get("article", "")).strip(): e for e in entries}
 
     for i, c in enumerate(clauses):
         if i in covered:
             continue
+        if c["title"] in retired_titles(generic):
+            continue      # 废止存根不约束任何动作，也不该被追着补落点（第 121 条 2026-11-23 修订）
         e = by_title.get(c["title"])
         if e is None:
             issues.append(f"通用册条文「{c['title']}」既没有落点行，也不在免落点台账 ⇒ "
@@ -600,6 +608,32 @@ NORMS = [GENERIC_BOOK, PROJECT_BOOK]
 
 # 条文起行：`- **标题**：` / `1. **标题**：` / `- **标题**（2016-09-29 定）。`
 # 口径：**带「判据」声明的条目**才算条文（没声明判据的是叙述，不是条文）。
+RETIRED_MARK = "（已废止"
+
+
+def retired_titles(text: str) -> set[str]:
+    """废止存根的条文标题集合（标题行上带「（已废止…」）。"""
+    out: set[str] = set()
+    for line in text.split("\n"):
+        if RETIRED_MARK not in line:
+            continue
+        m = re.match(r"^第\s*[一二三四五六七八九十百千零〇0-9]+\s*条\s*[【\[]\s*([^】\]]+?)\s*[】\]]", line)
+        if m:
+            out.add(m.group(1).strip())
+    return out
+
+
+def is_retired(body: str) -> bool:
+    """废止存根条（`第N条【…】（已废止，并入第M条）`）不参与体裁判据与落点判据。
+
+    依据第 121 条（2026-11-23 修订）：合并式废止只留标题 + 一行废止声明，
+    原文以 git 历史为准 —— 存根没有七问字段是**设计**，不是欠账；
+    存根也没有落点（它已经不约束任何动作），不该被双向判据追着补落点。
+    """
+    head = body.split("\n", 1)[0]
+    return RETIRED_MARK in head
+
+
 CLAUSE_RE = re.compile(r"^(?:-|\d+\.) \*\*(?P<title>[^*]{2,120}?)\*\*(?:（[^）]{0,120}）)?[：:。]?")
 # 法条形态：`第N条【标题】`（重建后唯一形态；旧 `- **标题**：` 在迁移期内继续认）
 STATUTE_RE = re.compile(r"^第\s*[一二三四五六七八九十百千零〇0-9]+\s*条\s*[【\[]\s*(?P<title>[^】\]]{2,120}?)\s*[】\]]")
@@ -824,6 +858,10 @@ def main(argv: list[str]) -> int:
     for gap in landing_coverage(generic_text, project_text, exempt):
         bad.append(f"落点覆盖: {gap}")
     _clauses, _covered = _landing_covered(generic_text, project_text)
+    _rt = retired_titles(generic_text)
+    _keep = [i for i, c in enumerate(_clauses) if c["title"] not in _rt]
+    _clauses = [_clauses[i] for i in _keep]
+    _covered = {n for n, i in enumerate(_keep) if i in _covered}
     _exempt_n = len((exempt or {}).get("entries") or [])
     rows.append(f"  落点覆盖: 条文 {len(_clauses)} 条 · 有落点 {len(_covered)} · 免落点台账 {_exempt_n}"
                 f" · 无落点且无理由 {sum(1 for x in landing_coverage(generic_text, project_text, exempt) if '既没有落点行' in x)}")
@@ -974,6 +1012,10 @@ def self_test(schema: dict) -> int:
          "".join(_genre_clause(i, True, False) for i in range(_cap_floor + 1)), False),
         ("新条文写满 Why / What / How ⇒ 绿", "".join(_genre_clause(i) for i in range(_why_floor)) + _genre_clause(999, True), True),
     ]
+    genre_cases.append(
+        ("废止存根缺七问 ⇒ 绿（第121条：合并式废止只留标题 + 一行废止声明）",
+         "".join(_genre_clause(i, True) for i in range(_why_floor))
+         + "第999条【样例废止条】（已废止，并入第三条；2026-11-23 合并，原文见 git 历史）\n", True))
     for name, text, want_clean in genre_cases:
         hits, _ = clause_genre(text, schema, "通用开发规范.md")
         clean = not hits
