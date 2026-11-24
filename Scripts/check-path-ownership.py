@@ -867,7 +867,7 @@ def main(argv=None) -> int:
     stale = [e.get("glob") for e in man.ledger
              if e.get("glob") and not any(fnmatch.fnmatch(p, e["glob"]) for p in paths)]
     if stale:
-        print("ℹ️ 台账里 %d 条本轮没用到（合并进基线后可以删）：%s" % (len(stale), "、".join(stale)))
+        print("ℹ️ 台账里 %d 条本轮没命中（下次改到这些文件时才会用到；**不是待清理项**，别删）：%s" % (len(stale), "、".join(stale)))
     if code == EXIT_PASS:
         print("✅ 路径归属通过：没有一条改动落在对侧子树上" if paths
               else "⚠️ 无内容可查 ≠ 已通过")

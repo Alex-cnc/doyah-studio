@@ -54,7 +54,18 @@
           "lines": 1000
         }
       },
-      "divergence": []
+      "divergence": [
+        {
+          "repo": "notes",
+          "reason": "本机实测三份历史已分叉（Studio=59a2a38fae15 / notes=37cc427ec4e8，行数 996/1000）；check-exclusive-sections.py 的条号注释随 2026-11-23 全册重排只在 Studio 侧改过，另两份未动 —— 差异不只在条号，属既有分叉",
+          "basis": "2026-11-23 全册重排 + 本机 ~/.dsh/projects 实测"
+        },
+        {
+          "repo": "retro",
+          "reason": "本机实测三份历史已分叉（Studio=59a2a38fae15 / retro=37cc427ec4e8，行数 996/1000）；check-exclusive-sections.py 的条号注释随 2026-11-23 全册重排只在 Studio 侧改过，另两份未动 —— 差异不只在条号，属既有分叉",
+          "basis": "2026-11-23 全册重排 + 本机 ~/.dsh/projects 实测"
+        }
+      ]
     },
     {
       "file": "check-path-ownership.py",
@@ -66,7 +77,7 @@
       },
       "expect": {
         "studio": {
-          "sha256": "3a774482921bf9ee8bf3d7b861c1949a57455a80921360719996a521212701aa",
+          "sha256": "d4ae8a9fccb4a826273cc21a77e0e6c8083d4641e757e7e15b11c6d5d0647182",
           "lines": 879
         },
         "notes": {
@@ -78,7 +89,18 @@
           "lines": 850
         }
       },
-      "divergence": []
+      "divergence": [
+        {
+          "repo": "notes",
+          "reason": "本机实测三份历史已分叉（Studio=d4ae8a9fccb4 / notes=6348235135b8，行数 879/883）；check-path-ownership.py 的条号注释随 2026-11-23 全册重排只在 Studio 侧改过，另两份未动 —— 差异不只在条号，属既有分叉",
+          "basis": "2026-11-23 全册重排 + 本机 ~/.dsh/projects 实测"
+        },
+        {
+          "repo": "retro",
+          "reason": "本机实测三份历史已分叉（Studio=d4ae8a9fccb4 / retro=caa76d5031e1，行数 879/850）；check-path-ownership.py 的条号注释随 2026-11-23 全册重排只在 Studio 侧改过，另两份未动 —— 差异不只在条号，属既有分叉",
+          "basis": "2026-11-23 全册重排 + 本机 ~/.dsh/projects 实测"
+        }
+      ]
     }
   ]
 }

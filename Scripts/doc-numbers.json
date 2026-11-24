@@ -54,17 +54,17 @@
     {
       "key": "gate-items",
       "label": "闭环项数（Scripts/verify-all.sh 的项块数）",
-      "value": 21,
+      "value": 22,
       "unit": "项",
-      "spellout": "二十一",
+      "spellout": "二十二",
       "measure": {
         "kind": "gate-scan",
         "script": "Scripts/verify-all.sh",
         "expect": [
-          21
+          22
         ],
         "hardcodedSites": {
-          "gateBlocks": 21,
+          "gateBlocks": 22,
           "closeWrites": 1,
           "chineseNumerals": 5,
           "skipPrints": 1,
