@@ -236,6 +236,22 @@ def check_step(path: pathlib.Path, current: str | None,
         return []
     return [f"{rel}: {msg}"] if (msg := step_problem(old, current)) else []
 
+def head_history(lines: list[str]) -> list[str]:
+    """**修订记录不进页首**（人类主人 2026-11-23：「你见过哪个法律条文会在页首把修改记录堆在那里吗」）。
+
+    书头只许有**当前版本这一条**；堆了 N 条历史 ⇒ 判红。真实发生过：
+    通用册 10 条、项目册 13 条、一单 macOS 163 条版本记录全压在正文前（一单头部 141KB），
+    打开书先看到变更历史而不是书。历史归 git，要看逐轮改了什么叫 `git log -p`。
+    """
+    end = next((i for i, l in enumerate(lines) if l.startswith("## ")), len(lines))
+    head = lines[:end]
+    entries = sum(1 for l in head if l.startswith("> **版本**"))
+    entries += sum(1 for l in head if re.match(r"^\|\s*\*\*v\d+\.\d+\.\d+", l))
+    if entries > 1:
+        return [f"书头堆了 {entries} 条版本记录 —— 只许留当前版本一条，历史看 git（不许在页首堆修订记录）"]
+    return []
+
+
 def check_doc(path: pathlib.Path, frozen_dir: pathlib.Path | None = None) -> list[str]:
     try:
         rel = path.relative_to(ROOT).as_posix()
@@ -291,6 +307,8 @@ def check_doc(path: pathlib.Path, frozen_dir: pathlib.Path | None = None) -> lis
                 f"—— 正文改动必须同步这一行（判据：本脚本）"
             )
 
+    problems.extend(f"{rel}: {x}" for x in head_history(lines))
+
     return problems
 
 
@@ -340,6 +358,9 @@ def self_test() -> int:
         # 文档版本行与头部一致 ⇒ 绿；不一致 ⇒ 红（Linux 详设那次事故的负例）
         "文版行一致": ("| 版本 | **v1.0.6** |\n\n- 文档版本：v1.0.6（正文改动同步）\n", True),
         "文版行漂移": ("| 版本 | **v1.0.6** |\n\n- 文档版本：v1.0.5（忘了改）\n", False),
+        # 修订记录不进页首（2026-11-23 主人令）：一条 ⇒ 绿；堆两条 ⇒ 红
+        "头一条版本": ("> **版本** v1.0.7（改动）\n\n## 一\n正文\n", True),
+        "头堆两条版本": ("> **版本** v1.0.7（改动）\n> **版本** v1.0.6（上一次）\n\n## 一\n正文\n", False),
     }
     ok = True
     with tempfile.TemporaryDirectory() as tmp:

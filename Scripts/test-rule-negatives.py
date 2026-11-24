@@ -173,7 +173,7 @@ def violate_structure_new_chapter(ctx) -> None:
 def violate_bare_clause(ctx) -> None:
     """留条资格：塞一条「人判 + 出处未记 + 没拦过事」的条 ⇒ 三无条计数超基线，判据必须判红。"""
     ctx.write(GENERAL, (ROOT / GENERAL).read_text(encoding="utf-8").rstrip("\n")
-              + "\n\n第八十五条【负例：凑数条】\n"
+              + "\n\n第八十五条【负例：凑数条】\n"   # rule-refs:fixture
                 "（一）**是什么**：为了凑章厚度加的一条，说不出由头，也没有脚本能判。\n"
                 "（二）**为什么**：出处未记（git 里只有批量整理与搬家，不是本条由头，不冒充）。\n"
                 "（三）**不是什么**：无。\n（四）**判据**：【人判】评审人看。\n"

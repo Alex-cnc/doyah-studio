@@ -1,8 +1,9 @@
 {
   "_note": "外部裸条号引用棘轮（判据 = Scripts/rule-refs.py --check）。2026-11-23 全册重排后实测 70 处，多为判据脚本 docstring 里的条号注释；只许降。AGENTS.md 单独要求 0（活索引最容易被读）。 实测口径：排除 Docs/archive、Docs/frozen、Scripts/archive（历史件按当时版本为准）。",
-  "total": 62,
+  "total": 45,
   "must_zero": [
     "AGENTS.md"
   ],
-  "measured": "2026-11-23"
+  "measured": "2026-11-23",
+  "why": "｜2026-11-23 排除 `def self_test()` 之后的自检夹具区（样本条号是造出来的）与 `rule-refs:fixture` 标记行 ⇒ 64→45，基线跟降。"
 }

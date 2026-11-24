@@ -85,7 +85,12 @@ def scan(root: Path) -> list[tuple[str, int, int, str]]:
             text = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, FileNotFoundError):
             continue
-        for lineno, line in enumerate(text.split("\n"), 1):
+        # `def self_test()` 之后是自检夹具：里面的「第N条」是造出来的样本，不是引用
+        lines_all = text.split("\n")
+        fixture_from = next((i for i, l in enumerate(lines_all, 1) if l.startswith("def self_test(")), None)
+        for lineno, line in enumerate(lines_all, 1):
+            if fixture_from is not None and lineno >= fixture_from:
+                break
             if "`" in line:
                 line = re.sub(r"`[^`]*`", "", line)     # 代码块里的不算
             if "「" in line:
@@ -93,6 +98,8 @@ def scan(root: Path) -> list[tuple[str, int, int, str]]:
             else:
                 line_nc = line
             for m in REF_RE.finditer(line_nc):
+                if "rule-refs:fixture" in line:   # 自检夹具里造出来的条号，不算引用
+                    continue
                 hits.append((path.relative_to(root).as_posix(), lineno, cn2int(m.group(1)), line.strip()))
     return hits
 

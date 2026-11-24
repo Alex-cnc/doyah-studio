@@ -1171,10 +1171,10 @@ def self_test(schema: dict) -> int:
     # 一条正文里同一个款出现两次（2026-11-23 重排把正文贴了两遍，旧判据没拦）
     dup_cases = [
         ("款各出现一次 ⇒ 绿",
-         "第一条【甲乙】\n（一）**是什么**：够八个字的正文。\n（四）**判据**：【机判】`true`\n", False),
+         "第一条【甲乙】\n（一）**是什么**：够八个字的正文。\n（四）**判据**：【机判】`true`\n", False),  # rule-refs:fixture
         ("（一）是什么 出现两次 ⇒ 红",
          "第一条【甲乙】\n（一）**是什么**：够八个字的正文。\n（四）**判据**：【机判】`true`\n"
-         "（一）**是什么**：够八个字的正文。\n（四）**判据**：【机判】`true`\n", True),
+         "（一）**是什么**：够八个字的正文。\n（四）**判据**：【机判】`true`\n", True),  # rule-refs:fixture
     ]
     for name, text, want_red in dup_cases:
         got = duplicate_fields(text)
