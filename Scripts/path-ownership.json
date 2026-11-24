@@ -143,6 +143,24 @@
   ],
   "shared_ledger": [
     {
+      "glob": "Docs/design/AI-native组织探索-复盘-20261015.md",
+      "reason": "通用册全册重排后，文中引用的通用册条号按映射改写（只改条号，文字未动）。人类主人令「这肯定要重排号」",
+      "by": "macos",
+      "at": "2026-11-23"
+    },
+    {
+      "glob": "Scripts/check-exclusive-sections.py",
+      "reason": "同源判据脚本里的 5 处条号引用随重排改写（判据逻辑未变），三仓副本须择机同改",
+      "by": "macos",
+      "at": "2026-11-23"
+    },
+    {
+      "glob": "Scripts/tri-repo-parity.json",
+      "reason": "上面那份脚本 sha/行数随重排变动，同源台账必须同批跟改，否则三仓对账判红",
+      "by": "macos",
+      "at": "2026-11-23"
+    },
+    {
       "glob": "Scripts/core-localization-baseline.json",
       "reason": "Core 展示文本本地化棘轮基线（JSON 无注释语法）—— 2026-11-22 新增 Core/AgentTaskList.swift 按实测上调 1077/114 → 1093/115，理由写在文件自身的 comment 里",
       "by": "macos",
