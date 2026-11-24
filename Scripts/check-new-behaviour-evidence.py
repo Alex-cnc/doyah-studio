@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""第六十九条的接线层判据：新行为必须同批带用例（闭环第 21 项）。
+"""第五十二条的接线层判据：新行为必须同批带用例（闭环第 21 项）。
 
 ## 为什么要有它（2026-11-22 按规范重跑时查出）
 
-《通用开发规范》第六十九条要求「新行为与新判据必须同批带用例；用例要能在**不修代码**的
+《通用开发规范》第五十二条要求「新行为与新判据必须同批带用例；用例要能在**不修代码**的
 前提下因行为退化而变红」，但它的判据原文只有「`swift test` 收尾行 0 失败 +【人判】反证一次」。
 于是「新行为有没有配用例」这件事**没有机器判据**：仓里的 `count-evidence-assertions.py`
 只是一个计数器（要喂日志），不在闭环里。
@@ -21,7 +21,7 @@
 ## 覆盖范围（如实登记，别折成通过）
 
 · 只判**有没有同批动测试文件**；判不了用例是否真能因行为退化变红（那要靠写用例的人反证一次，
-  第六十九条原文的人判），也判不了「改了测试但删了断言仍然绿」。
+  第五十二条原文的人判），也判不了「改了测试但删了断言仍然绿」。
 · 只判**本提交**（HEAD~1..HEAD）。跨多个提交慢慢补用例的节奏判不了。
 · 初版提交（没有父提交）判不了，如实报「未知」，不报通过。
 
@@ -53,13 +53,13 @@ def judge(paths: list[str], message: str) -> tuple[str, str]:
     """判一次提交。返回 (verdict, 读数)；verdict ∈ {"pass", "fail"}。"""
     src, tst = classify(paths)
     if not src:
-        return "pass", "本提交没动 Core/ 或 App/ 的 .swift 源码（源码 0 个）⇒ 第六十九条不适用"
+        return "pass", "本提交没动 Core/ 或 App/ 的 .swift 源码（源码 0 个）⇒ 第五十二条不适用"
     if tst:
         return "pass", f"源码 {len(src)} 个 / 同批用例文件 {len(tst)} 个"
     if WAIVER in message:
         return "pass", (f"源码 {len(src)} 个 / 同批用例 0 个，但提交信息写了 {WAIVER}"
                         " ⇒ 按豁免放行（理由需人判）")
-    return "fail", (f"源码 {len(src)} 个 / 同批用例 **0** 个 ⇒ 第六十九条：新行为必须同批配用例；"
+    return "fail", (f"源码 {len(src)} 个 / 同批用例 **0** 个 ⇒ 第五十二条：新行为必须同批配用例；"
                     f"确实没有新行为，就在提交信息里写一行 {WAIVER} <理由>")
 
 
@@ -80,7 +80,7 @@ def main() -> int:
     root = Path(args.root).resolve()
     rc, _ = git_lines(root, "rev-parse", "--verify", "HEAD~1")
     if rc != 0:
-        print("ℹ️ 未知：本仓没有父提交（初版 / 浅克隆）⇒ 第六十九条此项判不了，不报通过")
+        print("ℹ️ 未知：本仓没有父提交（初版 / 浅克隆）⇒ 第五十二条此项判不了，不报通过")
         return 0
 
     rc, out = git_lines(root, "diff", "--name-only", "HEAD~1", "HEAD")
@@ -99,7 +99,7 @@ def main() -> int:
         print(f"❌ {reading}")
         return 1
     print(f"✅ 新行为—用例接线：{reading}")
-    print("   覆盖范围：只判「有没有同批动测试文件」，判不了用例能不能红（第六十九条人判那一半）")
+    print("   覆盖范围：只判「有没有同批动测试文件」，判不了用例能不能红（第五十二条人判那一半）")
     return 0
 
 

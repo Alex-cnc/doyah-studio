@@ -98,7 +98,7 @@ Apple 全系 `macos`/`ios`/`watchos` **与 `linux`** 归 `hugehippo`（2026-10-1
     python3 Scripts/check-exclusive-sections.py                          # 自动推断本侧，基线默认 origin/master
     python3 Scripts/check-exclusive-sections.py --mine macos --base origin/master   # 提交前默认姿势（显式基线最稳）
     python3 Scripts/check-exclusive-sections.py --mine windows,android,harmony      # 多平台侧（同一台 Windows 机做三端）
-    python3 Scripts/check-exclusive-sections.py --contract-owner hugehippo  # 契约层归属（默认 hugehippo = 大河马 · 2026-10-15 第四十八条）
+    python3 Scripts/check-exclusive-sections.py --contract-owner hugehippo  # 契约层归属（默认 hugehippo = 大河马 · 2026-10-15 第三十五条）
     python3 Scripts/check-exclusive-sections.py --mine hugehippo             # 演员名 = 平台集（Apple 全系）
     python3 Scripts/check-exclusive-sections.py --mine babyhippo             # 演员名 = 平台集（Linux / 安卓）
     python3 Scripts/check-exclusive-sections.py --mine watchos               # 第七个平台（watchOS · 2026-10-13 入词表）
@@ -153,9 +153,9 @@ def mark_tokens(tok):
 #   · **标记**里只写平台名（`[独占:macos]`），**不写人**；
 #   · **演员名**只出现在**命令行 / 契约所有者**这一轴（`--mine hugehippo`、`--contract-owner hugehippo`）。
 # 契约所有者 = 演员名（2026-10-03 人类主人制度变更 · 派单 `T-20261003-003`）：三书的**契约层**归
-# `hugehippo`（铁皮大河马 —— **2026-10-15 人类主人令 · 基本法第四十八条**：原 `bluewhale` 的交出；本条为最新组织令）；**平台实现层**（`[独占:<平台名>]` 节）归各平台助理（**2026-10-13 均衡令 · 派单
+# `hugehippo`（铁皮大河马 —— **2026-10-15 人类主人令 · 基本法第三十五条**：原 `bluewhale` 的交出；本条为最新组织令）；**平台实现层**（`[独占:<平台名>]` 节）归各平台助理（**2026-10-13 均衡令 · 派单
 # `T-20261013-007`**；linux 已于 2026-10-15 改归 `hugehippo`，`fatshark` 于 2026-10-20 退出项目）：`hugehippo` = Apple 全系 + Linux、`babyhippo` = 安卓 / 鸿蒙 / Windows。
-# `bluewhale`（蓝色鲸鱼娘）**自 2026-10-15 起只保留写作与地缘周报**（第四十八条之二）⇒ **既无契约权、也没有平台写权**（空集）；她对
+# `bluewhale`（蓝色鲸鱼娘）**自 2026-10-15 起只保留写作与地缘周报**（第三十五条之二）⇒ **既无契约权、也没有平台写权**（空集）；她对
 # `[独占:*]` 节必然判红；而她的名字要保留下来，供「契约所有者是不是我」这类同一性判定用。
 ACTORS = {
     "bluewhale": (),                       # 蓝色鲸鱼娘 · 2026-10-15 起只做写作/地缘周报：无契约权、无平台写权
@@ -913,7 +913,7 @@ def main():
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--contract-owner", default=DEFAULT_CONTRACT_OWNER,
-                    help="契约层（无独占标记）的所有者 = **演员名**，默认 `hugehippo`（铁皮大河马 · 契约层 · 2026-10-15 第四十八条）"
+                    help="契约层（无独占标记）的所有者 = **演员名**，默认 `hugehippo`（铁皮大河马 · 契约层 · 2026-10-15 第三十五条）"
                          "；也可写平台名（旧姿势）")
     ap.add_argument("--contract-docs", nargs="*", default=None,
                     help="契约层锁定的文档名片段（默认三书：概要设计 / 需求规范书 / 产品能力规划说明书）")
@@ -925,7 +925,7 @@ def main():
     mine = args.mine or os.environ.get("DOYAH_SIDE") or infer_side()
     # 词表：**标记** = 平台名（2026-10-02 收口六个；2026-10-13 增至七个 `watchos`）；
     # **命令行侧名 / 契约所有者** 另收四个演员名
-    # （2026-10-15 第四十八条：契约层归 `hugehippo`（原 `bluewhale`）；实现层归各平台助理 `hugehippo` / `fatshark` / `babyhippo`
+    # （2026-10-15 第三十五条：契约层归 `hugehippo`（原 `bluewhale`）；实现层归各平台助理 `hugehippo` / `fatshark` / `babyhippo`
     # —— 2026-10-13 均衡令重排后）。
     # 旧词（`apple` / `nonapple`）**不归一**，直接退出 2 —— 否则「侧名」与「标记」会两套词表并存。
     for _who, _val in (("--mine", mine), ("--contract-owner", args.contract_owner)):

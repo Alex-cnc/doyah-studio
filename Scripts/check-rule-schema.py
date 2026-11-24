@@ -280,7 +280,7 @@ BARE_HINT = ("出处未记", "常识性要求", "常识要求", "常识而已")
 
 
 def bare_clause(text: str, schema: dict, book: str) -> tuple[list[str], list[str]]:
-    """**留条资格（第一百二十三条）**：一条规矩至少满足其一 —— 有真实由头 / 有机判 / 真拦过事。
+    """**留条资格（第十条）**：一条规矩至少满足其一 —— 有真实由头 / 有机判 / 真拦过事。
 
     三无条（【人判】 + 由头写「出处未记 / 常识性」 + 没有「拦过事」标记）是册子变臃肿的来源：
     既不拦事、又判不了、还说不出它是从哪件事长出来的。用计数棘轮收（只许降）。
@@ -308,7 +308,7 @@ def bare_clause(text: str, schema: dict, book: str) -> tuple[list[str], list[str
     out = []
     if len(bare) > floor:
         out.append(f"三无条（人判 + 无真由头 + 没拦过事）{len(bare)} 条 > 基线 {floor} 条 ⇒ "
-                   f"新加的条至少要有一条：真实由头 / 机判 / 拦过事（第一百二十三条）；现行三无条："
+                   f"新加的条至少要有一条：真实由头 / 机判 / 拦过事（第十条）；现行三无条："
                    + "、".join(bare[:6]) + ("…" if len(bare) > 6 else ""))
     notes = [f"[留条资格] 三无条 {len(bare)}/{total} 条（基线 {floor}，只许降）"]
     return out, notes
@@ -518,7 +518,7 @@ def landing_coverage(generic: str, project: str, exempt: dict | None) -> list[st
 
     `landing_drift` 只判「落点表的每一行 → 通用册条文」（项目→通用）。反方向没人判：
     **通用册哪一条没有落点**。2026-11-22 按规范重跑实测：122 条里 45 条没有被任何落点行点到，
-    其中包括第六十四条「缺判据即判红」自己 —— 静默缺口，第一百一十九条的棘轮也不数它。
+    其中包括第四十八条「缺判据即判红」自己 —— 静默缺口，第八十一条的棘轮也不数它。
 
     三样照判：
       ① 每条条文必须被至少一个落点行点到；没有就必须登记在 `Scripts/rule-landing-exempt.json`
@@ -1060,7 +1060,7 @@ def self_test(schema: dict) -> int:
     _bare_floor = int(schema.get("体裁", {}).get("棘轮", {}).get("通用开发规范.md", {}).get("留条资格基线", 0))
 
     def _bare_clause(i: int) -> str:
-        """三无条：人判 + 由头写「出处未记」 + 没拦过事（第一百二十三条的打击对象）。"""
+        """三无条：人判 + 由头写「出处未记」 + 没拦过事（第十条的打击对象）。"""
         return (f"- **样例三无条{i}**：这条条文的首行正文要够八个字\n"
                 f"- **为什么**：出处未记（git 里只有批量整理，不是本条由头）。\n"
                 f"- **判据**：【人判】评审人看。\n- **归属环节**：B1\n")
@@ -1150,7 +1150,7 @@ def self_test(schema: dict) -> int:
         if ok_case:
             ok += 1
 
-    total_cases = len(cases) + len(drift_cases) + len(term_cases) + len(structure_cases) + len(genre_cases) + len(pre_cases) + len(num_cases) + len(ref_cases) + len(coverage_cases)
+    total_cases = len(cases) + len(drift_cases) + len(term_cases) + len(structure_cases) + len(genre_cases) + len(bare_cases) + len(pre_cases) + len(num_cases) + len(ref_cases) + len(coverage_cases)
     print(f"自检 {ok}/{total_cases} 达到预期")
     return 0 if ok == total_cases else 1
 

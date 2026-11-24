@@ -140,7 +140,7 @@ def violate_bare_clause(ctx) -> None:
 def violate_project_numbering(ctx) -> None:
     """本册的结构与条号：项目册条号跳号 ⇒ numbering() 必须判红。"""
     ctx.write(PROJECT, (ROOT / PROJECT).read_text(encoding="utf-8").rstrip("\n")
-              + "\n\n第九十九条【跳号的负例条】\n（一）**是什么**：这条故意跳号，判据必须红。\n"
+              + "\n\n第七十二条【跳号的负例条】\n（一）**是什么**：这条故意跳号，判据必须红。\n"
                 "（二）**判据**：【机判】`true`。\n（三）**归属环节**：全局\n")
 
 
@@ -168,6 +168,17 @@ def violate_structure_new_chapter(ctx) -> None:
               + "\n\n## 第十章 其他规则\n\n0. **负例条文：手里有什么就记什么**：随手新开一章放杂项。\n"
                 "- **不是什么**：无。\n- **判据**：【机判】`true`。\n- **负例**：无。\n"
                 "- **读数口径**：无。\n- **归属环节**：全局\n")
+
+
+def violate_bare_clause(ctx) -> None:
+    """留条资格：塞一条「人判 + 出处未记 + 没拦过事」的条 ⇒ 三无条计数超基线，判据必须判红。"""
+    ctx.write(GENERAL, (ROOT / GENERAL).read_text(encoding="utf-8").rstrip("\n")
+              + "\n\n第八十五条【负例：凑数条】\n"
+                "（一）**是什么**：为了凑章厚度加的一条，说不出由头，也没有脚本能判。\n"
+                "（二）**为什么**：出处未记（git 里只有批量整理与搬家，不是本条由头，不冒充）。\n"
+                "（三）**不是什么**：无。\n（四）**判据**：【人判】评审人看。\n"
+                "（五）**能力前提**：需要第二个评审人。\n（六）**负例**：无。\n"
+                "（七）**读数口径**：无。\n（八）**归属环节**：全局\n")
 
 
 def violate_version_order(ctx) -> None:
@@ -510,6 +521,7 @@ CASES = [
     ("本册的结构与条号", "check-rule-schema.py", violate_project_numbering, ()),
     ("术语对应", "check-rule-schema.py", violate_term_correspondence, ()),
     ("本书的结构、给谁看、谁能改", "check-rule-schema.py", violate_structure_new_chapter, ()),
+    ("留条资格：有由头 / 有机判 / 真拦过事", "check-rule-schema.py", violate_bare_clause, ()),
     ("版本与生效", "check-doc-versions.py", violate_version_order, ()),
     ("归约：没见过的东西先归到已有的格子里", "check-rule-schema.py",   violate_section_exit, ()),
     ("数字与路径都不写死",             "check-doc-numbers.py",        violate_doc_numbers, ()),
