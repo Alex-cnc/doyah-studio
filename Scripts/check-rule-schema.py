@@ -955,15 +955,23 @@ def self_test(schema: dict) -> int:
             ok += 1
         print(f"  {mark} {name} ⇒ {'绿' if clean else '红'}，应为{'绿' if want_clean else '红'}")
     # 条文体裁（七问）：新条文缺「为什么 / 能力前提」⇒ 计数超基线 ⇒ 红
-    def _genre_clause(i: int, with_why: bool = False) -> str:
+    def _genre_clause(i: int, with_why: bool = False, with_cap: bool = True) -> str:
+        """样例条文。**两问分开造**（2026-11-23）：基线从 114 降到 0 之后，
+        「缺能力前提」再也不是「缺为什么」的附带现象 —— 仍把两问绑在一起造，
+        绿例里那一堆占位条文会同时缺能力前提 ⇒ 越过 0 基线被判红（自检自己红给自己看）。"""
         body = (f"- **样例条文{i}**：这条条文的首行正文要够八个字\n"
                 f"- **判据**：【机判】`true`。\n- **归属环节**：B1\n")
-        return body + (("- **为什么**：从某次事故上长出来的。\n"
-                        "- **能力前提**：要一个能跑门禁的终端。\n") if with_why else "")
+        if with_why:
+            body += "- **为什么**：从某次事故上长出来的。\n"
+        if with_cap:
+            body += "- **能力前提**：要一个能跑门禁的终端。\n"
+        return body
     _why_floor = int(schema.get("体裁", {}).get("棘轮", {}).get("通用开发规范.md", {}).get("为什么基线", 0))
     _cap_floor = int(schema.get("体裁", {}).get("棘轮", {}).get("通用开发规范.md", {}).get("能力前提基线", 0))
     genre_cases = [
         ("新条文不写为什么 ⇒ 超基线判红", "".join(_genre_clause(i) for i in range(_why_floor + 1)), False),
+        ("新条文不写能力前提 ⇒ 超基线判红",
+         "".join(_genre_clause(i, True, False) for i in range(_cap_floor + 1)), False),
         ("新条文写满 Why / What / How ⇒ 绿", "".join(_genre_clause(i) for i in range(_why_floor)) + _genre_clause(999, True), True),
     ]
     for name, text, want_clean in genre_cases:
