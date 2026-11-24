@@ -36,6 +36,12 @@ import DoyahCore
 ///   **真 `NSButton`** 的 `performClick(nil)`（生产里点它、探针里点它，同一条 action）；
 /// · 行内文字内容由纯函数判（`AgentStickyQuestion.lineText`），不在探针里比字形；
 /// · 默认 `XCTSkip`（要 `DOYAH_UI_SNAPSHOT=1`）—— 端上探针的同一纪律：取证才跑，门禁不跑。
+///
+/// **机判现状（2026-11-23）**：这三条行为（吸顶 / 跟随 / 跳到底）**机器判不了** —— 离屏夹具里没有真人滚动，
+/// 试过三种合成滚动手法（裸 `scrollWheel` 像素事件 / 固定步长双向 / 带 `scrollPhase` 的连续事件）
+/// 各灌 80 次，滚动位置一动不动（SwiftUI 的 `ScrollView` 把程序化事件当噪声丢掉）⇒ 本族的红色是
+/// **测不到**，不是缺陷。**同日人类主人人工点验：三条行为均通过**，故本节按人判收口；要恢复机判
+/// 只能改成状态层注入（Core 纯函数判定 + 视图只判布局），见一单 v1.3.63。
 final class AgentChatStickyQuestionProbeTests: XCTestCase {
 
     static let pageSize = CGSize(width: 900, height: 620)
