@@ -280,7 +280,7 @@ BARE_HINT = ("出处未记", "常识性要求", "常识要求", "常识而已")
 
 
 def bare_clause(text: str, schema: dict, book: str) -> tuple[list[str], list[str]]:
-    """**留条资格（第十条）**：一条规矩至少满足其一 —— 有真实由头 / 有机判 / 真拦过事。
+    """**留条资格（第七条）**：一条规矩至少满足其一 —— 有真实由头 / 有机判 / 真拦过事。
 
     三无条（【人判】 + 由头写「出处未记 / 常识性」 + 没有「拦过事」标记）是册子变臃肿的来源：
     既不拦事、又判不了、还说不出它是从哪件事长出来的。用计数棘轮收（只许降）。
@@ -308,7 +308,7 @@ def bare_clause(text: str, schema: dict, book: str) -> tuple[list[str], list[str
     out = []
     if len(bare) > floor:
         out.append(f"三无条（人判 + 无真由头 + 没拦过事）{len(bare)} 条 > 基线 {floor} 条 ⇒ "
-                   f"新加的条至少要有一条：真实由头 / 机判 / 拦过事（第十条）；现行三无条："
+                   f"新加的条至少要有一条：真实由头 / 机判 / 拦过事（第七条）；现行三无条："
                    + "、".join(bare[:6]) + ("…" if len(bare) > 6 else ""))
     notes = [f"[留条资格] 三无条 {len(bare)}/{total} 条（基线 {floor}，只许降）"]
     return out, notes
@@ -1060,7 +1060,7 @@ def self_test(schema: dict) -> int:
     _bare_floor = int(schema.get("体裁", {}).get("棘轮", {}).get("通用开发规范.md", {}).get("留条资格基线", 0))
 
     def _bare_clause(i: int) -> str:
-        """三无条：人判 + 由头写「出处未记」 + 没拦过事（第十条的打击对象）。"""
+        """三无条：人判 + 由头写「出处未记」 + 没拦过事（第七条的打击对象）。"""
         return (f"- **样例三无条{i}**：这条条文的首行正文要够八个字\n"
                 f"- **为什么**：出处未记（git 里只有批量整理，不是本条由头）。\n"
                 f"- **判据**：【人判】评审人看。\n- **归属环节**：B1\n")
