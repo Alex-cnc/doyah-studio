@@ -64,11 +64,13 @@ def tracked_docs(root: Path) -> list[Path]:
     out = subprocess.run(["git", "-C", str(root), "ls-files", "*.md", "*.py", "*.json"],
                          capture_output=True, text=True).stdout.split()
     if not out:      # 自检临时目录（不是 git 仓）⇒ 退回遍历
-        out = [str(q.relative_to(root)) for q in sorted(root.rglob("*"))
+        out = [q.relative_to(root).as_posix() for q in sorted(root.rglob("*"))
                if q.suffix in (".md", ".py", ".json") and q.is_file()]
     keep = []
     for rel in out:
         if any(rel.startswith(p) for p in SKIP_PREFIX):
+            continue
+        if rel == "Scripts/rule-refs.py":      # 本脚本自检夹具里的「第N条」是造出来的，不算引用
             continue
         if rel.startswith("Docs/") or rel == "AGENTS.md" or rel.startswith("Scripts/"):
             keep.append(root / rel)
@@ -91,7 +93,7 @@ def scan(root: Path) -> list[tuple[str, int, int, str]]:
             else:
                 line_nc = line
             for m in REF_RE.finditer(line_nc):
-                hits.append((str(path.relative_to(root)), lineno, cn2int(m.group(1)), line.strip()))
+                hits.append((path.relative_to(root).as_posix(), lineno, cn2int(m.group(1)), line.strip()))
     return hits
 
 

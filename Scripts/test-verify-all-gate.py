@@ -11,7 +11,7 @@
 **夹具 = 真脚本原样 + 桩件**：把仓库的 `Scripts/verify-all.sh` **逐字节**拷进临时迷你仓，
 再按它引用的每个 `Scripts/*.py|*.sh` 造一个桩；桩读 `<夹具>/.stub-failures` 清单 ——
 清单里点了名的桩就以退出码 3 失败（= 那一项红），其余退出 0。于是整条闭环能在
-**零点几秒**内跑完二十一项（桩不做实事），而**控制流一行都不是仿写**：项表、行号 → 项号的翻译、
+**零点几秒**内跑完二十二项（桩不做实事），而**控制流一行都不是仿写**：项表、行号 → 项号的翻译、
 `ERR` 陷阱、两种跑法的话，全跑的是真文件。
 
 断言的都是「它说了什么」这件事本身：
@@ -21,9 +21,9 @@
          2026-11-02 实测它让「契约所有者改三书」在全量验收里永远判红；桩现在把 argv 记进 `.stub-argv`）
   例 3 默认跑法第 1 项红 ⇒ 未执行从第 2 项起、**不含第 1 项**
   例 4 `DOYAH_PLATFORM=linux` + 第 16 项红 ⇒ 未执行里**不许**出现被跳过的第 1 / 11 项
-  例 5 `--keep-going` + 第 3 项红 ⇒ **第 4 项到第 21 项真的跑了**（输出里有它们的项块头）
+  例 5 `--keep-going` + 第 3 项红 ⇒ **第 4 项到第 22 项真的跑了**（输出里有它们的项块头）
   例 6 `--keep-going` + 两处红（第 3 / 12 项，两个不同的项）⇒ 汇总**两项都点名**（不许只报第一个）
-  例 7 `--keep-going` 绿 ⇒ 逐项判定表二十一行全 ✅ 且收尾仍报「二十一项全过」
+  例 7 `--keep-going` 绿 ⇒ 逐项判定表二十二行全 ✅ 且收尾仍报「二十二项全过」
   例 8 末例：真仓库 `Scripts/verify-all.sh` 逐字节未变（「只在副本上写坏」这句话本身要被验证）
 
 跑法（改 `verify-all.sh` 的控制流之后跑一次）：
@@ -129,8 +129,8 @@ def main() -> int:
                   if ln.startswith("check-exclusive-sections.py ")]
     side_ok = bool(argv_lines) and all("--mine hugehippo" in ln for ln in argv_lines) \
         and not any("--mine macos" in ln for ln in argv_lines)
-    case("例 1 绿对照（默认跑法）⇒ rc=0 + 「二十一项全过」+ 第 16 项按**演员名**调用判据",
-         rc == 0 and "✅ 验证闭环全部通过（二十一项）" in out and "未执行" not in out and side_ok,
+    case("例 1 绿对照（默认跑法）⇒ rc=0 + 「二十二项全过」+ 第 16 项按**演员名**调用判据",
+         rc == 0 and "✅ 验证闭环全部通过（二十二项）" in out and "未执行" not in out and side_ok,
          f"rc={rc} side_ok={side_ok} argv={' | '.join(argv_lines[:3])}")
 
     # 注入点 = 第 3 项**现在真实存在**的那条 python 判据。
@@ -153,14 +153,14 @@ def main() -> int:
 
     rc, out = run_gate(root, failures=("check-exclusive-sections.py",), platform="linux")
     line = unexecuted_line(out)
-    case("例 4 linux · 第 16 项红 ⇒ 未执行 = 17/21，被跳过的第 1 / 11 项不进「未执行」",
+    case("例 4 linux · 第 16 项红 ⇒ 未执行 = 18/22，被跳过的第 1 / 11 项不进「未执行」",
          rc != 0 and "⛔ 第 16 项失败" in out and "第 17 项" in line and "第 21 项" in line
          and "第 1 项" not in line and "第 11 项" not in line and out.count("⏭ 跳过") == 2,
          f"rc={rc} 未执行行={line!r} 跳过行数={out.count('⏭ 跳过')}")
 
     rc, out = run_gate(root, failures=("check-button-icon-only.py",), args=("--keep-going",))
-    case("例 5 --keep-going · 第 3 项红 ⇒ 第 4 项到第 21 项**真的跑了**（项块头在输出里）",
-         rc != 0 and "==> 4/21" in out and "==> 21/21" in out
+    case("例 5 --keep-going · 第 3 项红 ⇒ 第 4 项到第 22 项**真的跑了**（项块头在输出里）",
+         rc != 0 and "==> 4/22" in out and "==> 22/22" in out
          and re.search(r"第\s+3 项\s+❌ 失败", out) is not None
          and re.search(r"第\s+4 项\s+✅ 通过", out) is not None
          and "❌ --keep-going 汇总" in out,
@@ -179,9 +179,9 @@ def main() -> int:
 
     rc, out = run_gate(root, args=("--keep-going",))
     table_rows = re.findall(r"第\s+(\d+) 项\s+✅ 通过", out)
-    case("例 7 --keep-going 绿 ⇒ 逐项判定表二十一行全 ✅ + 收尾仍报「二十一项全过」",
-         rc == 0 and len(table_rows) == 21 and "项块 21 个" in out
-         and "✅ 验证闭环全部通过（二十一项）" in out,
+    case("例 7 --keep-going 绿 ⇒ 逐项判定表二十二行全 ✅ + 收尾仍报「二十二项全过」",
+         rc == 0 and len(table_rows) == 22 and "项块 22 个" in out
+         and "✅ 验证闭环全部通过（二十二项）" in out,
          f"rc={rc} 表行数={len(table_rows)}")
 
     after = hashlib.sha256((REPO / TARGET).read_bytes()).hexdigest()
