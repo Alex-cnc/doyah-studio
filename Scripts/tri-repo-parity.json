@@ -43,7 +43,7 @@
       "expect": {
         "studio": {
           "sha256": "59a2a38fae157196ccc3504468cd5050cda8005037b9e89f19473a3b46d05d2d",
-          "lines": 997
+          "lines": 996
         },
         "notes": {
           "sha256": "37cc427ec4e8df7d0516394149b002054bf0566f416b41d14694a6497dffa107",
@@ -54,13 +54,7 @@
           "lines": 1000
         }
       },
-      "divergence": [
-        {
-          "side": "studio",
-          "reason": "通用册全册重排（39 条废止存根删除、条号 1…84 连续）后，本脚本里 5 处条号引用改成新号 —— 只有注释变，判据逻辑未变。Notes/Retro 两份不在盘上，未同批跟改；到盘时必须同改，否则本台账继续判红。",
-          "basis": "2026-11-23 人类主人令「这肯定要重排号」"
-        }
-      ]
+      "divergence": []
     },
     {
       "file": "check-path-ownership.py",
