@@ -789,6 +789,22 @@ def numbering(text: str) -> list[str]:
     return bad
 
 
+def duplicate_fields(text: str) -> list[str]:
+    """一条条文里同一个款出现两次 ⇒ 判红（正文被重复粘贴）。
+
+    2026-11-23 全册重排时把每条正文粘贴了两遍，门禁**没拦**：`split_clauses` 只取首条，
+    重复的尾段被静默吞掉 —— 84 条变成 168 段「（一）是什么」而判据照绿。
+    这条判据盯的就是「一个款标签在一条正文里只许出现一次」。
+    """
+    bad = []
+    for title, body in split_clauses(text, set(), require_judge=False):
+        labels = re.findall(r"（[一二三四五六七八九十]+）\*\*([^*]+)\*\*", body)
+        dup = {x for x in labels if labels.count(x) > 1}
+        if dup:
+            bad.append(f"「{title[:20]}」正文重复：{'、'.join(sorted(dup))} 各出现多次 ⇒ 一条里每个款只许一次")
+    return bad
+
+
 def audit(text: str, schema: dict) -> tuple[int, int, list[str]]:
     """返回 (总数, 完整数, 问题列表)。问题列表只列「缺了必填字段」的条文。"""
     required = [f for f, spec in schema["字段"].items() if spec.get("必填")]  # 「是什么」由首行承载，不在此列
@@ -853,6 +869,8 @@ def main(argv: list[str]) -> int:
                     bad.append(f"{name}: {hit}")
         for hit in numbering(text):
             (rows if hit.startswith("[待建]") else bad).append(f"{name}: {hit}")
+        for hit in duplicate_fields(text):
+            bad.append(f"{name}: [重复款] {hit}")
         pre_bad, pre_notes = preamble_form(text, require=(name == GENERIC_BOOK))
         rows.extend(f"{name}: {n}" for n in pre_notes)
         bad.extend(f"{name}: {hit}" for hit in pre_bad)
@@ -1150,7 +1168,22 @@ def self_test(schema: dict) -> int:
         if ok_case:
             ok += 1
 
-    total_cases = len(cases) + len(drift_cases) + len(term_cases) + len(structure_cases) + len(genre_cases) + len(bare_cases) + len(pre_cases) + len(num_cases) + len(ref_cases) + len(coverage_cases)
+    # 一条正文里同一个款出现两次（2026-11-23 重排把正文贴了两遍，旧判据没拦）
+    dup_cases = [
+        ("款各出现一次 ⇒ 绿",
+         "第一条【甲乙】\n（一）**是什么**：够八个字的正文。\n（四）**判据**：【机判】`true`\n", False),
+        ("（一）是什么 出现两次 ⇒ 红",
+         "第一条【甲乙】\n（一）**是什么**：够八个字的正文。\n（四）**判据**：【机判】`true`\n"
+         "（一）**是什么**：够八个字的正文。\n（四）**判据**：【机判】`true`\n", True),
+    ]
+    for name, text, want_red in dup_cases:
+        got = duplicate_fields(text)
+        ok_case = bool(got) == want_red
+        print(("  ✓ " if ok_case else "  ✗ ") + f"{name} ⇒ {'判红' if got else '放行'}")
+        if ok_case:
+            ok += 1
+
+    total_cases = len(cases) + len(drift_cases) + len(term_cases) + len(structure_cases) + len(genre_cases) + len(bare_cases) + len(dup_cases) + len(pre_cases) + len(num_cases) + len(ref_cases) + len(coverage_cases)
     print(f"自检 {ok}/{total_cases} 达到预期")
     return 0 if ok == total_cases else 1
 
