@@ -276,6 +276,44 @@ def clause_genre(text: str, schema: dict, book: str) -> tuple[list[str], list[st
     return out, notes
 
 
+BARE_HINT = ("出处未记", "常识性要求", "常识要求", "常识而已")
+
+
+def bare_clause(text: str, schema: dict, book: str) -> tuple[list[str], list[str]]:
+    """**留条资格（第一百二十三条）**：一条规矩至少满足其一 —— 有真实由头 / 有机判 / 真拦过事。
+
+    三无条（【人判】 + 由头写「出处未记 / 常识性」 + 没有「拦过事」标记）是册子变臃肿的来源：
+    既不拦事、又判不了、还说不出它是从哪件事长出来的。用计数棘轮收（只许降）。
+    """
+    genre = schema.get("体裁", {})
+    per_book = genre.get("棘轮", {}).get(book, {})
+    if "留条资格基线" not in per_book:
+        return [], []
+    floor = int(per_book["留条资格基线"])
+    bare: list[str] = []
+    total = 0
+    for title, body in split_clauses(text, set(schema["字段"].keys()) | {"为什么", "能力前提"}, require_judge=False):
+        if is_retired(body):
+            continue
+        total += 1
+        j = re.search(r"(?:（[一二三四五六七八九十]+）|-)\s*\*\*判据\*\*[：:]\s*(.+)", body)
+        if j and "【机判】" in j.group(1):
+            continue
+        w = re.search(r"(?:（[一二三四五六七八九十]+）|-)\s*\*\*为什么\*\*[：:]\s*(.+)", body)
+        wtxt = w.group(1) if w else ""
+        has_origin = bool(wtxt.strip()) and not any(h in wtxt for h in BARE_HINT)
+        if has_origin or "拦过事" in body:
+            continue
+        bare.append(title)
+    out = []
+    if len(bare) > floor:
+        out.append(f"三无条（人判 + 无真由头 + 没拦过事）{len(bare)} 条 > 基线 {floor} 条 ⇒ "
+                   f"新加的条至少要有一条：真实由头 / 机判 / 拦过事（第一百二十三条）；现行三无条："
+                   + "、".join(bare[:6]) + ("…" if len(bare) > 6 else ""))
+    notes = [f"[留条资格] 三无条 {len(bare)}/{total} 条（基线 {floor}，只许降）"]
+    return out, notes
+
+
 PREAMBLE_HEAD = re.compile(r"^##\s*序言\s*$", re.M)
 # 序言里出现这些词，说明它开始写规矩了 —— 规矩只许写进「条」，序言只许叙述
 PREAMBLE_SPEECH = re.compile(r"必须|不得|不许|禁止|判据|【机判】|【人判】|归属环节|第\s*[一二三四五六七八九十百零〇0-9]+\s*条")
@@ -819,6 +857,9 @@ def main(argv: list[str]) -> int:
         rows.extend(f"{name}: {n}" for n in pre_notes)
         bad.extend(f"{name}: {hit}" for hit in pre_bad)
         genre_bad, genre_notes = clause_genre(text, schema, name)
+        bare_bad, bare_notes = bare_clause(text, schema, name)
+        genre_bad = list(genre_bad) + list(bare_bad)
+        genre_notes = list(genre_notes) + list(bare_notes)
         rows.extend(f"{name}: {n}" for n in genre_notes)
         bad.extend(f"{name}: {hit}" for hit in genre_bad)
         for miss in dangling_scripts(text, schema):
@@ -1016,6 +1057,26 @@ def self_test(schema: dict) -> int:
         ("废止存根缺七问 ⇒ 绿（第121条：合并式废止只留标题 + 一行废止声明）",
          "".join(_genre_clause(i, True) for i in range(_why_floor))
          + "第999条【样例废止条】（已废止，并入第三条；2026-11-23 合并，原文见 git 历史）\n", True))
+    _bare_floor = int(schema.get("体裁", {}).get("棘轮", {}).get("通用开发规范.md", {}).get("留条资格基线", 0))
+
+    def _bare_clause(i: int) -> str:
+        """三无条：人判 + 由头写「出处未记」 + 没拦过事（第一百二十三条的打击对象）。"""
+        return (f"- **样例三无条{i}**：这条条文的首行正文要够八个字\n"
+                f"- **为什么**：出处未记（git 里只有批量整理，不是本条由头）。\n"
+                f"- **判据**：【人判】评审人看。\n- **归属环节**：B1\n")
+
+    bare_cases = [
+        ("三无条 == 基线 ⇒ 绿", "".join(_bare_clause(i) for i in range(_bare_floor)), True),
+        ("三无条 = 基线+1 ⇒ 红（第123条：新加的条至少要有由头/机判/拦过事）",
+         "".join(_bare_clause(i) for i in range(_bare_floor + 1)), False),
+    ]
+    for name, text, want_clean in bare_cases:
+        hits, _ = bare_clause(text, schema, "通用开发规范.md")
+        clean = not hits
+        mark = "✓" if clean == want_clean else "✗"
+        if clean == want_clean:
+            ok += 1
+        print(f"  {mark} {name} ⇒ {'绿' if clean else '红'}，应为{'绿' if want_clean else '红'}")
     for name, text, want_clean in genre_cases:
         hits, _ = clause_genre(text, schema, "通用开发规范.md")
         clean = not hits
