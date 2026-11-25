@@ -525,7 +525,7 @@ CASES = [
     ("版本与生效", "check-doc-versions.py", violate_version_order, ()),
     ("归约：没见过的东西先归到已有的格子里", "check-rule-schema.py",   violate_section_exit, ()),
     ("数字与路径都不写死",             "check-doc-numbers.py",        violate_doc_numbers, ()),
-    ("存量条文允许暂缺字段",           "check-rule-schema.py",        violate_bare_clause, ()),
+    ("条文不许缺字段：存量与新增同一标准",           "check-rule-schema.py",        violate_bare_clause, ()),
     ("编号唯一",                     "check-doc-versions.py",       violate_dup_q, ()),
     ("冻结 = 升一段",                 "check-doc-versions.py",       violate_version_regress, ()),
     ("不许有「变更记录」文件，书里也不写变更历史",          "check-doc-versions.py",       violate_changelog, ()),
