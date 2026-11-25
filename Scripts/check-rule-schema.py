@@ -21,9 +21,10 @@ from __future__ import annotations
 
 import json
 import re
-import re
+import subprocess
 import sys
 import pathlib
+from pathlib import Path
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOCS = ROOT / "Docs"
@@ -216,17 +217,73 @@ def book_structure(text: str) -> list[str]:
     return out
 
 
-def _blank_why(body: str) -> bool:
-    """「为什么」写了没有：字段不存在、内容过短、或写着「出处未记」占位 ⇒ 都算欠账。
+# ── 「为什么」的写法（2026-11-25 主人令：黑名单换白名单形态 + 可核锚点）──────────────
+# 由头只认四种形态；任何别的写法（「无事故由头」「常识而已」「众所周知」…）一律计欠账。
+# 不枚举黑话：新说法长出来，它自然不匹配，不用每次加词。
+WHY_FORMS: dict[str, re.Pattern[str]] = {
+    # A 事故 / 变更点：「出处：2026-11-10 8409437a」或「2026-11-10 `8409437a`」—— 日期必须等于那条提交的日期
+    "A": re.compile(r"^(?:出处[：:]\s*)?`?(?P<d>\d{4}-\d{2}-\d{2})`?\s+`?(?P<sha>[0-9a-f]{7,40})`?"),
+    # B 人类主人原话：「人类主人 2026-11-25 原话 / 回忆 / 口述 / 说明：「…」」—— 必须有日期 + 引号里至少 8 字
+    "B": re.compile(r"^(?:出处[：:]\s*)?人类主人[^「]{0,16}?(?P<d>\d{4}-\d{2}-\d{2})[^「]{0,24}?「(?P<q>[^」]{8,})」"),
+    # C 常识项：「…由人类主人 2026-11-25 拍板为常识项（原话「…」）… 按《留条资格》的『有机判 / 真拦过事』一档成立」
+    "C": re.compile(r"^(?:出处[：:].*?)?人类主人\s*(?P<d>\d{4}-\d{2}-\d{2})\s*拍板为常识项.*?「(?P<q>[^」]{4,})」.*?(有机判|真拦过事)"),
+}
+REPO_ROOT = Path(__file__).resolve().parent.parent
+_SHA_CACHE: dict[str, str | None] = {}
 
-    写占位符不能把欠账抹平 —— 否则只要批量填「出处未记」，欠账读数就归零，
-    那正是「坏判据比没有判据更危险」。
+
+def _git_commit_date(sha: str) -> str | None:
+    """形态 A 的锚点：提交号必须真在本仓 git 里，并回它的提交日期（YYYY-MM-DD）。"""
+    if sha in _SHA_CACHE:
+        return _SHA_CACHE[sha]
+    try:
+        ok = subprocess.run(["git", "-C", str(REPO_ROOT), "cat-file", "-e", f"{sha}^{{commit}}"],
+                            capture_output=True, text=True, timeout=10)
+        if ok.returncode != 0:
+            _SHA_CACHE[sha] = None
+            return None
+        out = subprocess.run(["git", "-C", str(REPO_ROOT), "log", "-1", "--format=%ad", "--date=short", sha],
+                             capture_output=True, text=True, timeout=10)
+        _SHA_CACHE[sha] = out.stdout.strip() or None
+    except Exception:
+        _SHA_CACHE[sha] = None
+    return _SHA_CACHE[sha]
+
+
+def why_form(val: str) -> tuple[str | None, str]:
+    """由头落在哪种形态上；不落在任何一种 ⇒ (None, 原因)。"""
+    for name, rx in WHY_FORMS.items():
+        m = rx.search(val)
+        if not m:
+            continue
+        if name == "A":
+            real = _git_commit_date(m.group("sha"))
+            if real is None:
+                return None, "形态 A 的提交号在本仓 git 里不存在（编的号不算出处）"
+            if real != m.group("d"):
+                return None, f"形态 A 的日期与那条提交的日期不一致（提交是 {real}）"
+        return name, ""
+    if val.startswith("出处未记"):
+        return None, "出处未记 —— 诚实标记，但按本条仍计欠账"
+    return None, "不像四种允许形态（A 事故/变更点 · B 人类主人原话 · C 常识项 · D 出处未记）中的任何一种"
+
+
+def _blank_why(body: str) -> bool:
+    """「为什么」写了没有：字段不存在、内容过短、或**不落在允许的四种形态上** ⇒ 都算欠账。
+
+    为什么从黑名单改成白名单形态（2026-11-25 主人令）：原实现只拦「出处未记」，
+    把「出处：无事故由头」改一个字就绕过 —— 黑名单永远追得上新说法吗？追不上。
+    现在只认形态，且形态必须带**可核锚点**（提交号真存在、日期与提交日期一致、
+    引号原话有长度、常识项必须点明靠哪一档成立）——「编出处」比「不写出处」更难。
     """
     m = re.search(r"\*\*为什么\*\*[：:](.+)", body)
     if not m:
         return True
     val = m.group(1).strip()
-    return len(val) < 8 or val.startswith("出处未记")
+    if len(val) < 8:
+        return True
+    name, _ = why_form(val)
+    return name is None
 
 
 def _blank_cap(body: str) -> bool:
@@ -1059,7 +1116,7 @@ def self_test(schema: dict) -> int:
         body = (f"- **样例条文{i}**：这条条文的首行正文要够八个字\n"
                 f"- **判据**：【机判】`true`。\n- **归属环节**：B1\n")
         if with_why:
-            body += "- **为什么**：从某次事故上长出来的。\n"
+            body += "- **为什么**：人类主人 2026-11-25 原话：「样例条文用来说明这一问到底要写多长」。\n"
         if with_cap:
             body += "- **能力前提**：要一个能跑门禁的终端。\n"
         return body
@@ -1095,6 +1152,27 @@ def self_test(schema: dict) -> int:
         if clean == want_clean:
             ok += 1
         print(f"  {mark} {name} ⇒ {'绿' if clean else '红'}，应为{'绿' if want_clean else '红'}")
+    # 「为什么」的写法（2026-11-25 主人令）：白名单形态 + 可核锚点，黑名单不再扩充
+    why_cases = [
+        ("由头落在形态 A（真提交号 + 对的日期）⇒ 不算欠账",
+         "**为什么**：出处：2026-11-19 b1656859「归约：压在有限的格子里」——后果写在这。", True),
+        ("形态 A 的提交号在本仓不存在 ⇒ 欠账",
+         "**为什么**：出处：2026-11-19 deadbeef「归约：压在有限的格子里」——后果写在这。", False),
+        ("形态 A 的日期与那条提交日期不一致 ⇒ 欠账",
+         "**为什么**：出处：2026-12-01 b1656859「归约：压在有限的格子里」——后果写在这。", False),
+        ("形态 B（人类主人 + 日期 + 引号原话）⇒ 不算欠账",
+         "**为什么**：人类主人 2026-11-25 原话：「这条我要的就是这个意思，别再问」。", True),
+        ("改写一个词想绕过（无事故由头）⇒ 欠账",
+         "**为什么**：出处：无事故由头，惯例如此，不值得写。", False),
+        ("再发明一种说法（众所周知）⇒ 欠账",
+         "**为什么**：出处：众所周知，历来如此，大家都懂。", False),
+    ]
+    for name, body, want_ok in why_cases:
+        got_ok = not _blank_why(body)
+        mark = "✓" if got_ok == want_ok else "✗"
+        if got_ok == want_ok:
+            ok += 1
+        print(f"  {mark} {name} ⇒ {'不算欠账' if got_ok else '欠账'}，应为{'不算欠账' if want_ok else '欠账'}")
     for name, text, want_clean in genre_cases:
         hits, _ = clause_genre(text, schema, "通用开发规范.md")
         clean = not hits
@@ -1183,7 +1261,7 @@ def self_test(schema: dict) -> int:
         if ok_case:
             ok += 1
 
-    total_cases = len(cases) + len(drift_cases) + len(term_cases) + len(structure_cases) + len(genre_cases) + len(bare_cases) + len(dup_cases) + len(pre_cases) + len(num_cases) + len(ref_cases) + len(coverage_cases)
+    total_cases = len(cases) + len(drift_cases) + len(term_cases) + len(structure_cases) + len(genre_cases) + len(bare_cases) + len(why_cases) + len(dup_cases) + len(pre_cases) + len(num_cases) + len(ref_cases) + len(coverage_cases)
     print(f"自检 {ok}/{total_cases} 达到预期")
     return 0 if ok == total_cases else 1
 

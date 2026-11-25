@@ -516,7 +516,7 @@ CASES = [
 # 2026-11-18 撤下「版本只写头部」（条文已改名为「版本只写一处（版本表首行）」）：口径收敛为「版本表唯一源」，头部那行已删，违规形态不复存在（转处置登记）
     ("不擅自扩大文档体系",             "check-doc-invariants.py",     violate_extra_doc, ()),
     ("编号形制五段式",                "check-req-ids.py",            violate_bad_req_id, ("--all",)),
-    ("条文体裁：一条条文要回答七问（5W1H1W）", "check-rule-schema.py", violate_genre_no_why, ()),
+    ("条文体裁：一条条文要回答七问", "check-rule-schema.py", violate_genre_no_why, ()),
     ("本规范的效力与范围", "check-rule-schema.py", violate_scope_project_tool, ()),
     ("本册的结构与条号", "check-rule-schema.py", violate_project_numbering, ()),
     ("术语对应", "check-rule-schema.py", violate_term_correspondence, ()),
