@@ -539,13 +539,55 @@ def term_closure(generic: str, project: str) -> list[str]:
     return issues
 
 
+def judge_refs(generic: str) -> list[str]:
+    """判据物必须写在条文里（2026-11-25 人类主人令：映射只在通用册条目里指定，文件统一在 `Scripts/`）。
+
+    ① 【机判】条必须出现「判据物：」——不写就不知道哪个文件判它，等于「见空判据」；
+    ② 写的 `Scripts/<文件名>` 必须真实存在；`swift test` 须点名单测文件；
+    ③ 【人判】条不许写判据物（写了就是拿别的脚本冒充）；
+    ④ 「判据物：未钉」条数只许降（基线在 `rule-schema.json` 的 `判据物未钉基线`）。
+    """
+    issues: list[str] = []
+    blocks = re.split(r"\n(?=[第][一二三四五六七八九十百]+条【)", generic)
+    unpinned = 0
+    for b in blocks:
+        m = re.match(r"([第][一二三四五六七八九十百]+条)【([^】]+)】", b)
+        if not m:
+            continue
+        num, title = m.group(1), m.group(2)
+        has_line = "判据物：" in b
+        is_machine = "【机判】" in b
+        if is_machine and not has_line:
+            issues.append(f"{num}「{title}」标【机判】却没写「判据物：」—— 不知道哪个文件判它")
+        if not is_machine and has_line:
+            issues.append(f"{num}「{title}」标【人判】却写了「判据物：」—— 不许拿别的脚本冒充")
+        if "判据物：未钉" in b:
+            unpinned += 1
+        for f in re.findall(r"`Scripts/([A-Za-z0-9._\-]+\.(?:py|sh))`", b):
+            if not (ROOT / "Scripts" / f).exists():
+                issues.append(f"{num}「{title}」的判据物 `Scripts/{f}` 不存在 —— 指向了不存在的文件")
+    cap = schema_cap("判据物未钉基线")
+    if cap is not None and unpinned > cap:
+        issues.append(f"判据物未钉 {unpinned} 条 > 基线 {cap} —— 只许降（补真判据物，或把条文改成【人判】）")
+    return issues
+
+
+def schema_cap(key: str) -> int | None:
+    try:
+        d = json.loads((ROOT / "Scripts" / "rule-schema.json").read_text(encoding="utf-8"))
+        return int(d.get(key)) if d.get(key) is not None else None
+    except Exception:
+        return None
+
+
 def landing_purity(text: str) -> list[str]:
     """通用册里出现的落点/平台专有名（空列表 = 干净）。"""
     bad = []
     for idx, line in enumerate(text.split("\n"), 1):
         if idx == 1 or HISTORY_LINE.match(line):
             continue
-        m = PURITY_RE.search(line)
+        masked = re.sub(r"`?(?:Scripts|Tests)/(?:[A-Za-z0-9._/\-]+)?`?|`?swift test`?", "〈判据物〉", line)
+        m = PURITY_RE.search(masked)
         if m:
             bad.append(f"第 {idx} 行出现「{m.group(0).strip()}」—— 通用册只写形态，具体工具/平台/项目名写进项目册："
                        f"{line.strip()[:70]}")
@@ -920,6 +962,8 @@ def main(argv: list[str]) -> int:
         if name == GENERIC_BOOK:
             for title in project_refs(text, schema):
                 bad.append(f"{name}: 条文「{title}」引用了项目规范 —— 只许项目规范引用本册（单向）")
+            for hit in judge_refs(text):
+                bad.append(f"判据物: {hit}")
             for hit in landing_purity(text):
                 bad.append(f"{name}: {hit}")
             for hit in section_refs(text):
@@ -1042,14 +1086,16 @@ def self_test(schema: dict) -> int:
         ("通用条文引用项目规范 ⇒ 判红", cites_project, False),
         ("通用条文不引用项目规范 ⇒ 绿", generic_ok, True),
         ("条文点名不存在的脚本 ⇒ 判红", ghost_script, False),
-        ("通用条文写回具体命令 ⇒ 判红",
-         good.replace("- **判据**：【机判】`true`。", "- **判据**：【机判】`swift test` 的收尾行。"), False),
+        ("通用条文写判据物（单测收尾行）⇒ 绿（2026-11-25 人类主人令：判据物写在条文里）",
+         good.replace("- **判据**：【机判】`true`。", "- **判据**：【机判】判据物：`swift test` 的收尾行。"), True),
         ("通用条文写平台专有名 ⇒ 判红",
          good.replace("- **读数口径**：无。", "- **读数口径**：在 macOS 上跑。"), False),
         ("通用条文写本仓文件名 ⇒ 判红", "- **样例条文**：入口页 `AGENTS.md` 必须与规范同号。\n- **判据**：【人判】核条数。\n- **覆盖范围**：只核条数。\n- **归属环节**：E3\n", False),
         ("通用条文用「本件」指自己 ⇒ 判红", "- **样例条文**：本件不引用项目规范。\n- **判据**：【人判】核。\n- **覆盖范围**：只核。\n- **归属环节**：D1\n", False),
         ("通用条文写中文平台词「公证」⇒ 判红", "- **样例条文**：分发前必须公证，否则别人的机器不让跑。\n- **判据**：【人判】核。\n- **覆盖范围**：只核。\n- **归属环节**：D3\n", False),
-        ("通用条文写本仓脚本名 ⇒ 判红", "- **样例条文**：这条判据由 `check-doc-numbers` 把关，够八个字。\n- **判据**：【人判】核。\n- **覆盖范围**：只核。\n- **归属环节**：C3\n", False),
+        ("通用条文写本仓脚本名 ⇒ 判红", "> **版本** v1.0.0（2026-01-01）\n- **样例条文**：这条判据由 `check-doc-numbers` 把关，够八个字。\n- **判据**：【人判】核。\n- **覆盖范围**：只核。\n- **归属环节**：C3\n", False),
+        ("【机判】条不写判据物 ⇒ 判红", "> **版本** v1.0.0（2026-01-01）\n- **样例条文**：这条条文的首行正文承载「是什么」，长度必须够八个字\n- **判据**：【机判】有脚本在跑。\n- **覆盖范围**：只核。\n- **归属环节**：C3\n", False),
+        ("【人判】条却写了判据物 ⇒ 判红", "> **版本** v1.0.0（2026-01-01）\n- **样例条文**：这条条文的首行正文承载「是什么」，长度必须够八个字\n- **判据**：【人判】核。判据物：`Scripts/check-rule-schema.py`\n- **覆盖范围**：只核。\n- **归属环节**：C3\n", False),
         ("通用条文用落点编号 ⇒ 绿",
          good.replace("- **判据**：【机判】`true`。", "- **判据**：【机判】〈落点 #01〉 的收尾行。"), True),
     ]
@@ -1058,7 +1104,7 @@ def self_test(schema: dict) -> int:
         total, complete, problems = audit(text, schema)
         passed = (total == 1 and not problems and not project_refs(text, schema)
                   and not dangling_scripts(text, schema) and not bad_sections(text, schema)
-                  and not landing_purity(text))
+                  and not landing_purity(text) and not judge_refs(text))
         mark = "✓" if passed == want_pass else "✗"
         if passed == want_pass:
             ok += 1
