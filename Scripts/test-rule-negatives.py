@@ -738,17 +738,39 @@ def main() -> int:
             print(f"  ✗ {label:26} {script:28} **声称会红，实际 rc=0 —— 判据失灵**")
 
     print()
-    print(f"实测红 {len(ok)} / 登记 {len(CASES)}（用例）")
+    # 分册读数（2026-11-25 修口径）：两册可能有同名条文，一律按（书, 标题）计；
+    # 且「用例 + 登记」必须刚好等于【机判】条数 —— 对不上就判红，
+    # 不许再出现「49 + 36 = 84」这种不成立的等式。
+    per: dict[str, dict[str, int]] = {}
+    for t, bk, _ in machine:
+        per.setdefault(bk, {"机判": 0, "用例": 0, "登记": 0})["机判"] += 1
+    for t in case_titles:
+        for t2, bk, _ in machine:
+            if t2 == t:
+                per[bk]["用例"] += 1
+    for t in dispo_titles:
+        for t2, bk, _ in machine:
+            if t2 == t:
+                per[bk]["登记"] += 1
+    parts = "；".join(f"{bk.split('.')[0]} {d['机判']} 条（实测红 {d['用例']} · 登记 {d['登记']}）"
+                     for bk, d in per.items() if d["机判"])
+    covered = sum(d["用例"] + d["登记"] for d in per.values())
+    print(f"实测红 {len(ok)} / {len(CASES)}（用例）· 用例覆盖 {len(case_titles)} 条条文")
     print(f"明示不可在文件层复现 {sum(len(v) for v in by_cat.values())}"
           f"（needs-build {len(by_cat['needs-build'])} · baseline-red {len(by_cat['baseline-red'])} ·"
           f" wrong-gate {len(by_cat['wrong-gate'])} · unsupported {len(by_cat['unsupported'])}）")
     print(f"未处置 {len(unhandled)}")
     if reclassified:
-        print(f"另：{len(reclassified)} 条指错门已改【人判】（不再计入机判）：")
+        print(f"另：{len(reclassified)} 条指错门已改【人判】（不再是机判条文，不计入上式）：")
         for t in reclassified:
             print("   ·", t)
-    print(f"合计：【机判】{len(machine)} 条 = 实测红 {len(ok)} + 明示不可复现 {sum(len(v) for v in by_cat.values())}"
-          f"；另 {len(reclassified)} 条原【机判】经实测无门可指，已改【人判】（连同机判条文共 {len(machine) + len(reclassified)} 条可逐一追溯）")
+    print(f"合计：【机判】{len(machine)} 条 = {parts}")
+    _case_cov = sum(d["用例"] for d in per.values())
+    _dispo_cov = sum(d["登记"] for d in per.values())
+    print(f"      用例覆盖 {_case_cov} 条（{len(CASES)} 例）+ 登记 {_dispo_cov} 条 = {covered} 条"
+          f"（{'与条文数对得上' if covered == len(machine) else '❗与条文数对不上'}）")
+    if covered != len(machine):
+        problems.append(f"分册读数对不上：【机判】{len(machine)} 条，用例+登记只覆盖 {covered} 条")
     if unhandled:
         print("  未处置条文（不当作通过）：")
         for t in unhandled:
