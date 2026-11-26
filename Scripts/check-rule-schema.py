@@ -749,6 +749,11 @@ def split_clauses(text: str, field_names: set[str], require_judge: bool = True) 
     否则六字段齐全的条文会被切成 7 条（自检「六字段齐全」曾因此误判红）。
     """
     lines = text.split("\n")
+    # 法条形态优先：**只要出现过 `第N条【】`，这份文档就以条号为唯一条文边界**，
+    # `- **粗体**：…` 一律只是条目（项目册第四章表格说明曾被读成 6 条幽灵条文）。
+    # 纯旧形态文档（迁移前 / 自检夹具）里没有 `第N条`，才继续认粗体条目。
+    has_statute = any(STATUTE_RE.match(ln) for ln in lines)
+    allow_bullets = not has_statute
     out: list[tuple[str, str]] = []
     cur_title: str | None = None
     cur: list[str] = []
@@ -770,9 +775,17 @@ def split_clauses(text: str, field_names: set[str], require_judge: bool = True) 
                 cur.append(line)
             continue
         if m:
+            # 迁移期已过：两本规范里 `- **粗体**：…` 只是条目，**不是条文**。
+            # 条文 = `第N条【标题】`（八款骨架）。把它当条文会造出「幽灵条文」：
+            # 项目册第四章的表格说明条目曾被读成 6 条，条数从 40 虚成 46。
+            # 自检夹具仍用旧形态 ⇒ 夹具侧保留 allow_bullets=True。
+            if allow_bullets:
+                if cur_title is not None:
+                    out.append((cur_title, "\n".join(cur)))
+                cur_title, cur = m.group("title"), [line]
+                continue
             if cur_title is not None:
-                out.append((cur_title, "\n".join(cur)))
-            cur_title, cur = m.group("title"), [line]
+                cur.append(line)
             continue
         if cur_title is not None:
             cur.append(line)
