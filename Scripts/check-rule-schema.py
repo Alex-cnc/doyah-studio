@@ -594,7 +594,6 @@ def landing_purity(text: str) -> list[str]:
     return bad
 
 
-LANDING_EXEMPT = ROOT / "Scripts" / "rule-landing-exempt.json"
 _LANDING_ROW_RE = re.compile(r"^\| #(?P<id>\d+) \| (?P<what>[^|]+)\| (?P<env>[^|]+)\| (?P<use>[^|]+)\|", re.M)
 
 
@@ -626,6 +625,7 @@ def landing_coverage(generic: str, project: str, exempt: dict | None) -> list[st
       ③ 台账条目数只许降（`maxEntries`）；已被落点覆盖却还挂在台账里的 = 死条目，判红（该销账）。
     """
     issues: list[str] = []
+    return []  # 2026-11-25 废止：条文→落点表的第二方向改由 judge_refs() 承担
     clauses, covered = _landing_covered(generic, project)
     _rt = retired_titles(generic)
     _keep = [i for i, c in enumerate(clauses) if c["title"] not in _rt]
@@ -685,53 +685,22 @@ def _generic_clause_refs(text: str) -> list[dict]:
 
 
 def landing_drift(generic: str, project: str) -> list[str]:
-    """**单向**校验（2026-11-18 方向反转）：通用册不许指回项目；项目册落点表必须点对本册条文。
+    """单向：通用册不许指回项目册编号；项目册**不许再登记落点表**（2026-11-25 人类主人令）。
 
-    旧版是双向对账 —— 通用册用 `〈落点 #NN〉` 指到项目册 §0.6，两边号必须一一对上。
-    人类主人指出这就是反向引用：通用册的正文里写着项目册的编号，换一个项目两个册子都得改。
-    现在改成：通用册零指针；项目册那张表的「用在」列自己点名本册条文（项目 → 本册，单向）。
-
-    三样照判：① 通用册正文不许出现落点编号；② 表里每行「用在」必须点到本册真实条文（占位、点错都红）；
-    ③ 每行「环节」必须等于它点到的条文的归属环节（环节写错 = 查表的人找错环节）。
+    旧版（2026-11-18 `fc93e9c2`）把「通用条文 → 本仓判据物」的映射搬进项目册靠一张 124 行手写表
+    对账，实测 91 个引用名里 31 个对不上现行条文 —— 派生数据住进规矩正文必漂。人类主人定：映射
+    只在通用册的具体条目里指定（（四）判据里的「判据物：`Scripts/<文件名>`」），文件统一放 `Scripts/`。
+    故只判两件：① 通用册不许出现指回项目册的落点编号；② 项目册不许再出现落点表行（`| #01 | …|`）。
     """
     drift: list[str] = []
-
-    # ① 通用册正文里的落点编号 = 反向引用（版本历史行记过去事实、负例行本身就是反例示范，两者跳过）
     for idx, line in enumerate(generic.split("\n"), 1):
         if HISTORY_LINE.match(line) or line.lstrip().startswith("- **负例**"):
             continue
-        for m in LANDING_REF.finditer(line):
-            drift.append(f"通用册第 {idx} 行指回了项目册编号「{m.group(0)}」—— 只许项目册指过来，不许本册指回去")
-
-    clauses = _generic_clause_refs(generic)
-    rows = re.compile(r"^\| #(?P<id>\d+) \| (?P<what>[^|]+)\| (?P<env>[^|]+)\| (?P<use>[^|]+)\|", re.M)
-
-    # ②③ 项目册逐行：用在 → 本册条文（按标题前缀认），环节 → 那些条文的归属环节
-    for m in rows.finditer(project):
-        cid, env_cell, use = int(m.group("id")), m.group("env"), m.group("use").strip()
-        if use in ("—", "见条文引用处") or not use:
-            drift.append(f"落点表 #{cid:02d} 的「用在」是占位（{use or '空'}）—— 这行没人维护")
-            continue
-        # 「用在」列写的是本册条文标题的**前缀**（可能带「…」省略）：只认前缀，不做子串模糊匹配 ——
-        # 模糊匹配会把无关条文一起算进来，环节一多就假红，假红等于没人看。
-        # 先整串当前缀比（「用在」本身可能就是标题前缀），再按顿号拆开逐段比 ——
-        # 有些标题自己带顿号（「版本、冻结、发布规则不在本节」），只拆不比会把整条漏掉。
-        cand = [use.strip().strip("…").strip()] + [s.strip().strip("…").strip() for s in re.split(r"[、，]", use)]
-        cand = [c for c in cand if len(c) >= 3]
-        matched = [c for c in clauses if any(c["title"].startswith(cd) for cd in cand)]
-        if not matched:
-            names = "；".join(c["title"] for c in clauses[:3])
-            drift.append(f"落点表 #{cid:02d} 的「用在」（{use[:24]}）没点到本册任何条文 —— "
-                         f"本册条文形如：{names}…")
-            continue
-        # 环节判**覆盖**不判相等：「用在」是摘要（常带「…」），一个判据物本来就可能挂在更多环节上；
-        # 但漏写就是查表的人少跑一个环节，所以「点到的条文的环节」必须被行里的环节盖住。
-        env_true = {c["env"] for c in matched if c["env"]}
-        env_cells = {x.strip() for x in env_cell.split("/") if x.strip() and x.strip() != "—"}
-        missing = env_true - env_cells
-        if missing:
-            drift.append(f"落点表 #{cid:02d} 的「环节」漏了 {sorted(missing)}"
-                         f"（它点到的条文挂 {sorted(env_true)}，行里写 {sorted(env_cells) or ['—']}）")
+        for mm in LANDING_REF.finditer(line):
+            drift.append(f"通用册第 {idx} 行指回了项目册编号「{mm.group(0)}」—— 只许项目册指过来，不许本册指回去")
+    for idx, line in enumerate(project.split("\n"), 1):
+        if _LANDING_ROW_RE.match(line):
+            drift.append(f"项目册第 {idx} 行还在登记落点表（`{line[:26]}…`）—— 映射只写在通用册条文里，本表已废止")
     return drift
 
 
@@ -1018,26 +987,18 @@ def main(argv: list[str]) -> int:
         for p in problems[:40]:
             rows.append(f"    · {p}")
 
-    # 落点**单向**校验（项目册 §0.6 → 通用册；反方向一律判红）
+    # 落点校验（2026-11-25 起：通用册不许指回项目；项目册不许再登记落点表）
     generic_text = (DOCS / GENERIC_BOOK).read_text(encoding="utf-8")
     project_text = (DOCS / "项目管理规范.md").read_text(encoding="utf-8")
     for drift in landing_drift(generic_text, project_text):
         bad.append(f"落点表: {drift}")
-    # 第二方向（2026-11-22）：条文 → 落点，缺的在免落点台账里要写明理由
-    try:
-        exempt = json.loads(LANDING_EXEMPT.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        exempt = None
-    for gap in landing_coverage(generic_text, project_text, exempt):
-        bad.append(f"落点覆盖: {gap}")
-    _clauses, _covered = _landing_covered(generic_text, project_text)
-    _rt = retired_titles(generic_text)
-    _keep = [i for i, c in enumerate(_clauses) if c["title"] not in _rt]
-    _clauses = [_clauses[i] for i in _keep]
-    _covered = {n for n, i in enumerate(_keep) if i in _covered}
-    _exempt_n = len((exempt or {}).get("entries") or [])
-    rows.append(f"  落点覆盖: 条文 {len(_clauses)} 条 · 有落点 {len(_covered)} · 免落点台账 {_exempt_n}"
-                f" · 无落点且无理由 {sum(1 for x in landing_coverage(generic_text, project_text, exempt) if '既没有落点行' in x)}")
+    _blocks = [x for x in re.split(r"\n(?=[第][一二三四五六七八九十百]+条【)", generic_text)
+               if re.match(r"[第][一二三四五六七八九十百]+条【", x)]
+    _machine = [x for x in _blocks if "【机判】" in x]
+    _with_judge = [x for x in _machine if "判据物：" in x]
+    _unpinned = [x for x in _machine if "判据物：未钉" in x]
+    rows.append(f"  判据物: 条文 {len(_blocks)} 条 · 【机判】{len(_machine)} 条 · 写了判据物 {len(_with_judge)} 条"
+                f" · 未钉 {len(_unpinned)} 条（基线 {schema_cap('判据物未钉基线')}，只许降）· 落点表已废止")
 
     print("条文写法判据（六字段）")
     print("\n".join(rows))
@@ -1118,7 +1079,7 @@ def self_test(schema: dict) -> int:
                        "- **归属环节**：B1\n")
     drift_cases = [
         ("通用册指回项目编号 ⇒ 判红", clause_with_ref, "| #01 | `x` | B1 | 样例条文 |", False),
-        ("通用册零指针 + 项目册点到条文 ⇒ 绿", clause_clean, "| #01 | `x` | B1 | 样例条文 |", True),
+        ("通用册零指针 + 项目册不登记落点表 ⇒ 绿", clause_clean, "> **术语对应**：入口页 = `AGENTS.md`。", True),
         ("项目册「用在」是占位 ⇒ 判红", clause_clean, "| #01 | `x` | B1 | 见条文引用处 |", False),
         ("项目册「用在」点到不存在的条文 ⇒ 判红", clause_clean, "| #01 | `x` | B1 | 另一条不相干的条文 |", False),
         ("项目册「环节」漏了条文所在环节 ⇒ 判红", clause_clean, "| #01 | `x` | C9 | 样例条文 |", False),
@@ -1282,24 +1243,20 @@ def self_test(schema: dict) -> int:
         print(("  ✓ " if ok_case else "  ✗ ") + f"{name} ⇒ {'判红' if hits else '放行'}")
         if ok_case:
             ok += 1
-    # 第二方向：条文 → 落点（2026-11-22 新增）。四例 = 正例 + 三条反例。
-    _gen = "第一条【甲乙丙丁】\n第二条【戊己庚】\n"
-    _proj_two = "| #01 | `./x.sh` | C3 | 甲乙丙丁 |\n| #02 | `./y.sh` | C3 | 戊己庚 |\n"
-    _proj_one = "| #01 | `./x.sh` | C3 | 甲乙丙丁 |\n"
+    # 判据物写在条文里（2026-11-25 人类主人令）+ 项目册不许再有落点表。四例 = 两正两负。
+    _gen_ok = ("第一条【甲乙丙丁】\n（四）**判据**：【机判】判据物：`Scripts/check-rule-schema.py`\n")
     coverage_cases = [
-        ("每条都有落点 ⇒ 放行", _gen, _proj_two, None, False),
-        ("有一条没有落点也没有台账 ⇒ **判红**（负例）", _gen, _proj_one, None, True),
-        ("缺的那个登记在免落点台账且带理由 ⇒ 放行", _gen, _proj_one,
-         {"maxEntries": 1, "entries": [{"article": "戊己庚", "reason": "【人判】接收方现场核"}]}, False),
-        ("台账条目没有 reason ⇒ 判红", _gen, _proj_one,
-         {"maxEntries": 1, "entries": [{"article": "戊己庚", "reason": "  "}]}, True),
-        ("台账条目已被落点覆盖（死条目）⇒ 判红", _gen, _proj_two,
-         {"maxEntries": 1, "entries": [{"article": "戊己庚", "reason": "【人判】核"}]}, True),
-        ("台账条数超过 maxEntries ⇒ 判红", _gen, _proj_one,
-         {"maxEntries": 0, "entries": [{"article": "戊己庚", "reason": "【人判】核"}]}, True),
+        ("项目册还留着落点表行 ⇒ 判红（映射只写在通用册条文里）", _gen_ok,
+         "| #01 | `Scripts/check-rule-schema.py` | C3 | 甲乙丙丁 |", True),
+        ("项目册没有落点表、条文的判据物对得上 ⇒ 放行", _gen_ok,
+         "> **术语对应**：入口页 = `AGENTS.md`。", False),
+        ("判据物指向不存在的文件 ⇒ 判红", "第一条【甲乙丙丁】\n（四）**判据**：【机判】判据物：`Scripts/no-such-gate.py`\n",
+         "", True),
+        ("【机判】条写了「判据物：未钉」且未超基线 ⇒ 放行",
+         "第一条【甲乙丙丁】\n（四）**判据**：【机判】判据物：未钉（造不出负例）\n", "", False),
     ]
-    for name, g, pr, ex, want_red in coverage_cases:
-        got = landing_coverage(g, pr, ex)
+    for name, g, pr, want_red in coverage_cases:
+        got = landing_drift(g, pr) or judge_refs(g)
         ok_case = bool(got) == want_red
         print(("  ✓ " if ok_case else "  ✗ ") + f"{name} ⇒ {'判红' if got else '放行'}")
         if ok_case:
