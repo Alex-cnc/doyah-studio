@@ -75,6 +75,9 @@ final class MenuLanguageGateTests: XCTestCase {
             if item.selector == "menuAction:", languageTitles.contains(item.title) { return "语言自身的显示名" }
             if item.selector == "submenuAction:", item.title == appName { return "应用显示名（专有名词）" }
             if item.selector == "makeKeyAndOrderFront:" { return "窗口列表项（标题 = 窗口标题）" }
+            // 侧拉设备项：macOS 在「已配对 iPad / iPhone」时才插入，标题是设备名（`Move to “<设备>”的 iPad`），
+            // 不随界面语言走 —— 拿它判语言会把「设备是否连着」当成语言缺陷（2026-11-27 实测）。
+            if ["_toggleIPad:", "_toggleIPhone:"].contains(item.selector) { return "侧拉设备项（标题 = 设备名）" }
             return nil
         }
 
@@ -337,6 +340,7 @@ final class MenuLanguageGateTests: XCTestCase {
             var chineseInEnglish = false
             var dropC = false
             var missingTabs = false
+            var device = false
         }
 
         static func dump(_ options: Options = Options()) -> String {
@@ -359,6 +363,11 @@ final class MenuLanguageGateTests: XCTestCase {
             }
             if options.rogue {
                 let row = "0|UNRECOGNIZED|someNewSystemItem:|Something|someNewSystemItem:|-|unknown"
+                a.append(row)
+                c.append(row)
+            }
+            if options.device {
+                let row = "0|system|_toggleIPad:|Move to “Alex”的 iPad|_toggleIPad:|-|unknown"
                 a.append(row)
                 c.append(row)
             }
@@ -449,6 +458,18 @@ final class MenuLanguageGateTests: XCTestCase {
         let reading = Gate.judgeAll(["switch-en-to-zh": Synthetic.dump(Synthetic.Options(rogue: true)),
                                      "switch-zh-to-en": Synthetic.toEnglish(Synthetic.dump())])
         XCTAssertTrue(reading.problems.contains { $0.contains("未覆盖项") }, "认不出且没登记必须判红：\(reading.problems)")
+    }
+
+    func testSidecarDeviceItemIsExemptButUnknownStillRed() {
+        let withDevice = Gate.judgeAll(["switch-en-to-zh": Synthetic.dump(Synthetic.Options(device: true)),
+                                        "switch-zh-to-en": Synthetic.toEnglish(Synthetic.dump(Synthetic.Options(device: true)))])
+        XCTAssertFalse(withDevice.problems.contains { $0.contains("未覆盖项") },
+                       "侧拉设备项（_toggleIPad:）标题是设备名，必须豁免：\(withDevice.problems)")
+
+        let stillRogue = Gate.judgeAll(["switch-en-to-zh": Synthetic.dump(Synthetic.Options(rogue: true, device: true)),
+                                        "switch-zh-to-en": Synthetic.toEnglish(Synthetic.dump(Synthetic.Options(rogue: true, device: true)))])
+        XCTAssertTrue(stillRogue.problems.contains { $0.contains("未覆盖项") },
+                      "豁免只到设备项为止，别的认不出项仍必须判红：\(stillRogue.problems)")
     }
 
     func testMissingSystemMenuAndEmptyRunAreRed() {
