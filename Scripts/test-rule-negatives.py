@@ -501,6 +501,16 @@ def violate_build_sandbox_flip(ctx) -> None:
     ctx.write(rel, t.replace("App/DoyahStudio-unsandboxed.entitlements", "App/DoyahStudio.entitlements"))
 
 
+FIXTURE_REPO = ".build/derived/hostname-fixture"
+
+
+def violate_host_name_leak(ctx) -> None:
+    """隔离撤销但红线还在：往夹具仓的 Docs 写一个带宿主名的文档（不碰真 Notes / Retro 仓）。"""
+    bad = "这套笔记要同步到 Doyah Studio 的 Plugins 目录。\n"
+    (ROOT / FIXTURE_REPO / "Docs").mkdir(parents=True, exist_ok=True)
+    ctx.create(f"{FIXTURE_REPO}/Docs/leak.md", bad)
+
+
 CASES = [
     ("不弹窗要授权",                  "check-queue-needs-user.py",    violate_shell_needs_user, ("--require-all",)),
     ("报数报「还剩多少」",             "check-doc-numbers.py",         violate_doc_numbers, ()),
@@ -509,7 +519,8 @@ CASES = [
     ("提案通道",                      "check-exclusive-sections.py",  violate_contract_layer, EXCLUSIVE_ARGS),
     ("三书版本一律由大河马输出",        "check-exclusive-sections.py",  violate_contract_layer, EXCLUSIVE_ARGS),
     ("两侧平等、按平台分任务",          "check-exclusive-sections.py",  violate_contract_layer, EXCLUSIVE_ARGS),
-    ("隔离撤销但红线还在",             "check-no-user-data.py",        violate_internal_ip, ()),
+    ("隔离撤销但红线还在",             "check-host-name-leak.py",      violate_host_name_leak,
+                                       ("--repo", FIXTURE_REPO)),
     ("未出包就写「未出包」",            "check-release-freeze-parity.py", violate_freeze_parity, ()),
     ("交付包口径",                    "check-build-policy.py",        violate_build_sandbox_flip, ()),
     ("状态只写词表词",                "check-queue-needs-user.py",   violate_status_word, ()),

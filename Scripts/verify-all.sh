@@ -465,6 +465,9 @@ python3 Scripts/check-req-ids.py --all
 # 本项现在跑三个脚本，与第 3 / 7 / 10 / 15 项同一做法（**项数不变**）。
 python3 Scripts/check-doc-versions.py
 python3 Scripts/check-doc-invariants.py
+# 宿主名红线（《项目管理规范》「隔离撤销但红线还在」）：Notes / Retro 仓的文档与提交信息
+# 不许出现宿主侧产品名；历史遗留按处数登记在 Scripts/host-name-leak-baseline.json，只许降。
+python3 Scripts/check-host-name-leak.py
 # **派生详设与基准的逐节对齐**（主人 2026-11-11 令「只看 Linux」）：
 # 节号集合 + 判据编号集合 + 契约级阈值常量 三件逐节比；脚本里写死了范围声明
 # （只把「判据行 / 契约段」里的 Npt 当契约级；实现推理段的读数不算）。
