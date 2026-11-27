@@ -896,6 +896,14 @@ def duplicate_fields(text: str) -> list[str]:
         dup = {x for x in labels if labels.count(x) > 1}
         if dup:
             bad.append(f"「{title[:20]}」正文重复：{'、'.join(sorted(dup))} 各出现多次 ⇒ 一条里每个款只许一次")
+        # 同句重复（2026-11-25 补）：一条里同一句话（>25 字）出现两遍 ⇒ 读数会被灌水。
+        # 现场：项目册第十九条（七）的「覆盖范围」整句贴了两遍，旧判据只看款标签，照绿。
+        flat = body.replace("\n", "")
+        sents = [x for x in re.split(r"(?<=。)", flat) if len(x) > 25]
+        # 用子串计数而不是集合计数：同一句前面可能挂着「（七）读数口径：」这类前缀，
+        # 按整句比对会漏（项目册第十九条就是这么漏过去的）。
+        for x in sorted({y for y in sents if flat.count(y) > 1}):
+            bad.append(f"「{title[:20]}」同句出现两次：{x[:40]}… ⇒ 删掉一遍")
     return bad
 
 
@@ -1303,6 +1311,9 @@ def self_test(schema: dict) -> int:
         ("（一）是什么 出现两次 ⇒ 红",
          "第一条【甲乙】\n（一）**是什么**：够八个字的正文。\n（四）**判据**：【机判】`true`\n"
          "（一）**是什么**：够八个字的正文。\n（四）**判据**：【机判】`true`\n", True),  # rule-refs:fixture
+        ("同一句贴两遍 ⇒ 红",  # rule-refs:fixture
+         "第一条【甲乙】\n（一）**是什么**：这句话够长到会被判重因为它的字数超过二十五字以上了。"
+         "这句话够长到会被判重因为它的字数超过二十五字以上了。\n（四）**判据**：【机判】`true`\n", True),
     ]
     for name, text, want_red in dup_cases:
         got = duplicate_fields(text)
