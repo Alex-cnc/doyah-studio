@@ -572,6 +572,19 @@ def judge_refs(generic: str) -> list[str]:
     return issues
 
 
+def cross_book_dup(generic: str, project: str) -> list[str]:
+    """两册不许有同名条文（《项目管理规范》第一条「本册的效力与范围」的机判半边）。
+
+    项目册只写事实，通用册写形态；同标题出现在两册 = 同一件规矩有了两个家，改了必然只改一处。
+    **只判同名**：同义不同名（「状态只在验证之后改」vs「验证之后才改状态」）机器判不了，
+    留着当【人判】—— 判据的覆盖范围要写清楚，不许假装判得了。
+    """
+    def titles(t: str) -> list[str]:
+        return [m.group(2) for m in re.finditer(r"(?m)^([第][一二三四五六七八九十百]+条)【([^】]+)】", t)]
+    dup = set(titles(generic)) & set(titles(project))
+    return [f"两册同名条文「{x}」—— 规矩只能住一册，项目册只写事实" for x in sorted(dup)]
+
+
 def schema_cap(key: str) -> int | None:
     try:
         d = json.loads((ROOT / "Scripts" / "rule-schema.json").read_text(encoding="utf-8"))
@@ -931,8 +944,6 @@ def main(argv: list[str]) -> int:
         if name == GENERIC_BOOK:
             for title in project_refs(text, schema):
                 bad.append(f"{name}: 条文「{title}」引用了项目规范 —— 只许项目规范引用本册（单向）")
-            for hit in judge_refs(text):
-                bad.append(f"判据物: {hit}")
             for hit in landing_purity(text):
                 bad.append(f"{name}: {hit}")
             for hit in section_refs(text):
@@ -940,6 +951,8 @@ def main(argv: list[str]) -> int:
             proj_path = DOCS / PROJECT_BOOK
             for hit in term_closure(text, proj_path.read_text(encoding="utf-8") if proj_path.exists() else ""):
                 bad.append(f"{name}: {hit}")
+        for hit in judge_refs(text):
+            bad.append(f"判据物（{name}）: {hit}")
         for drift in index_drift(text, schema):
             bad.append(f"{name}: {drift}")
         for bad_sec in bad_sections(text, schema):
@@ -989,16 +1002,24 @@ def main(argv: list[str]) -> int:
 
     # 落点校验（2026-11-25 起：通用册不许指回项目；项目册不许再登记落点表）
     generic_text = (DOCS / GENERIC_BOOK).read_text(encoding="utf-8")
+    project_text = (DOCS / PROJECT_BOOK).read_text(encoding="utf-8") if (DOCS / PROJECT_BOOK).exists() else ""
+    for hit in cross_book_dup(generic_text, project_text):
+        bad.append(hit)
     project_text = (DOCS / "项目管理规范.md").read_text(encoding="utf-8")
     for drift in landing_drift(generic_text, project_text):
         bad.append(f"落点表: {drift}")
-    _blocks = [x for x in re.split(r"\n(?=[第][一二三四五六七八九十百]+条【)", generic_text)
-               if re.match(r"[第][一二三四五六七八九十百]+条【", x)]
-    _machine = [x for x in _blocks if "【机判】" in x]
-    _with_judge = [x for x in _machine if "判据物：" in x]
-    _unpinned = [x for x in _machine if "判据物：未钉" in x]
-    rows.append(f"  判据物: 条文 {len(_blocks)} 条 · 【机判】{len(_machine)} 条 · 写了判据物 {len(_with_judge)} 条"
-                f" · 未钉 {len(_unpinned)} 条（基线 {schema_cap('判据物未钉基线')}，只许降）· 落点表已废止")
+    def _stats(t: str) -> tuple[int, int, int, int]:
+        _blocks = [x for x in re.split(r"\n(?=[第][一二三四五六七八九十百]+条【)", t)
+                   if re.match(r"[第][一二三四五六七八九十百]+条【", x)]
+        _machine = [x for x in _blocks if "【机判】" in x]
+        _with = [x for x in _machine if "判据物：" in x]
+        _unp = [x for x in _machine if "判据物：未钉" in x]
+        return len(_blocks), len(_machine), len(_with), len(_unp)
+    _g = _stats(generic_text)
+    _p = _stats(project_text)
+    rows.append(f"  判据物（通用册）: 条文 {_g[0]} · 【机判】{_g[1]} · 写了判据物 {_g[2]} · 未钉 {_g[3]}")
+    rows.append(f"  判据物（项目册）: 条文 {_p[0]} · 【机判】{_p[1]} · 写了判据物 {_p[2]} · 未钉 {_p[3]}")
+    rows.append(f"  未钉合计 {_g[3] + _p[3]} 条（基线 {schema_cap('判据物未钉基线')}，只许降）· 落点表已废止 · 跨册同名 {len(cross_book_dup(generic_text, project_text))} 条")
 
     print("条文写法判据（六字段）")
     print("\n".join(rows))
@@ -1262,6 +1283,19 @@ def self_test(schema: dict) -> int:
         if ok_case:
             ok += 1
 
+    # 跨册同名（2026-11-25 新增，配套项目册第一条）
+    _c = "第一条【甲乙丙丁】\n（四）**判据**：【人判】看人。\n"
+    cross_cases = [
+        ("两册同名条文 ⇒ 判红（规矩只能住一册）", _c, _c, True),
+        ("两册不同名 ⇒ 放行", _c, "第二条【戊己庚辛】\n（四）**判据**：【人判】看人。\n", False),
+    ]
+    for name, g, pr, want_red in cross_cases:
+        got = cross_book_dup(g, pr)
+        ok_case = bool(got) == want_red
+        print(("  ✓ " if ok_case else "  ✗ ") + f"{name} ⇒ {'判红' if got else '放行'}")
+        if ok_case:
+            ok += 1
+
     # 一条正文里同一个款出现两次（2026-11-23 重排把正文贴了两遍，旧判据没拦）
     dup_cases = [
         ("款各出现一次 ⇒ 绿",
@@ -1277,7 +1311,7 @@ def self_test(schema: dict) -> int:
         if ok_case:
             ok += 1
 
-    total_cases = len(cases) + len(drift_cases) + len(term_cases) + len(structure_cases) + len(genre_cases) + len(bare_cases) + len(why_cases) + len(dup_cases) + len(pre_cases) + len(num_cases) + len(ref_cases) + len(coverage_cases)
+    total_cases = len(cases) + len(drift_cases) + len(term_cases) + len(structure_cases) + len(genre_cases) + len(bare_cases) + len(why_cases) + len(dup_cases) + len(pre_cases) + len(num_cases) + len(ref_cases) + len(coverage_cases) + len(cross_cases)
     print(f"自检 {ok}/{total_cases} 达到预期")
     return 0 if ok == total_cases else 1
 

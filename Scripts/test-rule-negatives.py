@@ -755,7 +755,7 @@ def main() -> int:
     parts = "；".join(f"{bk.split('.')[0]} {d['机判']} 条（实测红 {d['用例']} · 登记 {d['登记']}）"
                      for bk, d in per.items() if d["机判"])
     covered = sum(d["用例"] + d["登记"] for d in per.values())
-    print(f"实测红 {len(ok)} / {len(CASES)}（用例）· 用例覆盖 {len(case_titles)} 条条文")
+    print(f"实测红 {len(ok)} / {len(CASES)}（用例数：本族登记的负例条数）· 用例覆盖 {len(case_titles)} 条条文")
     print(f"明示不可在文件层复现 {sum(len(v) for v in by_cat.values())}"
           f"（needs-build {len(by_cat['needs-build'])} · baseline-red {len(by_cat['baseline-red'])} ·"
           f" wrong-gate {len(by_cat['wrong-gate'])} · unsupported {len(by_cat['unsupported'])}）")
