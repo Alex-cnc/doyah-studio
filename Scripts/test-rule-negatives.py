@@ -541,7 +541,7 @@ CASES = [
      ("--diff-file", str(SIDE_TREE_DIFF)), ("--diff-file", str(EMPTY_DIFF))),
     ("一条拍板只落一处结论",           "check-status-consistency.py", violate_status_annotation, ()),
     ("每条判据配一条「必须判红」的负例",                "check-self-test-counts.py",   violate_selftest_count, ("--no-run",)),
-    ("PC 一体化：Agent / Studio / Notes / Retro 四个功能写在",                     "check-platform-neutrality.py", violate_platform_impl_in_srs, ()),
+    ("PC 一体化：四个功能面共用一套全量三书",                     "check-platform-neutrality.py", violate_platform_impl_in_srs, ()),
     ("分册的需求书与概设不许按端拆",            "check-doc-invariants.py",     violate_doc_root_release_plan, ()),
     ("风险不是需求",                  "check-req-ids.py",            violate_risk_as_req, ()),
     ("新需求登记一次性落齐派生出口",     "check-req-index.py",          violate_req_index_drift, ()),
