@@ -511,6 +511,36 @@ def violate_host_name_leak(ctx) -> None:
     ctx.create(f"{FIXTURE_REPO}/Docs/leak.md", bad)
 
 
+FIXTURE_JUDGE_REPO = ".build/derived/judgecoverage-fixture"
+
+
+def violate_report_three(ctx) -> None:
+    """汇报三段：夹具汇报只写「今天进展顺利」，没有条目号 / 读数 / 阻塞。"""
+    (ROOT / ".build/derived").mkdir(parents=True, exist_ok=True)
+    ctx.create(".build/derived/report-fixture.md", "今天进展顺利，继续推进。\n")
+
+
+def violate_commit_three(ctx) -> None:
+    """提交信息三件：夹具提交信息只有「修 bug」四个字。"""
+    (ROOT / ".build/derived").mkdir(parents=True, exist_ok=True)
+    ctx.create(".build/derived/commit-msg-fixture.txt", "修 bug\n")
+
+
+def violate_judge_coverage(ctx) -> None:
+    """判据必须声明覆盖范围：夹具仓里一个判据物**声明了** sources / uncovered，实跑却输出别的键。"""
+    base = ROOT / FIXTURE_JUDGE_REPO
+    (base / "Docs").mkdir(parents=True, exist_ok=True)
+    (base / "Scripts").mkdir(parents=True, exist_ok=True)
+    ctx.create(f"{FIXTURE_JUDGE_REPO}/Docs/样例规范.md",
+               "- **判据**：判据物：`Scripts/liar.py`；【机判】样例条文。\n")
+    ctx.create(f"{FIXTURE_JUDGE_REPO}/Scripts/liar.py",
+               "import argparse, json\n"
+               "ap = argparse.ArgumentParser(); ap.add_argument('--json', action='store_true')\n"
+               "ap.parse_args()\n"
+               "print(json.dumps({'verdict': 'ok'}))\n"
+               "COVERAGE_DOC = 'sources / uncovered'\n")
+
+
 CASES = [
     ("不弹窗要授权",                  "check-queue-needs-user.py",    violate_shell_needs_user, ("--require-all",)),
     ("报数报「还剩多少」",             "check-doc-numbers.py",         violate_doc_numbers, ()),
@@ -521,6 +551,12 @@ CASES = [
     ("两侧平等、按平台分任务",          "check-exclusive-sections.py",  violate_contract_layer, EXCLUSIVE_ARGS),
     ("隔离撤销但红线还在",             "check-host-name-leak.py",      violate_host_name_leak,
                                        ("--repo", FIXTURE_REPO)),
+    ("判据必须声明覆盖范围",           "check-judge-coverage.py",      violate_judge_coverage,
+                                       ("--root", FIXTURE_JUDGE_REPO)),
+    ("汇报三段",                       "check-report-three.py",        violate_report_three,
+                                       ("--file", ".build/derived/report-fixture.md")),
+    ("提交信息中文写清三件",           "check-commit-three.py",        violate_commit_three,
+                                       ("--file", ".build/derived/commit-msg-fixture.txt")),
     ("未出包就写「未出包」",            "check-release-freeze-parity.py", violate_freeze_parity, ()),
     ("交付包口径",                    "check-build-policy.py",        violate_build_sandbox_flip, ()),
     ("状态只写词表词",                "check-queue-needs-user.py",   violate_status_word, ()),

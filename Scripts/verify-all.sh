@@ -475,6 +475,13 @@ python3 Scripts/check-host-name-leak.py
 python3 Scripts/check-lld-parity.py --target Linux
 python3 Scripts/check-lld-landing.py
 python3 Scripts/check-rule-schema.py
+# 条文的判据物有没有真给出「扫了哪些源 / 哪些没扫」（《判据必须声明覆盖范围》）：
+# 基线只许降 —— 未声明两键的判据物现在是 39 个，补一个降一个。
+python3 Scripts/check-judge-coverage.py
+# 汇报三段 / 提交信息三段：判据物的自检进闭环；真汇报与待提交信息由调用方带 --file 跑。
+python3 Scripts/check-report-three.py --self-test
+# 提交信息三件：扫最近 30 条对照基线（历史 40 条三段不全，登记在 commit-three-baseline.json，只许降）。
+python3 Scripts/check-commit-three.py --scan 30
 python3 Scripts/test-rule-negatives.py
 python3 Scripts/check-frozen-sync.py || echo "⚠ 冻结基线有漂移（超阈值 ⇒ 该问人类『冻结到新版本吗』；不是失败）"
 # **冻结号 ⟷ 软件号**（2026-11-08 主人令「冻结了四书哪个版本，软件就应该出哪个版本」）：

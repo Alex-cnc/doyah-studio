@@ -1,290 +1,268 @@
 {
- "version": 1,
- "purpose": "《通用开发规范》《项目管理规范》里每条带【机判】的条文，凡在文件层造不出「判据从绿变红」的负例，必须在这里逐条登记原因。判据脚本 Scripts/test-rule-negatives.py 读本件算「未处置」：既没登记用例、也不在本件里的【机判】条文一律判红。类别只有四种：needs-build（违约只能在真实构建/全量门禁里发生）· baseline-red（判据当前本身就红，附实测证据）· wrong-gate（条文指的判据根本不核对这件事，已在条文里改正）· unsupported（其他不可在文件层复现的情形，必须写清为什么）。另有 `now` 字段的条目 = 原【机判】经实测无门可指、已把条文改成【人判】，这类不再是机判条文，脚本单独报数。",
- "readingRules": [
-  "本件只登记「造不出负例」的条文；造得出的必须进 CASES 真跑，不许拿登记代替用例（登记 ≠ 通过）。",
-  "`baseline-red` 与 `wrong-gate` 必须带 evidence（实跑的 rc 与关键输出行），不带即判红 —— 声称与实测要能对上。",
-  "每条处置的 clause 是条文标题前缀，必须唯一命中一条条文；条文被改名会让这里报错，不许静默失配。",
-  "处置不改判据脚本的行为：判据该红的仍要红（needs-build 的是「什么时候才能造出违规」，不是「判据没用」）。"
- ],
- "sharedSurface": "本轮（2026-11-10 负例覆盖）新增的登记件：属 Scripts/ 共享面，全部内容由本仓负例执行器读；理由 = 给「造不出文件层负例」的【机判】条文留一份可核的处置台账。",
- "entries": [
-  {
-   "clause": "状态只在验证之后改",
-   "book": "通用开发规范.md",
-   "category": "needs-build",
-   "reason": "违约形态 = 改完代码没跑 `verify-all.sh` 就宣称完成。收尾行只由全量门禁产生（Studio `./Scripts/verify-all.sh` / `verify-core.sh` + `swift test` 的 `Executed N tests`），文件层没有任何「写了已完成但没有收尾行」的状态可造 —— 造出来的只会是另一条文档负例，与「验没验过」无关。",
-   "evidence": "判据是运行时输出而非文件状态：`verify-all.sh` 收尾行 + `Executed N tests`（本轮未跑全量，见 verify-all 报告）。"
-  },
-  {
-   "clause": "唯一入口",
-   "book": "通用开发规范.md",
-   "category": "needs-build",
-   "reason": "违约 = 用 `swift test` 单跑就宣称门禁全绿。收尾行只由唯一入口打印，文件层无法伪造「门禁确实跑过」。",
-   "evidence": "判据物 = 入口命令 + 收尾行原文，二者都只在运行输出里。"
-  },
-  {
-   "clause": "门禁绿才落档、才出包",
-   "book": "项目管理规范.md",
-   "category": "needs-build",
-   "reason": "违约 = verify-all 有红仍执行 build-app.sh。要复现必须先制造一次真的门禁红（全量 19 项，跑一轮 20 分钟以上）再打包；文件层没有「门禁红但出了包」的可造状态。",
-   "evidence": "判据物 = verify-all 收尾行 + build-app.sh 的前置检查，二者都只在运行时出现。"
-  },
-  {
-   "clause": "出包前置与产物留存",
-   "book": "项目管理规范.md",
-   "category": "needs-build",
-   "reason": "违约 = 工作区有未提交改动仍出包 / `dist/` 留了两版。前者要真跑 build-app.sh 才触发「脏工作区拒出」，后者要有两个真实产物目录；文件层造不出。",
-   "evidence": "判据物 = build-app.sh 的脏工作区判断 + `dist/` 内实际包数（本轮 dist/ 已有 beta1.3 一版，增删它属于破坏产物，不做）。"
-  },
-  {
-   "clause": "判据必须声明覆盖范围",
-   "book": "通用开发规范.md",
-   "category": "wrong-gate",
-   "now": "【人判】（评审人核 sources/uncovered 两段；本条已不含【机判】）",
-   "reason": "原文标【机判】「脚本 `--json` 输出必须含 `sources` / `uncovered` 两段，`uncovered` 非空而结论报『发现』即红」。实测**没有任何门禁核这件事**：仓库里只有 3 个脚本输出 `uncovered`（check-agents-index / check-button-icon-only / check-doc-chain），也没有 `--json` 契约检查。这句话是我自己写上去的机判声称 ⇒ 已改【人判】，不再计入机判条文。",
-   "evidence": "`grep -rln \"uncovered\" Scripts/*.py` ⇒ 仅 `check-agents-index.py` / `check-button-icon-only.py` / `check-doc-chain.py` / `test-rule-negatives.py`（后者是本件）；`grep -rn \"sources\" Scripts/check-*.py` 无「判据必须声明」这类判定。"
-  },
-  {
-   "clause": "版本语义要写明：三段各代表什么，破坏性变更升中段",
-   "book": "通用开发规范.md",
-   "category": "wrong-gate",
-   "now": "【人判】（评审人核「版本条文只在《项目管理规范》§5」；本条已不含【机判】）",
-   "reason": "原文标【机判】`check-rule-schema.py`（本节 0 条版本条文、§5 有版本条文）。实测该脚本只验六字段在场与【机判】/【人判】标记，**不读条文归属**：往本节重写一条「冻结 = 升一段」，它照样绿（已实测）。「条文写在哪一节」目前没有脚本判 ⇒ 已改【人判】。（2026-11-23 合并：原条文「版本、冻结、发布规则不在本节」已并入「版本语义要写明：三段各代表什么，破坏性变更升中段」，负例随正本归一）",
-   "evidence": "实测：在《通用开发规范》§3 前插入一条完整六字段的「冻结 = 升一段」条文 ⇒ `check-rule-schema.py` rc=0（只增加了一条完整条文，未判归属）；`grep -rn \"版本条文\" Scripts/*.py` 无命中。"
-  },
-  {
-   "clause": "冻结件只能冻结、不许手改",
-   "book": "项目管理规范.md",
-   "category": "baseline-red",
-   "reason": "判据 `Scripts/check-frozen-sync.py` 当前本身就红：漂移 40 行即决策点的规则下，活书 Linux 详设与最新冻结件已差 645 行。主人 2026-11-11 明确拍板「不冻结啊，就是在 v1.3.x 上继续跑，等公司的 Linux 版本更新后如果满足要求再冻结」⇒ 在冻结发生之前，这条判据的基线恒红，负例无法在文件层稳定造出（造出来也分不清是违规还是既有漂移）。",
-   "evidence": "`python3 Scripts/check-frozen-sync.py` rc=1：`Doyah产品详细设计说明书-Linux 与 v1.3（20261110）差 645 行（+456 / −189）· 超阈值 ⇒ 该问『冻结到新版本吗』`；其余四书 0 行差异。冻结回绿后应把 CASES 里那行加回（动作函数 violate_frozen_edit 已保留）。"
-  },
-  {
-   "clause": "包标签 = 出包序号",
-   "book": "项目管理规范.md",
-   "category": "baseline-red",
-   "reason": "判据 `check-release-version.py` 当前整体 rc=1，但红在别处：C3 生成物过期（磁盘上有、生成物里没有的 .swift：LaunchAgentLoginItem.swift 等）。脚本把「标签 / 工程清单 / 冻结件」判在同一进程，基线红时任何改动都是 rc=1 ⇒ 造不出「标签不一致才红」的可判状态。",
-   "evidence": "实跑 2026-11-16：`python3 Scripts/check-release-version.py` → rc=1，末行 `RESULT: FAIL`，失败项为 `C3 目标 DoyahPlatform：磁盘上有、生成物里没有的 .swift：LaunchAgentLoginItem.swift（工程过期）`、`C3 目标 DoyahStudioTests：…AgentIMUserLanguageTests.swift` 等，**没有**标签不一致项。标签读数正常：`marketingVersion = 1.3.0`、`buildVersion = 2551`。"
-  },
-  {
-   "clause": "代码评审与提交：一个提交只做一件事，且必须自证",
-   "book": "通用开发规范.md",
-   "category": "needs-build",
-   "reason": "违约 = 一个提交塞三件无关修改、或提交信息无验证输出。判据是 `action-router.py --changed --check`，读的是本次 git diff 与钩子上下文；文件层造不出「一个提交里有两件事」这种需要真实提交历史的状态。",
-   "evidence": "判据物 = 钩子运行时的 `--changed` 推断结果与提交信息正文，二者都只在运行时存在。"
-  },
-  {
-   "clause": "测试：每条新行为配一条能红的用例，删断言不许仍然绿",
-   "book": "通用开发规范.md",
-   "category": "needs-build",
-   "reason": "违约 = 删掉断言让用例恒绿。判据是 `swift test` 的 `Executed N tests, 0 failures` 收尾行，只在编译 + 运行后产生；文件层无法伪造「跑过且红过」。",
-   "evidence": "判据物 = `swift test` 收尾行（全量实测 5790 例 0 失败 / 19 skip）。"
-  },
-  {
-   "clause": "发布与分发：先定渠道与受众，再谈「发了」",
-   "book": "通用开发规范.md",
-   "category": "baseline-red",
-   "reason": "判据 `check-release-version.py` 当前整体 rc=1（红在 C3 工程过期），基线红时任何改动都是 rc=1 ⇒ 造不出「渠道/受众没写才红」的可判对照。",
-   "evidence": "实跑 2026-11-16：`python3 Scripts/check-release-version.py` → rc=1，`RESULT: FAIL`，失败项为 `C3 目标 DoyahPlatform：磁盘上有、生成物里没有的 .swift：LaunchAgentLoginItem.swift（工程过期）`。"
-  },
-  {
-   "clause": "派生件只许从真源生成，`--check` 必须绿",
-   "book": "通用开发规范.md",
-   "category": "unsupported",
-   "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。生成物与真源的一致性只能在**生成/校验过程**里判：`gen-*.py --check` 比对的是「真源 → 生成物」的差值，文件层没有可造的稳定对照（造一个生成物副本就变成判另一个仓）。gen-platform-board / gen-platform-parity / gen-sqlite-constants 有自测，gen-studio-win-align 无。；另有一条同条文负例已并入（原「派生件只许从真源生成，`--check` 必须绿」）",
-   "evidence": "实跑 2026-11-16：`gen-platform-board.py --check`、`gen-platform-parity.py --check`、`gen-sqlite-constants.py --check` 均在 verify-all 第 1 项内 rc=0；`gen-studio-win-align.py` 无 `--self-test` 分支（grep 无 self-test）。"
-  },
-  {
-   "clause": "进度清单：两列状态，阻塞记在同一本",
-   "book": "通用开发规范.md",
-   "category": "unsupported",
-   "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。违规形态 = 台账某行两列状态互相矛盾；但一单是**活件**，用例若真去改它，改的就是生产数据（CASES 机制只允许改夹具与本文件的副本）。；并入的另一条负例：本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。同属活件（一单 §7.1 与 `.agent/pend",
-   "evidence": "`check-status-gap.py` / `check-version-scope.py` 均有 `--self-test`，verify-all 第 1 项内跑。"
-  },
-  {
-   "clause": "批次与取号只许由生成器产出",
-   "book": "通用开发规范.md",
-   "category": "unsupported",
-   "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。取号判据读的是**真仓的号空间**（max+1），夹具里造不出「别人已经取了号」的历史。",
-   "evidence": "`plan-batches.py --check` 与 `next-doc-version.py` 均无 `--self-test`；负例 = 手改 `batches.yaml` 一行后跑 `--check`，手工执行一次即可。"
-  },
-  {
-   "clause": "核心层 平台中立、脚本不写死环境、shell 编码安全",
-   "book": "通用开发规范.md",
-   "category": "unsupported",
-   "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。三条都是**全仓静态扫描**：违规形态是把平台依赖/连接信息/裸变量写进任意 .swift 或 .sh，夹具得复制整个仓才判得动，那不是文件层负例。",
-   "evidence": "`check-core-portability.py` 有 `--self-test`；`check-script-env-parameterization.py` 与 `check-shell-locale-safety.py` 无，负例取手工加一行。"
-  },
-  {
-   "clause": "第三方件必须逐件登记 + 现编现跑",
-   "book": "通用开发规范.md",
-   "category": "unsupported",
-   "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。vendored 台账判据要读 `sqlite3.h` 与交付文件的实际指纹，夹具造不出「改了一个编译宏」的真实差异。",
-   "evidence": "`check-vendored-sqlite.py` / `gen-sqlite-constants.py` 有 `--self-test`；`smoke-vendored-sqlite.py` 是现编现跑（无自测，本身即实测）。"
-  },
-  {
-   "clause": "单一出处：解析器与预设只有一份，其余只许消费",
-   "book": "通用开发规范.md",
-   "category": "unsupported",
-   "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。「有没有第二份实现」是**跨目录结构判据**，夹具里得摆两套目录树才判得动。",
-   "evidence": "`check-markdown-single-source.py` / `check-agent-provider-presets.py` / `check-plugin-assembly.py` 均有 `--self-test`。"
-  },
-  {
-   "clause": "失败必须说清楚，不可读的值必须承认认不出",
-   "book": "通用开发规范.md",
-   "category": "unsupported",
-   "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。覆盖面判据比的是「失败分支集合 ↔ 文案集合」，文案例外表在脚本里，夹具造出的新分支不会被识别为违规（会误报成「新增未登记文案」）。",
-   "evidence": "`check-cell-decode-coverage.py` 有 `--self-test`；`check-cli-failure-readability.py` / `check-connection-failure-coverage.py` 无，负例取手工删一条文案。"
-  },
-  {
-   "clause": "平台矩阵必须实测，配置面通过不算通过",
-   "book": "通用开发规范.md",
-   "category": "unsupported",
-   "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。实测判据要真机读数；文件层只能造配置面，而「配置面通过」正是本条**要否掉**的东西 —— 造出来等于自证。",
-   "evidence": "`measure-platform-matrix.py` 无 `--self-test`（测量器）；`check-platform-compat.py` 有自测。"
-  },
-  {
-   "clause": "网络出口按面给显式清单，离线模块必须零出口",
-   "book": "通用开发规范.md",
-   "category": "unsupported",
-   "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。出口清单是全仓文件级清单，夹具造「新增一个未登记出口」要复制够多的目录才被识别。",
-   "evidence": "`check-network-egress.py` 无 `--self-test`，但其负例由 `test-network-egress-gate.py` 专门承担；`check-notes-offline.py` 无；`check-note-storage-unity.py` 有。"
-  },
-  {
-   "clause": "模块解耦与检索口径必须如实标注",
-   "book": "通用开发规范.md",
-   "category": "unsupported",
-   "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。跨模块引用的判据看的是目录边界，夹具要摆「主程序 + 插件」两棵树；检索路线判据要真查询路径。",
-   "evidence": "`check-note-module-isolation.py` / `check-note-search-route.py` 无 `--self-test`，负例由 `test-note-search-route.py` 承担。"
-  },
-  {
-   "clause": "平台差异必须两侧登记并逐条对账",
-   "book": "通用开发规范.md",
-   "category": "unsupported",
-   "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。`P-*` 表在文档里，判据按两侧条目对账；改真表就是改生产数据。",
-   "evidence": "`check-p-parity.py` 有 `--self-test`。"
-  },
-  {
-   "clause": "入口页是索引不是副本，必须与规范同号",
-   "book": "通用开发规范.md",
-   "category": "unsupported",
-   "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。本条判的是入口页与规范 §1 的**条数/编号一致**；真改 `AGENTS.md` 会使全量门禁当场红（钩子每次都跑），不适合做可回滚用例 —— 现有 `check-agents-index.py --self-test` 已覆盖。",
-   "evidence": "`check-agents-index.py` 有 `--self-test`（verify-all 第 1 项内跑）；本轮改 AGENTS.md 指针时实测 rc=0。"
-  },
-  {
-   "clause": "每条需求必须带可判验收口径",
-   "book": "通用开发规范.md",
-   "category": "unsupported",
-   "reason": "本条判据分两半：`check-doc-tables` 只判表格列存在与列数一致，判不了「口径够不够硬」；口径质量只能人读。要造「口径为空」的文件层负例，等于往生产需求书里加一条空口径需求 —— 违规可造，但造出来的是一条真需求，会让台账与索引同时红（连带 3 个门禁），不是一个可回滚的单点用例。",
-   "evidence": "`check-doc-tables.py` 在 verify-all 第 1 项内 rc=0（表格校验通过 72 个文件）；口径质量部分由人判。"
-  },
-  {
-   "clause": "改契约必须同批改下游",
-   "book": "通用开发规范.md",
-   "category": "unsupported",
-   "reason": "判据物 `check-doc-sync.py` 的输入是**提交历史**（最近 N 个提交里碰代码没碰文档的那些），文件层没有「同一批」这个概念可造；夹具里造两个提交等于造一个 git 仓。",
-   "evidence": "`check-doc-sync.py` 在 verify-all 第 1 项内跑（只报告不拦截）；同批性由人看改动集。"
-  },
-  {
-   "clause": "数据与迁移：变更必须同时给 up、down 与兼容说明",
-   "book": "通用开发规范.md",
-   "category": "wrong-gate",
-   "reason": "本条的机判只兜「迁移用例必须绿」（swift test），而「重复执行是否产生重复数据」要真跑两次迁移 + 查库；文件层造不出「同一个迁移跑两遍」的状态（夹具里没有库，也没有第二次执行）。（2026-11-23 合并：原条文「迁移必须幂等可重入：重复执行不许产生重复数据」已并入「数据与迁移：变更必须同时给 up、down 与兼容说明」）",
-   "evidence": "`swift test` 全量 5790 例 0 失败（19 skip）在本轮 verify-all 内实测；幂等本身由人判。",
-   "now": "【人判】（2026-11-23 合并后本条判据为【人判】：由评审人按条文逐项核，无脚本可跑）"
-  },
-  {
-   "clause": "出包必须签名并验证；分发到他人机器前必须完成该平台的分发认证",
-   "book": "通用开发规范.md",
-   "category": "needs-build",
-   "reason": "判据物是 `codesign --verify` 与 `spctl -a -vv` 对一个**真实出包**的结果；文件层造不出「未签名包」——要造就得先真构建一个未签名 .app（数分钟 + 真证书），那不是文件层负例。",
-   "evidence": "命令即判据：`codesign --verify --deep --strict <App>` / `spctl -a -vv <App>`，输出须为 accepted。本轮未重跑出包，记「未验」而非通过。"
-  },
-  {
-   "clause": "版本只写一处（版本表首行）",
-   "book": "项目管理规范.md",
-   "category": "unsupported",
-   "reason": "2026-11-18 口径收敛为「版本表是唯一源」：各书头部「当前版本 vX」与正文「文档版本：vX」已删，「只在头部写版本」这种违规形态在文件里已无法构造。取代它的形态是「版本表首行缺失/非三段式/回退」，分别由 `自动冻结`、`冻结 = 升一段`、`并发写版本号先重读文件` 三条实测用例覆盖。｜2026-11-18 条文改名：原名「版本只写头部」教的是旧口径（两处同值），已按「版本表唯一源」重写。",
-   "evidence": "check-doc-versions.py 现以版本表首行为当前版本（`table_top_version`），头部不再参与判定。"
-  },
-  {
-   "clause": "运行时与审计：每个自动动作留下「谁、何时、依据哪条」",
-   "book": "通用开发规范.md",
-   "category": "wrong-gate",
-   "reason": "判据物是 `swift test --filter AgentDecisionAuditTests` 的四条用例（跳过记为 notice / 强制与跳过成对 / 通知双出口 / 静默不留记录）。文件层造不出这四种记录形态 —— 要造就得改 `Core/` 里的审计写入代码再编一遍（数分钟）。（2026-11-23 合并：原条文「审计字段必须结构化落盘，不是拼一句话」已并入「运行时与审计：每个自动动作留下「谁、何时、依据哪条」」）",
-   "evidence": "命令：`swift test --filter AgentDecisionAuditTests`；本轮未跑（§7.8 只新增条文，未改审计代码），记「未验」而非通过。",
-   "now": "【人判】（2026-11-23 合并后本条判据为【人判】：由评审人按条文逐项核，无脚本可跑）"
-  },
-  {
-   "clause": "用户可见文案不许硬编码，只许比基线更少",
-   "book": "通用开发规范.md",
-   "category": "needs-build",
-   "reason": "判据物是 `Tests/LocalizationCoreRatchetTests.swift`（含汉字字面量数不得高于基线）。造负例要在 `Core/` 里真加一句中文字面量再编一遍跑测试；文件层直接改基线 JSON 只能造出「基线被改小」，那判的是另一件事。",
-   "evidence": "命令：`swift test --filter LocalizationCoreRatchetTests`；本轮未跑负例，记「未验」。"
-  },
-  {
-   "clause": "语言清单只有已登记的那几门，菜单层也要判",
-   "book": "通用开发规范.md",
-   "category": "needs-build",
-   "reason": "判据物是 `TestsUISnapshot/MenuLanguageGateTests.swift`，注释里写明**要真 App**（`run-manual-verification-probes.sh` 打包之后那一步）。造「菜单出现第三种语言」必须先构建一个含该语言的 App，文件层无法构造。",
-   "evidence": "命令：`Scripts/run-manual-verification-probes.sh --filter MenuLanguageGateTests`（需先 build-app）；本轮未跑。"
-  },
-  {
-   "clause": "废止与修订",
-   "book": "通用开发规范.md",
-   "category": "needs-build",
-   "reason": "机判要求『废止条指向存在的替代条 / 活条不许引用已废止条』，目前没有脚本实现（本册还没有废止条，判据无处落地）。",
-   "evidence": "条内判据已写，实现排在重建后的第一批。"
-  },
-  {
-   "clause": "本册的效力与范围",
-   "book": "项目管理规范.md",
-   "category": "unsupported",
-   "reason": "判据是「本册不得与通用册重复同一条条文」——重复与否要人判断语义，机器只能比字面；字面比对会把正常引用判成重复。",
-   "evidence": "同族判据里只保留「条号悬空」这一半，机器可判；重复判定登记为人判。"
-  },
-  {
-   "clause": "与通用规范的关系：单向引用",
-   "book": "项目管理规范.md",
-   "category": "needs-build",
-   "reason": "方向判据（通用册不许指回本册）已在通用册侧实现；本册侧的「悬空条号」要等两册条号都稳定后接入，本轮未做。",
-   "evidence": "通用册侧 landing_purity / section_refs 已实测判红。"
-  },
-  {
-   "clause": "谁能改这一册",
-   "book": "项目管理规范.md",
-   "category": "unsupported",
-   "reason": "判定对象是「三类敏感改动有没有同批改判据」——这是流程事实，文件层只能看到结果，看不到『同批』这个时序关系。",
-   "evidence": "落点表悬空那一半已由 landing_drift 覆盖。"
-  },
-  {
-   "clause": "文档改动必过门禁",
-   "book": "通用开发规范.md",
-   "category": "baseline-red",
-   "reason": "执行器是总入口 action-router：它在夹具里跑 --changed --check 会按「改了文档」去调真判据，而夹具只有半份仓 ⇒ 基线本身 rc=1，负例的红与不红无法区分。这条的实质判据由 check-doc-* 一组脚本各自证明，总入口只负责把它们串起来。",
-   "evidence": "2026-11-18 实测：negatives 里该项恒为『基线本红 rc=1』；同一批 check-doc-versions / check-doc-tables / check-doc-numbers 均有用例实测红。"
-  },
-  {
-   "clause": "汇报三段",
-   "book": "通用开发规范.md",
-   "category": "needs-build",
-   "reason": "2026-11-25 把本条判据从人判改成机判（主人令：三段齐不齐、条目号存不存在、状态词合不合法，都是文本可判的），判据物本身尚未写 —— 没有它就没有可跑的「违规样本 ⇒ 必须红」。建成后负例形态已定：一段都不写的汇报文本、带清单里不存在的条目号的汇报文本。",
-   "evidence": "欠账已在条文（四）里写明；本轮无判据物可跑，故登记 needs-build，从本件移进 CASES 的条件 = 汇报三段判据物建成并自带 --self-test。"
-  },
-  {
-   "clause": "提交信息中文写清三件",
-   "book": "通用开发规范.md",
-   "category": "needs-build",
-   "reason": "同一次改动：本条判据从纯人判改成机判（提交信息必须含 改了什么 / 派生出口 / 验证命令与结果 三段字段），判据物尚未写。建成后负例形态已定：只有「修 bug」四个字的提交信息。",
-   "evidence": "欠账已在条文（四）里写明；本轮无判据物可跑，登记 needs-build。"
-  },
-  {
-   "clause": "用户支持与文案：文案是交付物，随功能同批验收，不留「敬请期待」",
-   "book": "通用开发规范.md",
-   "category": "needs-build",
-   "reason": "本条 2026-11-25 从人判改成机判（三层现成棘轮：中文/英文硬编码、语言表占位符↔实参对账、文案即所见）。'混入未声明语言 / 占位符残留 / 写死文案' 三类已有门可指；但'未实现功能的预告（即将上线 / 敬请期待）'这一格没有判据物，也造不出现成的违规语料—— 要建一个文案样本池才能判，登记 needs-build。",
-   "evidence": "对应三层门禁在 verify-all 第 3 项；本条（四）已写明机判覆盖三类、人判兜'预告'与'说清发生了什么'。"
-  }
- ]
+  "version": 1,
+  "purpose": "《通用开发规范》《项目管理规范》里每条带【机判】的条文，凡在文件层造不出「判据从绿变红」的负例，必须在这里逐条登记原因。判据脚本 Scripts/test-rule-negatives.py 读本件算「未处置」：既没登记用例、也不在本件里的【机判】条文一律判红。类别只有四种：needs-build（违约只能在真实构建/全量门禁里发生）· baseline-red（判据当前本身就红，附实测证据）· wrong-gate（条文指的判据根本不核对这件事，已在条文里改正）· unsupported（其他不可在文件层复现的情形，必须写清为什么）。另有 `now` 字段的条目 = 原【机判】经实测无门可指、已把条文改成【人判】，这类不再是机判条文，脚本单独报数。",
+  "readingRules": [
+    "本件只登记「造不出负例」的条文；造得出的必须进 CASES 真跑，不许拿登记代替用例（登记 ≠ 通过）。",
+    "`baseline-red` 与 `wrong-gate` 必须带 evidence（实跑的 rc 与关键输出行），不带即判红 —— 声称与实测要能对上。",
+    "每条处置的 clause 是条文标题前缀，必须唯一命中一条条文；条文被改名会让这里报错，不许静默失配。",
+    "处置不改判据脚本的行为：判据该红的仍要红（needs-build 的是「什么时候才能造出违规」，不是「判据没用」）。"
+  ],
+  "sharedSurface": "本轮（2026-11-10 负例覆盖）新增的登记件：属 Scripts/ 共享面，全部内容由本仓负例执行器读；理由 = 给「造不出文件层负例」的【机判】条文留一份可核的处置台账。",
+  "entries": [
+    {
+      "clause": "状态只在验证之后改",
+      "book": "通用开发规范.md",
+      "category": "needs-build",
+      "reason": "违约形态 = 改完代码没跑 `verify-all.sh` 就宣称完成。收尾行只由全量门禁产生（Studio `./Scripts/verify-all.sh` / `verify-core.sh` + `swift test` 的 `Executed N tests`），文件层没有任何「写了已完成但没有收尾行」的状态可造 —— 造出来的只会是另一条文档负例，与「验没验过」无关。",
+      "evidence": "判据是运行时输出而非文件状态：`verify-all.sh` 收尾行 + `Executed N tests`（本轮未跑全量，见 verify-all 报告）。"
+    },
+    {
+      "clause": "唯一入口",
+      "book": "通用开发规范.md",
+      "category": "needs-build",
+      "reason": "违约 = 用 `swift test` 单跑就宣称门禁全绿。收尾行只由唯一入口打印，文件层无法伪造「门禁确实跑过」。",
+      "evidence": "判据物 = 入口命令 + 收尾行原文，二者都只在运行输出里。"
+    },
+    {
+      "clause": "门禁绿才落档、才出包",
+      "book": "项目管理规范.md",
+      "category": "needs-build",
+      "reason": "违约 = verify-all 有红仍执行 build-app.sh。要复现必须先制造一次真的门禁红（全量 19 项，跑一轮 20 分钟以上）再打包；文件层没有「门禁红但出了包」的可造状态。",
+      "evidence": "判据物 = verify-all 收尾行 + build-app.sh 的前置检查，二者都只在运行时出现。"
+    },
+    {
+      "clause": "出包前置与产物留存",
+      "book": "项目管理规范.md",
+      "category": "needs-build",
+      "reason": "违约 = 工作区有未提交改动仍出包 / `dist/` 留了两版。前者要真跑 build-app.sh 才触发「脏工作区拒出」，后者要有两个真实产物目录；文件层造不出。",
+      "evidence": "判据物 = build-app.sh 的脏工作区判断 + `dist/` 内实际包数（本轮 dist/ 已有 beta1.3 一版，增删它属于破坏产物，不做）。"
+    },
+    {
+      "clause": "版本语义要写明：三段各代表什么，破坏性变更升中段",
+      "book": "通用开发规范.md",
+      "category": "wrong-gate",
+      "now": "【人判】（评审人核「版本条文只在《项目管理规范》§5」；本条已不含【机判】）",
+      "reason": "原文标【机判】`check-rule-schema.py`（本节 0 条版本条文、§5 有版本条文）。实测该脚本只验六字段在场与【机判】/【人判】标记，**不读条文归属**：往本节重写一条「冻结 = 升一段」，它照样绿（已实测）。「条文写在哪一节」目前没有脚本判 ⇒ 已改【人判】。（2026-11-23 合并：原条文「版本、冻结、发布规则不在本节」已并入「版本语义要写明：三段各代表什么，破坏性变更升中段」，负例随正本归一）",
+      "evidence": "实测：在《通用开发规范》§3 前插入一条完整六字段的「冻结 = 升一段」条文 ⇒ `check-rule-schema.py` rc=0（只增加了一条完整条文，未判归属）；`grep -rn \"版本条文\" Scripts/*.py` 无命中。"
+    },
+    {
+      "clause": "冻结件只能冻结、不许手改",
+      "book": "项目管理规范.md",
+      "category": "baseline-red",
+      "reason": "判据 `Scripts/check-frozen-sync.py` 当前本身就红：漂移 40 行即决策点的规则下，活书 Linux 详设与最新冻结件已差 645 行。主人 2026-11-11 明确拍板「不冻结啊，就是在 v1.3.x 上继续跑，等公司的 Linux 版本更新后如果满足要求再冻结」⇒ 在冻结发生之前，这条判据的基线恒红，负例无法在文件层稳定造出（造出来也分不清是违规还是既有漂移）。",
+      "evidence": "`python3 Scripts/check-frozen-sync.py` rc=1：`Doyah产品详细设计说明书-Linux 与 v1.3（20261110）差 645 行（+456 / −189）· 超阈值 ⇒ 该问『冻结到新版本吗』`；其余四书 0 行差异。冻结回绿后应把 CASES 里那行加回（动作函数 violate_frozen_edit 已保留）。"
+    },
+    {
+      "clause": "包标签 = 出包序号",
+      "book": "项目管理规范.md",
+      "category": "baseline-red",
+      "reason": "判据 `check-release-version.py` 当前整体 rc=1，但红在别处：C3 生成物过期（磁盘上有、生成物里没有的 .swift：LaunchAgentLoginItem.swift 等）。脚本把「标签 / 工程清单 / 冻结件」判在同一进程，基线红时任何改动都是 rc=1 ⇒ 造不出「标签不一致才红」的可判状态。",
+      "evidence": "实跑 2026-11-16：`python3 Scripts/check-release-version.py` → rc=1，末行 `RESULT: FAIL`，失败项为 `C3 目标 DoyahPlatform：磁盘上有、生成物里没有的 .swift：LaunchAgentLoginItem.swift（工程过期）`、`C3 目标 DoyahStudioTests：…AgentIMUserLanguageTests.swift` 等，**没有**标签不一致项。标签读数正常：`marketingVersion = 1.3.0`、`buildVersion = 2551`。"
+    },
+    {
+      "clause": "代码评审与提交：一个提交只做一件事，且必须自证",
+      "book": "通用开发规范.md",
+      "category": "needs-build",
+      "reason": "违约 = 一个提交塞三件无关修改、或提交信息无验证输出。判据是 `action-router.py --changed --check`，读的是本次 git diff 与钩子上下文；文件层造不出「一个提交里有两件事」这种需要真实提交历史的状态。",
+      "evidence": "判据物 = 钩子运行时的 `--changed` 推断结果与提交信息正文，二者都只在运行时存在。"
+    },
+    {
+      "clause": "测试：每条新行为配一条能红的用例，删断言不许仍然绿",
+      "book": "通用开发规范.md",
+      "category": "needs-build",
+      "reason": "违约 = 删掉断言让用例恒绿。判据是 `swift test` 的 `Executed N tests, 0 failures` 收尾行，只在编译 + 运行后产生；文件层无法伪造「跑过且红过」。",
+      "evidence": "判据物 = `swift test` 收尾行（全量实测 5790 例 0 失败 / 19 skip）。"
+    },
+    {
+      "clause": "发布与分发：先定渠道与受众，再谈「发了」",
+      "book": "通用开发规范.md",
+      "category": "baseline-red",
+      "reason": "判据 `check-release-version.py` 当前整体 rc=1（红在 C3 工程过期），基线红时任何改动都是 rc=1 ⇒ 造不出「渠道/受众没写才红」的可判对照。",
+      "evidence": "实跑 2026-11-16：`python3 Scripts/check-release-version.py` → rc=1，`RESULT: FAIL`，失败项为 `C3 目标 DoyahPlatform：磁盘上有、生成物里没有的 .swift：LaunchAgentLoginItem.swift（工程过期）`。"
+    },
+    {
+      "clause": "派生件只许从真源生成，`--check` 必须绿",
+      "book": "通用开发规范.md",
+      "category": "unsupported",
+      "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。生成物与真源的一致性只能在**生成/校验过程**里判：`gen-*.py --check` 比对的是「真源 → 生成物」的差值，文件层没有可造的稳定对照（造一个生成物副本就变成判另一个仓）。gen-platform-board / gen-platform-parity / gen-sqlite-constants 有自测，gen-studio-win-align 无。；另有一条同条文负例已并入（原「派生件只许从真源生成，`--check` 必须绿」）",
+      "evidence": "实跑 2026-11-16：`gen-platform-board.py --check`、`gen-platform-parity.py --check`、`gen-sqlite-constants.py --check` 均在 verify-all 第 1 项内 rc=0；`gen-studio-win-align.py` 无 `--self-test` 分支（grep 无 self-test）。"
+    },
+    {
+      "clause": "进度清单：两列状态，阻塞记在同一本",
+      "book": "通用开发规范.md",
+      "category": "unsupported",
+      "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。违规形态 = 台账某行两列状态互相矛盾；但一单是**活件**，用例若真去改它，改的就是生产数据（CASES 机制只允许改夹具与本文件的副本）。；并入的另一条负例：本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。同属活件（一单 §7.1 与 `.agent/pend",
+      "evidence": "`check-status-gap.py` / `check-version-scope.py` 均有 `--self-test`，verify-all 第 1 项内跑。"
+    },
+    {
+      "clause": "批次与取号只许由生成器产出",
+      "book": "通用开发规范.md",
+      "category": "unsupported",
+      "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。取号判据读的是**真仓的号空间**（max+1），夹具里造不出「别人已经取了号」的历史。",
+      "evidence": "`plan-batches.py --check` 与 `next-doc-version.py` 均无 `--self-test`；负例 = 手改 `batches.yaml` 一行后跑 `--check`，手工执行一次即可。"
+    },
+    {
+      "clause": "核心层 平台中立、脚本不写死环境、shell 编码安全",
+      "book": "通用开发规范.md",
+      "category": "unsupported",
+      "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。三条都是**全仓静态扫描**：违规形态是把平台依赖/连接信息/裸变量写进任意 .swift 或 .sh，夹具得复制整个仓才判得动，那不是文件层负例。",
+      "evidence": "`check-core-portability.py` 有 `--self-test`；`check-script-env-parameterization.py` 与 `check-shell-locale-safety.py` 无，负例取手工加一行。"
+    },
+    {
+      "clause": "第三方件必须逐件登记 + 现编现跑",
+      "book": "通用开发规范.md",
+      "category": "unsupported",
+      "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。vendored 台账判据要读 `sqlite3.h` 与交付文件的实际指纹，夹具造不出「改了一个编译宏」的真实差异。",
+      "evidence": "`check-vendored-sqlite.py` / `gen-sqlite-constants.py` 有 `--self-test`；`smoke-vendored-sqlite.py` 是现编现跑（无自测，本身即实测）。"
+    },
+    {
+      "clause": "单一出处：解析器与预设只有一份，其余只许消费",
+      "book": "通用开发规范.md",
+      "category": "unsupported",
+      "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。「有没有第二份实现」是**跨目录结构判据**，夹具里得摆两套目录树才判得动。",
+      "evidence": "`check-markdown-single-source.py` / `check-agent-provider-presets.py` / `check-plugin-assembly.py` 均有 `--self-test`。"
+    },
+    {
+      "clause": "失败必须说清楚，不可读的值必须承认认不出",
+      "book": "通用开发规范.md",
+      "category": "unsupported",
+      "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。覆盖面判据比的是「失败分支集合 ↔ 文案集合」，文案例外表在脚本里，夹具造出的新分支不会被识别为违规（会误报成「新增未登记文案」）。",
+      "evidence": "`check-cell-decode-coverage.py` 有 `--self-test`；`check-cli-failure-readability.py` / `check-connection-failure-coverage.py` 无，负例取手工删一条文案。"
+    },
+    {
+      "clause": "平台矩阵必须实测，配置面通过不算通过",
+      "book": "通用开发规范.md",
+      "category": "unsupported",
+      "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。实测判据要真机读数；文件层只能造配置面，而「配置面通过」正是本条**要否掉**的东西 —— 造出来等于自证。",
+      "evidence": "`measure-platform-matrix.py` 无 `--self-test`（测量器）；`check-platform-compat.py` 有自测。"
+    },
+    {
+      "clause": "网络出口按面给显式清单，离线模块必须零出口",
+      "book": "通用开发规范.md",
+      "category": "unsupported",
+      "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。出口清单是全仓文件级清单，夹具造「新增一个未登记出口」要复制够多的目录才被识别。",
+      "evidence": "`check-network-egress.py` 无 `--self-test`，但其负例由 `test-network-egress-gate.py` 专门承担；`check-notes-offline.py` 无；`check-note-storage-unity.py` 有。"
+    },
+    {
+      "clause": "模块解耦与检索口径必须如实标注",
+      "book": "通用开发规范.md",
+      "category": "unsupported",
+      "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。跨模块引用的判据看的是目录边界，夹具要摆「主程序 + 插件」两棵树；检索路线判据要真查询路径。",
+      "evidence": "`check-note-module-isolation.py` / `check-note-search-route.py` 无 `--self-test`，负例由 `test-note-search-route.py` 承担。"
+    },
+    {
+      "clause": "平台差异必须两侧登记并逐条对账",
+      "book": "通用开发规范.md",
+      "category": "unsupported",
+      "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。`P-*` 表在文档里，判据按两侧条目对账；改真表就是改生产数据。",
+      "evidence": "`check-p-parity.py` 有 `--self-test`。"
+    },
+    {
+      "clause": "入口页是索引不是副本，必须与规范同号",
+      "book": "通用开发规范.md",
+      "category": "unsupported",
+      "reason": "本条文是给**已存在的门禁**补规则文字（原先「有判据无规则」）。本条判的是入口页与规范 §1 的**条数/编号一致**；真改 `AGENTS.md` 会使全量门禁当场红（钩子每次都跑），不适合做可回滚用例 —— 现有 `check-agents-index.py --self-test` 已覆盖。",
+      "evidence": "`check-agents-index.py` 有 `--self-test`（verify-all 第 1 项内跑）；本轮改 AGENTS.md 指针时实测 rc=0。"
+    },
+    {
+      "clause": "每条需求必须带可判验收口径",
+      "book": "通用开发规范.md",
+      "category": "unsupported",
+      "reason": "本条判据分两半：`check-doc-tables` 只判表格列存在与列数一致，判不了「口径够不够硬」；口径质量只能人读。要造「口径为空」的文件层负例，等于往生产需求书里加一条空口径需求 —— 违规可造，但造出来的是一条真需求，会让台账与索引同时红（连带 3 个门禁），不是一个可回滚的单点用例。",
+      "evidence": "`check-doc-tables.py` 在 verify-all 第 1 项内 rc=0（表格校验通过 72 个文件）；口径质量部分由人判。"
+    },
+    {
+      "clause": "改契约必须同批改下游",
+      "book": "通用开发规范.md",
+      "category": "unsupported",
+      "reason": "判据物 `check-doc-sync.py` 的输入是**提交历史**（最近 N 个提交里碰代码没碰文档的那些），文件层没有「同一批」这个概念可造；夹具里造两个提交等于造一个 git 仓。",
+      "evidence": "`check-doc-sync.py` 在 verify-all 第 1 项内跑（只报告不拦截）；同批性由人看改动集。"
+    },
+    {
+      "clause": "数据与迁移：变更必须同时给 up、down 与兼容说明",
+      "book": "通用开发规范.md",
+      "category": "wrong-gate",
+      "reason": "本条的机判只兜「迁移用例必须绿」（swift test），而「重复执行是否产生重复数据」要真跑两次迁移 + 查库；文件层造不出「同一个迁移跑两遍」的状态（夹具里没有库，也没有第二次执行）。（2026-11-23 合并：原条文「迁移必须幂等可重入：重复执行不许产生重复数据」已并入「数据与迁移：变更必须同时给 up、down 与兼容说明」）",
+      "evidence": "`swift test` 全量 5790 例 0 失败（19 skip）在本轮 verify-all 内实测；幂等本身由人判。",
+      "now": "【人判】（2026-11-23 合并后本条判据为【人判】：由评审人按条文逐项核，无脚本可跑）"
+    },
+    {
+      "clause": "出包必须签名并验证；分发到他人机器前必须完成该平台的分发认证",
+      "book": "通用开发规范.md",
+      "category": "needs-build",
+      "reason": "判据物是 `codesign --verify` 与 `spctl -a -vv` 对一个**真实出包**的结果；文件层造不出「未签名包」——要造就得先真构建一个未签名 .app（数分钟 + 真证书），那不是文件层负例。",
+      "evidence": "命令即判据：`codesign --verify --deep --strict <App>` / `spctl -a -vv <App>`，输出须为 accepted。本轮未重跑出包，记「未验」而非通过。"
+    },
+    {
+      "clause": "版本只写一处（版本表首行）",
+      "book": "项目管理规范.md",
+      "category": "unsupported",
+      "reason": "2026-11-18 口径收敛为「版本表是唯一源」：各书头部「当前版本 vX」与正文「文档版本：vX」已删，「只在头部写版本」这种违规形态在文件里已无法构造。取代它的形态是「版本表首行缺失/非三段式/回退」，分别由 `自动冻结`、`冻结 = 升一段`、`并发写版本号先重读文件` 三条实测用例覆盖。｜2026-11-18 条文改名：原名「版本只写头部」教的是旧口径（两处同值），已按「版本表唯一源」重写。",
+      "evidence": "check-doc-versions.py 现以版本表首行为当前版本（`table_top_version`），头部不再参与判定。"
+    },
+    {
+      "clause": "运行时与审计：每个自动动作留下「谁、何时、依据哪条」",
+      "book": "通用开发规范.md",
+      "category": "wrong-gate",
+      "reason": "判据物是 `swift test --filter AgentDecisionAuditTests` 的四条用例（跳过记为 notice / 强制与跳过成对 / 通知双出口 / 静默不留记录）。文件层造不出这四种记录形态 —— 要造就得改 `Core/` 里的审计写入代码再编一遍（数分钟）。（2026-11-23 合并：原条文「审计字段必须结构化落盘，不是拼一句话」已并入「运行时与审计：每个自动动作留下「谁、何时、依据哪条」」）",
+      "evidence": "命令：`swift test --filter AgentDecisionAuditTests`；本轮未跑（§7.8 只新增条文，未改审计代码），记「未验」而非通过。",
+      "now": "【人判】（2026-11-23 合并后本条判据为【人判】：由评审人按条文逐项核，无脚本可跑）"
+    },
+    {
+      "clause": "用户可见文案不许硬编码，只许比基线更少",
+      "book": "通用开发规范.md",
+      "category": "needs-build",
+      "reason": "判据物是 `Tests/LocalizationCoreRatchetTests.swift`（含汉字字面量数不得高于基线）。造负例要在 `Core/` 里真加一句中文字面量再编一遍跑测试；文件层直接改基线 JSON 只能造出「基线被改小」，那判的是另一件事。",
+      "evidence": "命令：`swift test --filter LocalizationCoreRatchetTests`；本轮未跑负例，记「未验」。"
+    },
+    {
+      "clause": "语言清单只有已登记的那几门，菜单层也要判",
+      "book": "通用开发规范.md",
+      "category": "needs-build",
+      "reason": "判据物是 `TestsUISnapshot/MenuLanguageGateTests.swift`，注释里写明**要真 App**（`run-manual-verification-probes.sh` 打包之后那一步）。造「菜单出现第三种语言」必须先构建一个含该语言的 App，文件层无法构造。",
+      "evidence": "命令：`Scripts/run-manual-verification-probes.sh --filter MenuLanguageGateTests`（需先 build-app）；本轮未跑。"
+    },
+    {
+      "clause": "废止与修订",
+      "book": "通用开发规范.md",
+      "category": "needs-build",
+      "reason": "机判要求『废止条指向存在的替代条 / 活条不许引用已废止条』，目前没有脚本实现（本册还没有废止条，判据无处落地）。",
+      "evidence": "条内判据已写，实现排在重建后的第一批。"
+    },
+    {
+      "clause": "本册的效力与范围",
+      "book": "项目管理规范.md",
+      "category": "unsupported",
+      "reason": "判据是「本册不得与通用册重复同一条条文」——重复与否要人判断语义，机器只能比字面；字面比对会把正常引用判成重复。",
+      "evidence": "同族判据里只保留「条号悬空」这一半，机器可判；重复判定登记为人判。"
+    },
+    {
+      "clause": "与通用规范的关系：单向引用",
+      "book": "项目管理规范.md",
+      "category": "needs-build",
+      "reason": "方向判据（通用册不许指回本册）已在通用册侧实现；本册侧的「悬空条号」要等两册条号都稳定后接入，本轮未做。",
+      "evidence": "通用册侧 landing_purity / section_refs 已实测判红。"
+    },
+    {
+      "clause": "谁能改这一册",
+      "book": "项目管理规范.md",
+      "category": "unsupported",
+      "reason": "判定对象是「三类敏感改动有没有同批改判据」——这是流程事实，文件层只能看到结果，看不到『同批』这个时序关系。",
+      "evidence": "落点表悬空那一半已由 landing_drift 覆盖。"
+    },
+    {
+      "clause": "文档改动必过门禁",
+      "book": "通用开发规范.md",
+      "category": "baseline-red",
+      "reason": "执行器是总入口 action-router：它在夹具里跑 --changed --check 会按「改了文档」去调真判据，而夹具只有半份仓 ⇒ 基线本身 rc=1，负例的红与不红无法区分。这条的实质判据由 check-doc-* 一组脚本各自证明，总入口只负责把它们串起来。",
+      "evidence": "2026-11-18 实测：negatives 里该项恒为『基线本红 rc=1』；同一批 check-doc-versions / check-doc-tables / check-doc-numbers 均有用例实测红。"
+    },
+    {
+      "clause": "用户支持与文案：文案是交付物，随功能同批验收，不留「敬请期待」",
+      "book": "通用开发规范.md",
+      "category": "needs-build",
+      "reason": "本条 2026-11-25 从人判改成机判（三层现成棘轮：中文/英文硬编码、语言表占位符↔实参对账、文案即所见）。'混入未声明语言 / 占位符残留 / 写死文案' 三类已有门可指；但'未实现功能的预告（即将上线 / 敬请期待）'这一格没有判据物，也造不出现成的违规语料—— 要建一个文案样本池才能判，登记 needs-build。",
+      "evidence": "对应三层门禁在 verify-all 第 3 项；本条（四）已写明机判覆盖三类、人判兜'预告'与'说清发生了什么'。"
+    }
+  ]
 }

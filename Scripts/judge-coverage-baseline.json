@@ -1,0 +1,9 @@
+{
+  "why": "《通用开发规范》第四条《判据必须声明覆盖范围》的存量台账。口径：只数两册规范（四）判据里点名的 `Scripts/<文件名>`（2026-11-27 现 43 个），不看全仓 92 个脚本。verified = 源码同时声明 sources / uncovered 且 `--json` 实跑两键都在（只许增）；pending_count = 其余（只许降）；判据本体自己按「判据不判自己」单列不计。2026-11-27 首测：verified 3（check-agents-index / check-report-three / check-commit-three）、pending 39、self 1 —— 过去这条一直报「已覆盖」，实际只有 1 个真给得出「哪些没扫」。",
+  "verified": [
+    "check-agents-index.py",
+    "check-commit-three.py",
+    "check-report-three.py"
+  ],
+  "pending_count": 39
+}
