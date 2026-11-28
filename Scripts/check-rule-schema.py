@@ -505,8 +505,13 @@ def section_refs(text: str) -> list[str]:
 def term_closure(generic: str, project: str) -> list[str]:
     """术语闭环（两半，都是机判得住的）：
 
-    ① 术语表里的词，正文必须真的用到 —— 防止术语表变成「加了没人用」的空词柜；
-    ② 项目册的「术语对应」段必须覆盖通用册**全部**术语 —— 防止只清了一边。
+    两个词源分开数（2026-11-27 交叉核对查出的错位：过去只抓章首那个 `**术语（` 举例块）：
+
+    ① **本仓落点名块**（章首「术语（本册的固定含义…）」那 9 个）—— 词是「换项目就变」的落点名，
+       所以该块**必须**被项目册「术语对应」段全部覆盖（闭环对象是项目册）。
+    ② **本册内部词表**（末尾【术语】那条的 `- 词：解释` 列表）—— 词是本册自己的行话，
+       项目册**不该**给它们配对应；这一块只判「正文真用到」，零使用即红（不是词典）。
+       第三半（正文自造词有没有定义）仍是人判：自造词不可枚举。
 
     判不了的第三半（正文里自造的词有没有定义）**不在本函数里**，它是人判：
     自造词不可枚举，机器认不出「哪个词是自造词」。
@@ -526,6 +531,18 @@ def term_closure(generic: str, project: str) -> list[str]:
         key = term.split(" #")[0].strip()
         if key not in body:
             issues.append(f"术语表里的「{key}」正文一次都没用到（空词）")
+    # ② 本册内部词表：零使用即红（只判「用没用」，不要求项目册给对应）
+    inner_start = next((i for i, l in enumerate(lines) if re.match(r"^第[一二三四五六七八九十百零]+条【术语】", l)), None)
+    if inner_start is not None:
+        inner_lines = lines[inner_start:]
+        inner_stop = next((i for i, l in enumerate(inner_lines[1:], 1) if l.startswith("## ")), len(inner_lines))
+        inner_block = "\n".join(inner_lines[:inner_stop])
+        inner_terms = [t.strip() for t in re.findall(r"^- ([^：\n]{2,12})：", inner_block, re.M)]
+        inner_body = "\n".join(lines[:inner_start + inner_stop] and (lines[:inner_start] + lines[inner_start + inner_stop:]))
+        for term in inner_terms:
+            if inner_body.count(term) == 0:
+                issues.append(f"内部词表里的「{term}」正文一次都没用到（术语条不是词典：收词得有正文在用）")
+
     proj_start = project.find("**术语对应**")
     proj_sec = project[proj_start:] if proj_start >= 0 else ""
     if not proj_sec:
@@ -1129,7 +1146,10 @@ def self_test(schema: dict) -> int:
     g_term = ("> **术语（固定含义）**：\n> **入口页** = 仓根那份索引；\n"
               "> 这些名字每个项目各自不同。\n\n正文里要用到入口页这个词。\n")
     p_term_ok = "> **术语对应**：入口页 = 本仓根目录那份索引。\n\n| # | 判据物 |\n|---|---|\n"
+    g_inner = ("## 一\n\n正文用到 入口页 这个词。\n\n## 九 附则\n\n"
+               "第八十四条【术语】\n\n- 入口页：仓根索引。\n- 鬼词：只在词表里，正文从不使用。\n")
     term_cases = [
+        ("内部词表里的词零使用 ⇒ 判红（术语条不是词典）", g_inner, p_term_ok, False),
         ("术语表里的词正文一次没用 ⇒ 判红",
          g_term.replace("正文里要用到入口页这个词。", "正文。"), p_term_ok, False),
         ("项目册「术语对应」缺词 ⇒ 判红",

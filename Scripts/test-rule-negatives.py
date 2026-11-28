@@ -685,9 +685,14 @@ def clauses() -> list[tuple[str, str, bool]]:
     return out
 
 
-def resolve(key: str, all_clauses: list[tuple[str, str, bool]]) -> tuple[str, str, bool]:
-    """key = 标题前缀；必须唯一命中（0 个 = 条文被改名/删了；多于 1 个 = key 太短）。"""
-    hits = [c for c in all_clauses if c[0].startswith(key)]
+def resolve(key: str, all_clauses: list[tuple[str, str, bool]], book: str | None = None) -> tuple[str, str, bool]:
+    """key = 标题前缀；必须唯一命中（0 个 = 条文被改名/删了；多于 1 个 = key 太短）。
+
+    两册撞名时（如通用册《术语》与项目册《术语对应》）用 book 收窄到那一册 ——
+    台账本来就带 book 字段，撞名不该靠把标题写长来躲。
+    """
+    pool = all_clauses if not book else [c for c in all_clauses if c[1] == book]
+    hits = [c for c in pool if c[0].startswith(key)]
     if len(hits) != 1:
         raise LookupError(f"「{key}」命中 {len(hits)} 条条文（需恰好 1 条）：{[h[0] for h in hits]}")
     return hits[0]
@@ -727,7 +732,7 @@ def main() -> int:
     dispo_titles: dict[str, dict] = {}
     for entry in entries:
         try:
-            title, book, is_machine = resolve(entry["clause"], all_clauses)
+            title, book, is_machine = resolve(entry["clause"], all_clauses, entry.get("book"))
         except LookupError as exc:
             problems.append(f"处置指向不存在的条文：{exc}")
             continue
