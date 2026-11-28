@@ -156,7 +156,7 @@ def main():
 
     if args.json:
         print(json.dumps({
-            "sources": [str(f.relative_to(root)) for f in spec_files(root)],
+            "sources": [(f.relative_to(root)).as_posix() for f in spec_files(root)],
             "uncovered": [r["script"] for r in rows if r["state"] != "verified"],
             "rows": rows,
             "verified": verified,

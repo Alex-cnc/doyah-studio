@@ -1287,8 +1287,8 @@ def self_test(schema: dict) -> int:
          "> **术语对应**：入口页 = `AGENTS.md`。", False),
         ("判据物指向不存在的文件 ⇒ 判红", "第一条【甲乙丙丁】\n（四）**判据**：【机判】判据物：`Scripts/no-such-gate.py`\n",
          "", True),
-        ("【机判】条写了「判据物：未钉」且未超基线 ⇒ 放行",
-         "第一条【甲乙丙丁】\n（四）**判据**：【机判】判据物：未钉（造不出负例）\n", "", False),
+        ("【机判】条写了「判据物：未钉」⇒ 判红（基线已是 0：未钉不许存在）",
+         "第一条【甲乙丙丁】\n（四）**判据**：【机判】判据物：未钉（造不出负例）\n", "", True),
     ]
     for name, g, pr, want_red in coverage_cases:
         got = landing_drift(g, pr) or judge_refs(g)
