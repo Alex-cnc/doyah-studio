@@ -512,6 +512,18 @@ def violate_host_name_leak(ctx) -> None:
 
 
 FIXTURE_JUDGE_REPO = ".build/derived/judgecoverage-fixture"
+FIXTURE_DUP_REPO = ".build/derived/dupids-fixture"
+
+
+def violate_dup_ids(ctx) -> None:
+    """同一编号只许一处定义：夹具册里同一编号写成两行（内容逐字相同）。
+
+    必须走 ctx.create —— 直写 leaves 夹具在盘上，下一轮的「基线」读到它就成了基线本红。
+    """
+    (ROOT / FIXTURE_DUP_REPO / "Docs").mkdir(parents=True, exist_ok=True)
+    ctx.create(FIXTURE_DUP_REPO + "/Docs/Doyah产品需求规格说明书.md",
+               "| FR-ZZ-A1-CORE-001 | 甲 | ① 乙 | 不是丙 | 基线必备 | 高 |\n"
+               "| FR-ZZ-A1-CORE-001 | 甲 | ① 乙 | 不是丙 | 基线必备 | 高 |\n")
 
 
 def violate_report_three(ctx) -> None:
@@ -557,6 +569,8 @@ CASES = [
                                        ("--file", ".build/derived/report-fixture.md")),
     ("提交信息中文写清三件",           "check-commit-three.py",        violate_commit_three,
                                        ("--file", ".build/derived/commit-msg-fixture.txt")),
+    ("同一编号只许一处定义",           "check-dup-ids.py",             violate_dup_ids,
+                                       ("--root", FIXTURE_DUP_REPO)),
     ("未出包就写「未出包」",            "check-release-freeze-parity.py", violate_freeze_parity, ()),
     ("交付包口径",                    "check-build-policy.py",        violate_build_sandbox_flip, ()),
     ("状态只写词表词",                "check-queue-needs-user.py",   violate_status_word, ()),

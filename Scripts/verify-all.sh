@@ -482,6 +482,8 @@ python3 Scripts/check-judge-coverage.py
 python3 Scripts/check-report-three.py --self-test
 # 提交信息三件：扫最近 30 条对照基线（历史 40 条三段不全，登记在 commit-three-baseline.json，只许降）。
 python3 Scripts/check-commit-three.py --scan 30
+# 同一编号只许一处定义：数每册表格行首的编号出现次数，重复即红。
+python3 Scripts/check-dup-ids.py
 python3 Scripts/test-rule-negatives.py
 python3 Scripts/check-frozen-sync.py || echo "⚠ 冻结基线有漂移（超阈值 ⇒ 该问人类『冻结到新版本吗』；不是失败）"
 # **冻结号 ⟷ 软件号**（2026-11-08 主人令「冻结了四书哪个版本，软件就应该出哪个版本」）：
