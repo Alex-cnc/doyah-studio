@@ -446,5 +446,5 @@
   }
  ],
  "totalsNote": "`frames` / `panelRoots` / `ornaments` 都是**处数**（同一形状出现多次按处数记，例如对象树里三处 12×12 的形状算 3 处）；条目数另计（现 31 条）。",
- "updated": "2026-11-03 v0.7.0 D2 第四条 `FR-STD-WS-FS-008`：新增 App/Views/WorkspaceImageView.swift（图片按各自视图）⇒ scannedFiles 120→121（该文件没有固定尺寸 frame，frames / panelRoots / ornaments 三条处数均不变）。"
+ "updated": "2026-11-03 v0.7.0 D2 第四条《判据必须声明覆盖范围》 `FR-STD-WS-FS-008`：新增 App/Views/WorkspaceImageView.swift（图片按各自视图）⇒ scannedFiles 120→121（该文件没有固定尺寸 frame，frames / panelRoots / ornaments 三条处数均不变）。"
 }

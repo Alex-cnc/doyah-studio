@@ -140,7 +140,7 @@ def violate_bare_clause(ctx) -> None:
 def violate_project_numbering(ctx) -> None:
     """本册的结构与条号：项目册条号跳号 ⇒ numbering() 必须判红。"""
     ctx.write(PROJECT, (ROOT / PROJECT).read_text(encoding="utf-8").rstrip("\n")
-              + "\n\n第七十二条【跳号的负例条】\n（一）**是什么**：这条故意跳号，判据必须红。\n"
+              + "\n\n第七十二条《平台差异必须两侧登记并逐条对账》【跳号的负例条】\n（一）**是什么**：这条故意跳号，判据必须红。\n"
                 "（二）**判据**：【机判】`true`。\n（三）**归属环节**：全局\n")
 
 

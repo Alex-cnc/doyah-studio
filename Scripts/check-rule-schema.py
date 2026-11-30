@@ -337,7 +337,7 @@ BARE_HINT = ("出处未记", "常识性要求", "常识要求", "常识而已")
 
 
 def bare_clause(text: str, schema: dict, book: str) -> tuple[list[str], list[str]]:
-    """**留条资格（第七条）**：一条规矩至少满足其一 —— 有真实由头 / 有机判 / 真拦过事。
+    """**留条资格（第七条《留条资格：有由头 / 有机判 / 真拦过事》）**：一条规矩至少满足其一 —— 有真实由头 / 有机判 / 真拦过事。
 
     三无条（【人判】 + 由头写「出处未记 / 常识性」 + 没有「拦过事」标记）是册子变臃肿的来源：
     既不拦事、又判不了、还说不出它是从哪件事长出来的。用计数棘轮收（只许降）。
@@ -365,7 +365,7 @@ def bare_clause(text: str, schema: dict, book: str) -> tuple[list[str], list[str
     out = []
     if len(bare) > floor:
         out.append(f"三无条（人判 + 无真由头 + 没拦过事）{len(bare)} 条 > 基线 {floor} 条 ⇒ "
-                   f"新加的条至少要有一条：真实由头 / 机判 / 拦过事（第七条）；现行三无条："
+                   f"新加的条至少要有一条：真实由头 / 机判 / 拦过事（第七条《留条资格：有由头 / 有机判 / 真拦过事》）；现行三无条："
                    + "、".join(bare[:6]) + ("…" if len(bare) > 6 else ""))
     notes = [f"[留条资格] 三无条 {len(bare)}/{total} 条（基线 {floor}，只许降）"]
     return out, notes
@@ -650,7 +650,7 @@ def landing_coverage(generic: str, project: str, exempt: dict | None) -> list[st
 
     `landing_drift` 只判「落点表的每一行 → 通用册条文」（项目→通用）。反方向没人判：
     **通用册哪一条没有落点**。2026-11-22 按规范重跑实测：122 条里 45 条没有被任何落点行点到，
-    其中包括第四十八条「缺判据即判红」自己 —— 静默缺口，第八十一条的棘轮也不数它。
+    其中包括第四十八条《状态只在验证之后改》「缺判据即判红」自己 —— 静默缺口，第八十一条《语言清单只有已登记的那几门，菜单层也要判》的棘轮也不数它。
 
     三样照判：
       ① 每条条文必须被至少一个落点行点到；没有就必须登记在 `Scripts/rule-landing-exempt.json`
@@ -886,14 +886,14 @@ CLAUSE_NUM_RE = re.compile(r"^第\s*([一二三四五六七八九十百千零〇
 
 
 def numbering(text: str) -> list[str]:
-    """条号连续性：从第一条起，逐条 +1，不许跳号 / 重号 / 复用。
+    """条号连续性：从第一条《本规范的效力与范围》起，逐条 +1，不许跳号 / 重号 / 复用。
 
     只认行首 `第N条` 的条文标题行。没有条号的旧形态（`- **标题**`）不算 —— 重建期间
     它报 [待建] 读数，不判红。
     """
     nums = [cn_to_num(m.group(1)) for m in (CLAUSE_NUM_RE.match(l) for l in text.split("\n")) if m]
     if not nums:
-        return ["[待建] 尚未使用条号（第一条…）：重建后启用条号连续性判据"]
+        return ["[待建] 尚未使用条号（第一条《本规范的效力与范围》…）：重建后启用条号连续性判据"]
     bad = []
     for i, n in enumerate(nums, 1):
         if n != i:

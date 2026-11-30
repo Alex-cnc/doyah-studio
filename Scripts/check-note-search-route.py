@@ -10,7 +10,7 @@
 
   ① **唯一生产点**：界面检索只能有一处（`AppState.searchNotes()` 里的
      `NoteLibrary.defaultLibrary().search(`）。0 处 = 悄悄退回内存过滤；多出一处 =
-     出现第二条检索路（口径要重新登记）。
+     出现第二条《本书的结构、给谁看、谁能改》检索路（口径要重新登记）。
   ② **视图不许自己过滤**：`App/Views/` 里出现 `NoteSearch.match(` 即红（点名 文件:行号）——
      「面板各查各的」正是这一族缺陷的复发形状。
   ③ **每条路线都有交代**：`NoteDatabase.SearchResult.Route` 的**每一个** case 都要在台账
@@ -314,7 +314,7 @@ FACE_OUTSIDE_ROOTS = {
 def package_production_dirs(root: Path) -> list[str]:
     """**现读** `Package.swift`：生产 target（`.target(` / `.executableTarget(`）的源码目录。
 
-    判据（样本 60 ㈥）：早先面写死 `APP_DIR = "App"` ⇒ 第二条检索路放进 `Platform/macOS`
+    判据（样本 60 ㈥）：早先面写死 `APP_DIR = "App"` ⇒ 第二条《本书的结构、给谁看、谁能改》检索路放进 `Platform/macOS`
     也 rc=0（包内五个生产 target 只覆盖一个）。这里现读：`path:` 给目录，`path: "."` +
     `sources:` 给目录清单（本仓 = `["App", "Plugins/Notes/Views"]`）。`.testTarget(` /
     `.plugin(` 不算生产面（测试面另按台账 `allowedCallers` 判）。
@@ -452,7 +452,7 @@ def check(root: Path, ledger_path: Path | None) -> tuple[list[str], list[str]]:
         if inside != allowed:
             problems.append(
                 f"{declared_file}：界面检索生产点 `{snippet}` 命中 {inside} 处，"
-                f"台账登记 {allowed} 处 —— 0 处说明悄悄退回内存过滤，多出来说明出现了第二条检索路"
+                f"台账登记 {allowed} 处 —— 0 处说明悄悄退回内存过滤，多出来说明出现了第二条《本书的结构、给谁看、谁能改》检索路"
             )
         else:
             notes.append(f"界面检索生产点：{inside} 处（{declared_file}）")

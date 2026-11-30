@@ -5,7 +5,7 @@
     "file": "App/AppState.swift",
     "snippet": "NoteLibrary.defaultLibrary().search(",
     "maxSites": 1,
-    "reason": "界面检索的**唯一生产点**：`AppState.searchNotes()`（搜索框变一个字就重算一次，`.task(id:)` 触发）。0 处 = 悄悄退回内存过滤（L-44 之前的形状）；多出一处 = 出现第二条检索路，口径必须重新登记。"
+    "reason": "界面检索的**唯一生产点**：`AppState.searchNotes()`（搜索框变一个字就重算一次，`.task(id:)` 触发）。0 处 = 悄悄退回内存过滤（L-44 之前的形状）；多出一处 = 出现第二条《本书的结构、给谁看、谁能改》检索路，口径必须重新登记。"
   },
   "viewForbidden": {
     "dir": "App/Views",

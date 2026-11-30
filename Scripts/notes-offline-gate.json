@@ -463,12 +463,12 @@
     {
       "file": "Scripts/test-notes-offline-gate.py",
       "contains": "import Network",
-      "why": "第二条注入通道：import 层面（不是调用层面）"
+      "why": "第二条《本书的结构、给谁看、谁能改》注入通道：import 层面（不是调用层面）"
     },
     {
       "file": "Scripts/test-notes-offline-gate.py",
       "contains": "https://",
-      "why": "第三条注入通道：地址字面量"
+      "why": "第三条《条文体裁：一条条文要回答七问》注入通道：地址字面量"
     },
     {
       "file": "Scripts/check-note-module-isolation.py",

@@ -49,7 +49,7 @@ TREE_FILES = [
 PRODUCTION_STUBS = {
     "Core": "夹具：生产面占位（真文件是 `Core/Localization.swift`）",
     "App": "夹具：生产面占位（真文件是 `App/AppState.swift`）",
-    "Platform/macOS": "夹具：生产面占位（样本 60 ㈥ 的第二条检索路就落在这一面）",
+    "Platform/macOS": "夹具：生产面占位（样本 60 ㈥ 的第二条《本书的结构、给谁看、谁能改》检索路就落在这一面）",
     "CLI": "夹具：生产面占位",
     "Tools/LicenseTool": "夹具：生产面占位",
     "Plugins/Notes/Sources": "夹具：生产面占位",
@@ -136,7 +136,7 @@ def main() -> int:
     code, output = run(tree)
     record(code != 0 and "命中 0 处" in output, "界面检索生产点被拿掉 ⇒ 判红", output.strip()[-300:])
 
-    # 2) 多出第二条检索路
+    # 2) 多出第二条《本书的结构、给谁看、谁能改》检索路
     tree = make_tree()
     edit(
         tree,
@@ -145,7 +145,7 @@ def main() -> int:
         "func searchAgain() async { _ = try? await NoteLibrary.defaultLibrary().search(notesQuery) }\n\n    func searchNotes() async {",
     )
     code, output = run(tree)
-    record(code != 0 and "命中" in output, "出现第二条检索路 ⇒ 判红", output.strip()[-300:])
+    record(code != 0 and "命中" in output, "出现第二条《本书的结构、给谁看、谁能改》检索路 ⇒ 判红", output.strip()[-300:])
 
     # 3) 视图自己过滤（点名 文件:行号）
     tree = make_tree()
@@ -324,11 +324,11 @@ def main() -> int:
     code, output = run(tree)
     record(code == 0, "受检键写成**多行条目** ⇒ 判绿（假红已修；多行条目进面）", output.strip()[-300:])
 
-    # 21) 面 · 第二条检索路落在 `Platform/macOS`（样本 60 ㈥ C：早先面写死 `App/`）
+    # 21) 面 · 第二条《本书的结构、给谁看、谁能改》检索路落在 `Platform/macOS`（样本 60 ㈥ C：早先面写死 `App/`）
     tree = make_tree()
-    write(tree, "Platform/macOS/FixtureS60Route.swift", '// 夹具：面外的第二条检索路\nfunc fixtureS60Route() async {\n    _ = try? await NoteLibrary.defaultLibrary().search("x")\n}\n')
+    write(tree, "Platform/macOS/FixtureS60Route.swift", '// 夹具：面外的第二条《本书的结构、给谁看、谁能改》检索路\nfunc fixtureS60Route() async {\n    _ = try? await NoteLibrary.defaultLibrary().search("x")\n}\n')
     code, output = run(tree)
-    record(code != 0 and "Platform/macOS/FixtureS60Route.swift" in output, "生产面里 `Platform/macOS` 出现第二条检索路 ⇒ 判红（面按 `Package.swift` 现读）", output.strip()[-300:])
+    record(code != 0 and "Platform/macOS/FixtureS60Route.swift" in output, "生产面里 `Platform/macOS` 出现第二条《本书的结构、给谁看、谁能改》检索路 ⇒ 判红（面按 `Package.swift` 现读）", output.strip()[-300:])
 
     # 22) 面 · 内存检索在 `Core/` 长出调用（早先只扫 `App/` + `Tests/`）
     tree = make_tree()

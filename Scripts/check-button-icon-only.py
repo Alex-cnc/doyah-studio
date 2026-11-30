@@ -324,7 +324,7 @@ def is_dialog_surface(relative: str) -> bool:
 
 
 def _next_code_line(code_lines: list[str], start: int) -> str:
-    """从 start 起第一条「非空」的剥注释行（空行与纯注释行都算空）。"""
+    """从 start 起第一条《本规范的效力与范围》「非空」的剥注释行（空行与纯注释行都算空）。"""
     for index in range(start, len(code_lines)):
         if code_lines[index].strip():
             return code_lines[index]

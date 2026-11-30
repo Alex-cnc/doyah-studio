@@ -16,7 +16,7 @@
   ③ 标「翻译」的必须给出 `caseRef`，且那个 `case` **真的**出现在那段 `switch psqlError.code` 里
      （挡台账撒谎；只出现在文件别处不算）；标「按码说话」的必须写明为什么（空理由 = 等于没登记）；
   ④ 兜底分支必须仍在（驱动新增码时先落兜底、不至于崩，门禁的红只是提醒去登记），
-     且兜底**必须不给方向结论**（`default:` 的第一条语句是 `return nil`）——
+     且兜底**必须不给方向结论**（`default:` 的第一条《本规范的效力与范围》语句是 `return nil`）——
      认不出是什么原因还硬说「连接失败」，就是把猜测当结论（R-051）；
   ⑤ 标「中性归因」的（R-051 那一族：用户取消 / 主动断开 / 协议层 / 参数层 / LISTEN 通道）
      必须在映射文件的 `nonConnectionKeys` 表里点名（不靠兜底承接），
@@ -444,7 +444,7 @@ def check(root: Path, ledger_path: Path | None = None) -> tuple[list[str], list[
         f"其余 {len(codes) - translated - neutral} 个"
     )
 
-    # ④ 兜底分支仍在，且**不给方向结论**（`default:` 的第一条语句必须是 `return nil`）
+    # ④ 兜底分支仍在，且**不给方向结论**（`default:` 的第一条《本规范的效力与范围》语句必须是 `return nil`）
     if switch_body is None:
         problems.append(
             f"{ledger['mapping']} 里找不到 `switch psqlError.code {{` —— 驱动码的分支被拆了或改名了，"

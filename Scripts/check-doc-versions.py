@@ -115,7 +115,7 @@ def max_version(versions: list[str]) -> str | None:
 
 
 def order_problem(lines: list[str]) -> str | None:
-    """文件头第一条「版本」必须是最新号；插乱了就判红（否则步进判据会看错基准）。"""
+    """文件头第一条《本规范的效力与范围》「版本」必须是最新号；插乱了就判红（否则步进判据会看错基准）。"""
     first, top = header_version(lines), max_version(versions_all(lines))
     if first and top and first != top:
         return f"版本历史乱序：首条写 {first}，最新是 {top}（最新的必须在最前）"
@@ -163,7 +163,7 @@ def previous_version(path: pathlib.Path) -> str | None:
     if out.returncode != 0:
         return None
     head_lines = out.stdout.split("\n")
-    # 版本历史行可能被插乱：判「有没有前进」要用 HEAD 里的**最大号**，不是第一条
+    # 版本历史行可能被插乱：判「有没有前进」要用 HEAD 里的**最大号**，不是第一条《本规范的效力与范围》
     return max_version(versions_all(head_lines)) or header_version(head_lines)
 
 

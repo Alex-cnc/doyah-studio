@@ -216,10 +216,6 @@
 | FR-STD-DB-DIAG-002 | 执行计划 | 常用增强 | ✅ | — | ✅ |
 | FR-AGT-KNOW-MEM-004 | 技能 | 常用增强 | ✅ | — | ⬜ |
 | FR-AGT-KNOW-MEM-005 | 技能 | 常用增强 | ✅ | — | ⬜ |
-| FR-AGT-KNOW-MEM-006 | 技能 | 常用增强 | ✅ | — | ⬜ |
-| FR-AGT-KNOW-MEM-007 | 技能 | 常用增强 | ✅ | — | ⬜ |
-| FR-AGT-KNOW-MEM-008 | 技能 | 常用增强 | ✅ | — | ⬜ |
-| FR-AGT-KNOW-MEM-009 | 技能 | 常用增强 | ✅ | — | ⬜ |
 | FR-AGT-KNOW-MEM-010 | 技能 | 进阶可选 | ✅ | — | ⬜ |
 | FR-STD-ALL-LIC-001 | 授权与版本 | 基线必备 | ✅ | — | ⬜ |
 | FR-STD-ALL-LIC-002 | 授权与版本 | 基线必备 | ✅ | — | ⬜ |
@@ -375,6 +371,10 @@
 | FR-AGT-KNOW-MEM-001 | 记忆 | 常用增强 | ✅ | — | ⬜ |
 | FR-AGT-KNOW-MEM-002 | 记忆 | 常用增强 | ✅ | — | ⬜ |
 | FR-AGT-KNOW-MEM-003 | 记忆 | 常用增强 | ✅ | — | ⬜ |
+| FR-AGT-KNOW-MEM-006 | 记忆 | 常用增强 | ✅ | — | ⬜ |
+| FR-AGT-KNOW-MEM-007 | 记忆 | 常用增强 | ✅ | — | ⬜ |
+| FR-AGT-KNOW-MEM-008 | 记忆 | 常用增强 | ✅ | — | ⬜ |
+| FR-AGT-KNOW-MEM-009 | 记忆 | 常用增强 | ✅ | — | ⬜ |
 | FR-STD-WS-AI-002 | 许愿式编程 | 常用增强 | ✅ | — | ⬜ |
 | FR-STD-WS-NAV-007 | 诊断 | 基线必备 | ✅ | — | ✅ |
 | FR-STD-WS-NAV-008 | 诊断 | 常用增强 | ✅ | — | ✅ |

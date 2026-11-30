@@ -13,7 +13,7 @@
   ② 面内每份 `.sh`：不许出现连接字面量（新脚本要么用 lib、要么登记进清单）；
   ③ lib **自己**必须持有那三档集群与本机二进制路径的默认值（不许把字面量搬到"没有"里去）；
   ④ 清单与 `Scripts/real-db-evidence-baseline.json` 对账（两份事实不许各说各话；**缺件判红**）；
-  ⑤ **旁路**：出现 `DOYAH_TEST_REMOTE_*`（直连 217 的第二条路）必须逐条登记在
+  ⑤ **旁路**：出现 `DOYAH_TEST_REMOTE_*`（直连 217 的第二条《本书的结构、给谁看、谁能改》路）必须逐条登记在
      `Scripts/remote-bypass-scripts.json`；登记了却已不再旁路 ⇒ 陈旧报红；理由为空 ⇒ 报红。
 
 **「代码 vs 注释·字符串」**（2026-10-13 合册 `T-20261013-027` · 原单 `T-20261010-057` · 第 19 轮）：
@@ -49,7 +49,7 @@ SUBDIR_REGISTRY = SCRIPTS / "shell-face-subdirs.json"
 # 面根数硬下限：防「把顶层脚本搬进子目录 / 改名 ⇒ 面被掏空、零命中 = 通过」
 FACE_TOP_FLOOR = 60
 
-# 旁路标记：只有 `DOYAH_TEST_REMOTE_*` 那一族（「只对 217 做只读核对」的第二条路）
+# 旁路标记：只有 `DOYAH_TEST_REMOTE_*` 那一族（「只对 217 做只读核对」的第二条《本书的结构、给谁看、谁能改》路）
 BYPASS_TOKEN = "DOYAH_TEST_REMOTE_"
 
 # 连接字面量：谁都不许在 lib 之外写
