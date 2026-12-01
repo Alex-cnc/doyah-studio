@@ -2397,6 +2397,9 @@ public enum LKey: String, CaseIterable, Sendable {
     case agentIMLaunchAtLoginHint
     case agentIMLaunchAtLoginOn
     case agentIMLaunchAtLoginOff
+    case residencyStatusItemTip
+    case residencyOpenWindow
+    case residencyQuit
     case agentIMLaunchAtLoginNeedsApproval
     case agentIMLaunchAtLoginUnavailable
     case agentIMLaunchAtLoginFailed
@@ -6176,6 +6179,9 @@ public enum LocalizedStrings {
         .agentIMLaunchAtLoginHint: [.simplifiedChinese: "重启电脑后自动启动并连上 IM。系统若要求批准，会提示去「系统设置 → 通用 → 登录项」允许。", .english: "Starts the app after a restart so the IM channel stays up. If macOS asks for approval, allow it in System Settings → General → Login Items."],
         .agentIMLaunchAtLoginOn: [.simplifiedChinese: "已开启：重启后会自动启动。", .english: "On — starts automatically after a restart."],
         .agentIMLaunchAtLoginOff: [.simplifiedChinese: "已关闭：重启电脑后需要手动打开。", .english: "Off — you'll need to start it manually after a restart."],
+        .residencyStatusItemTip: [.simplifiedChinese: "Doyah Studio 在后台常驻（关窗不退出，IM 通道继续在线）", .english: "Doyah Studio stays in the background — closing the window keeps the IM channel online"],
+        .residencyOpenWindow: [.simplifiedChinese: "打开主窗口", .english: "Open Main Window"],
+        .residencyQuit: [.simplifiedChinese: "退出 Doyah Studio", .english: "Quit Doyah Studio"],
         .agentIMLaunchAtLoginNeedsApproval: [.simplifiedChinese: "系统要求你批准：去「系统设置 → 通用 → 登录项」允许 Doyah Studio。", .english: "macOS needs your approval — allow Doyah Studio in System Settings → General → Login Items."],
         .agentIMLaunchAtLoginUnavailable: [.simplifiedChinese: "这个构建不能注册登录项（未签名或不在应用目录），重启后要手动打开。", .english: "This build can't register a login item (unsigned or outside Applications) — start it manually after a restart."],
         .agentIMLaunchAtLoginFailed: [.simplifiedChinese: "上一次注册失败：重启后可能要手动打开。", .english: "Last registration failed — you may need to start it manually after a restart."],

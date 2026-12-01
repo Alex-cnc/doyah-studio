@@ -5,6 +5,9 @@ import DoyahPlatform
 
 @main
 struct DoyahStudioApp: App {
+    /// **关窗不终止的系统回调**（`NFR-ALL-GATE-REL-006`）：只有 `NSApplicationDelegate` 这一个
+    /// 方法能回答它，SwiftUI 的场景回调不覆盖。挂在这里，口径由 `StudioResidencyController` 算。
+    @NSApplicationDelegateAdaptor(StudioAppDelegate.self) private var appDelegate
     @StateObject private var appState = AppState()
     @StateObject private var localization = LocalizationManager.shared
     /// 终端会话放在 App 层而不是面板里：最大化 / 恢复、以及切换语言导致的整树重建
@@ -108,6 +111,8 @@ struct DoyahStudioApp: App {
                 // 只在根视图真的建好并首帧画了之后打一次点、写一份收据。
                 // 没开 `DOYAH_LAUNCH_RECEIPT` 时它是个恒空的视图。
                 .background(LaunchReceiptMarker())
+                // **把宿主窗口交给常驻层**（`NFR-ALL-GATE-REL-006`）：拦关窗、状态项叫回来都要它。
+                .background(ResidencyWindowCapture())
                 // **壁纸皮肤**（第 5 套主题「深空苍穹」）：照片铺在整个窗口的**最底层**，
                 // 上面每一层表面按值表定值半透明（`Theme.surface` 一处收口）⇒ 照片从面板底下透出来。
                 // 没声明壁纸的主题 / 开关关掉时这一层什么都不画（判定在 Core 那一个函数里）。
@@ -314,6 +319,21 @@ struct DoyahStudioApp: App {
                     // 但没人调 ⇒ 系统重启后应用不会自己起来，手机发消息没人接。
                     appState.loginItemRegistrar = SMAppServiceLoginItem()
                     appState.applyLaunchAtLogin()
+                    // **常驻接线**（`NFR-ALL-GATE-REL-006` 后半）：关窗不终止 + 菜单栏状态项。
+                    // 口径在 `Core/BackgroundResidency`（13 例），这里只把「开关意愿 + 通道配没配」喂进去；
+                    // 之前这条完全没接 —— 点窗口红叉进程就走，IM 通道一起断。
+                    StudioResidencyController.shared.install {
+                        ResidencyInputs(
+                            launchAtLogin: appState.launchAtLogin,
+                            // **点验开关**（`DOYAH_RESIDENCY_PROBE`）：本机没配 IM 通道时，
+                            // 「常驻」两个条件里永远差一个 ⇒ 真机根本走不到那条分支。
+                            // 这个探针只把「通道已配」这一项顶成 true，**不改产品口径**
+                            // （决策仍走 `BackgroundResidency`，仍要 launchAtLogin 也开着）。
+                            imChannelEnabled: ProcessInfo.processInfo
+                                .environment["DOYAH_RESIDENCY_PROBE"] != nil
+                                || appState.agentIMSettings.environment != nil
+                        )
+                    }
                     // **审批请求也要送到手机**：桌面弹层是主路，IM 是同一张单的第二条路。
                     // 桌面发起的一轮没有 IM 入站消息，靠这条继电器推到最后一条聊天（落盘的）。
                     agentChat.imApprovalRelay = { notice in
@@ -411,7 +431,11 @@ struct DoyahStudioApp: App {
                 // 许可证那一行是**装进 `licenseLoad` 的一句话**（在**装载那一刻**按当时的语言
                 // 渲染的），所以切语言后要重新装载一次才整行一致 —— `.id` 只重建视图，不重读文件。
                 // （队列 L-65：界面不再自己抄一份文案，代价是这句随装载体一起走。）
-                .onChange(of: localization.language) { _, _ in appState.reloadLicense() }
+                .onChange(of: localization.language) { _, _ in
+                    appState.reloadLicense()
+                    // 状态项不在视图树里，菜单栏文案得单独刷新一次。
+                    StudioResidencyController.shared.relocalize()
+                }
         }
         .windowStyle(.titleBar)
         // 菜单栏命令放进 `DoyahStudioCommands`：`.commands {}` 闭包只在场景建立时求值一次，

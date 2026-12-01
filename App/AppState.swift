@@ -384,7 +384,14 @@ final class AppState: ObservableObject {
     @Published var agentIMSecretLength: Int?
     @Published var agentIMSecretTail: String?
     /// 通道的非敏感配置面（环境 / 自建中继地址 / 接收任务开关）—— 与凭据同一份文件。
-    @Published var agentIMSettings: AgentIMChannelSettings = .empty
+    @Published var agentIMSettings: AgentIMChannelSettings = .empty {
+        didSet {
+            // 通道「配没配」是常驻的另一个条件：配好/清空都要让常驻口径重算一次。
+            if oldValue.isEmpty != agentIMSettings.isEmpty {
+                NotificationCenter.default.post(name: .doyahResidencyInputsChanged, object: nil)
+            }
+        }
+    }
     /// 程序**自己取到的**网关地址那一行（★0：地址不再由用户填 ⇒ 至少要说清用的是哪一个）。
     @Published var agentIMGatewayLine: String?
     /// 手里那把 token 的尾 4 位（`nil` = 还没取到；本体只在内存里过一手）。
@@ -434,6 +441,9 @@ final class AppState: ObservableObject {
         didSet {
             UserDefaults.standard.set(launchAtLogin, forKey: "launchAtLogin")
             applyLaunchAtLogin()
+            // **常驻口径要重算**（`NFR-ALL-GATE-REL-006` 后半）：开关是常驻的两个条件之一，
+            // 变了就得让状态项跟着增删（`StudioResidencyController.syncStatusItem`）。
+            NotificationCenter.default.post(name: .doyahResidencyInputsChanged, object: nil)
         }
     }
 
