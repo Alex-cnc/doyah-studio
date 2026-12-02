@@ -1075,7 +1075,13 @@ public struct AgentLoop: Sendable {
             // **空转检测**（`FR-AI-31` ③）：把这一跳的形态喂给监控 —— 同样的工具 + 同样的参数
             // 连着 N 跳，模型就是在原地打转，得有人知道（而不是等步数上限把它掐掉）。
             if var running = monitor {
-                let alert = running.recordHop(signature: Self.hopSignature(invocations: invocations, text: text))
+                // 幂等只读的一跳不参与空转判定（`AgentToolCapability.isIdempotentReadOnly`）：
+                // 读不改变世界，重复读是低效不是打转；否则「改对了再多读两次确认」会被误判停手。
+                let readOnlyOnly = !invocations.isEmpty && invocations.allSatisfy {
+                    registry.definition(named: $0.name)?.capability.isIdempotentReadOnly == true
+                }
+                let alert = running.recordHop(signature: Self.hopSignature(invocations: invocations, text: text),
+                                              idempotentReadOnly: readOnlyOnly)
                 monitor = running
                 if let alert {
                     await raise(alert)

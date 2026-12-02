@@ -107,9 +107,18 @@ public struct AgentRunMonitor: Equatable, Sendable {
 
     /// 一跳跑完：喂这一跳的**形态指纹**（工具名 + 参数指纹，或答复指纹）。
     /// 连续 `maxIdenticalHops` 跳形态相同 ⇒ 空转告警（同一形态只报一次）。
+    ///
+    /// - Parameter idempotentReadOnly: 这一跳是否**只做了幂等只读**（`AgentToolCapability.isIdempotentReadOnly`）。
+    ///   为 `true` 时**不参与**空转窗口 —— 读不改变世界，重复读是低效而不是打转。
+    ///   由头（2026-12-02 真机）：三步任务已改对，模型又连读三次同一文件，被判空转停手，
+    ///   用户拿到「换句话再说」而文件其实是对的。窗口**不清空、只跳过**：
+    ///   中间夹几次读不影响「写(A)、读、写(A)、读、写(A)」照样判红。
     @discardableResult
-    public mutating func recordHop(signature: String, at now: Date = Date()) -> AgentRunAlert? {
+    public mutating func recordHop(signature: String,
+                                   idempotentReadOnly: Bool = false,
+                                   at now: Date = Date()) -> AgentRunAlert? {
         noteProgress(at: now)
+        if idempotentReadOnly { return nil }
         hopSignatures.append(signature)
         let window = max(2, limits.maxIdenticalHops)
         if hopSignatures.count > window { hopSignatures.removeFirst(hopSignatures.count - window) }

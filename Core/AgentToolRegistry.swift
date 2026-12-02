@@ -40,6 +40,23 @@ public enum AgentToolCapability: String, Codable, Equatable, Sendable, CaseItera
     /// 与 `dispatchSubtasks` 分开：拆不拆分是 Agent 自己的判断 —— 不拆就不登记，面板整块不画。
     /// 等级按**只读**算：它只写本会话内存里的清单，不碰文件、不碰外部状态。
     case taskList
+
+    /// **幂等只读**：重复执行不改变世界、同样的入参还给同样的结果。
+    ///
+    /// 由头（2026-12-02 真机）：一个「建文件 → 改第二行 → 读回」的三步任务，
+    /// 模型把文件改对了之后又连读同一文件 3 次，`spinning` 据此判「原地打转」停手，
+    /// 用户拿到的却是「再跑一遍只会是同一句话」—— 而磁盘上文件是对的。
+    ///
+    /// 读不改变世界 ⇒ 重复读是低效，不是打转；真正该拦的打转是
+    /// 「重复写同一内容 / 重复跑同一命令」，那两档已由 `repeat-ceiling` 与空转窗口分别拦着。
+    /// 所以空转判定要跳过这一档（见 `AgentRunMonitor.recordHop(idempotentReadOnly:)`）。
+    public var isIdempotentReadOnly: Bool {
+        switch self {
+        case .readFile, .listDirectory, .search, .readNotes: return true
+        case .queryDatabase, .writeFile, .editFile, .runCommand,
+             .webSearch, .fetchURL, .mcpTool, .dispatchSubtasks, .taskList: return false
+        }
+    }
 }
 
 /// 交付阶段：MVP 六件 / 第二批（`FR-AI-20` ⑥ 要求如实登记，不许写成已做）。

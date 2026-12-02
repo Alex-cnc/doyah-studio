@@ -370,8 +370,12 @@ extension AgentLoopTests {
 extension AgentLoopTests {
     /// 回归（2026-10-31 现场）：连续同样的工具调用只报警、不停 ⇒ 一条 `python3 hello.py` 跑满 124 步。
     /// 契约：`maxIdenticalHops` 跳形态相同 ⇒ **停在这一跳之前**（该跳的工具调用不执行），并如实报 `spinning:N`。
+    ///
+    /// 工具故意用**非幂等**的 `write_file`：`read_file` 自 2026-12-02 起属"幂等只读"，
+    /// 不参与空转判定（`AgentToolCapability.isIdempotentReadOnly`）—— 现场那条命令是 `python3`，
+    /// 本来就不是读；用读当替身会让这条回归在判据改动后**假装通过或假装失败**，两头都测不准。
     func testIdenticalToolCallsStopTheLoopInsteadOfRunningToTheStepLimit() async {
-        let same = toolEvent(name: "read_file", arguments: #"{"path":"a.txt"}"#)
+        let same = toolEvent(name: "write_file", arguments: #"{"path":"a.txt","content":"同一份内容"}"#)
         let client = ScriptedStreamingClient((0..<6).map { _ in same })
         let dispatcher = RecordingDispatcher()
         let loop = AgentLoop(client: client, dispatcher: dispatcher, sessionStore: store,

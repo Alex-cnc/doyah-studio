@@ -55,6 +55,53 @@ final class AgentRunMonitorTests: XCTestCase {
         XCTAssertNil(monitor.recordHop(signature: "tools:read_file#1"), "形态一变就不算原地打转")
     }
 
+    /// **幂等只读不参与空转**（2026-12-02 真机由头）：三步任务已经改对，
+    /// 模型又连读同一文件三次确认 ⇒ 不许判停手。读不改变世界。
+    func testIdempotentReadOnlyHopsNeverReportSpinning() {
+        var monitor = AgentRunMonitor(limits: AgentRunMonitorLimits(maxIdenticalHops: 3), startedAt: t0)
+        for hop in 1...6 {
+            let alert = monitor.recordHop(signature: "tools:read_file#same",
+                                          idempotentReadOnly: true)
+            XCTAssertNil(alert, "幂等只读第 \(hop) 跳不许报空转")
+        }
+        XCTAssertTrue(monitor.alerts.isEmpty, "连读六次一次都不许报警")
+    }
+
+    /// **负例（必须能红）**：同样的连跳只要不是幂等只读，到窗口就照样判红 ——
+    /// 否则上面那条就不是"排除只读"，而是"把空转检测整个废掉"。
+    func testNonIdempotentHopsStillReportSpinning() {
+        var monitor = AgentRunMonitor(limits: AgentRunMonitorLimits(maxIdenticalHops: 3), startedAt: t0)
+        XCTAssertNil(monitor.recordHop(signature: "tools:write_file#same", idempotentReadOnly: false))
+        XCTAssertNil(monitor.recordHop(signature: "tools:write_file#same", idempotentReadOnly: false))
+        let alert = monitor.recordHop(signature: "tools:write_file#same", idempotentReadOnly: false)
+        XCTAssertEqual(alert?.kind, .spinning, "非幂等的重复必须判红")
+        XCTAssertEqual(alert?.observed, 3)
+    }
+
+    /// **混合序列**：中间夹幂等读，不许把"写(A) 读 写(A) 读 写(A)"洗白 ——
+    /// 窗口是"跳过"而不是"清空"，真打转仍然要拦。
+    func testIdempotentReadsDoNotLaunderAWriteLoop() {
+        var monitor = AgentRunMonitor(limits: AgentRunMonitorLimits(maxIdenticalHops: 3), startedAt: t0)
+        XCTAssertNil(monitor.recordHop(signature: "tools:write_file#A", idempotentReadOnly: false))
+        XCTAssertNil(monitor.recordHop(signature: "tools:read_file#A", idempotentReadOnly: true))
+        XCTAssertNil(monitor.recordHop(signature: "tools:write_file#A", idempotentReadOnly: false))
+        XCTAssertNil(monitor.recordHop(signature: "tools:read_file#A", idempotentReadOnly: true))
+        let alert = monitor.recordHop(signature: "tools:write_file#A", idempotentReadOnly: false)
+        XCTAssertEqual(alert?.kind, .spinning, "夹了几次读也还是同一个写在做循环，必须判红")
+    }
+
+    /// 能力面本身：只有纯读算幂等；写 / 改 / 跑命令 / 联网 / 子代理一律不算
+    /// （算错了上游那条排除就会连写循环一起放行）。
+    func testIdempotentReadOnlyCapabilityClassification() {
+        for capability in [AgentToolCapability.readFile, .listDirectory, .search, .readNotes] {
+            XCTAssertTrue(capability.isIdempotentReadOnly, "\(capability) 应当算幂等只读")
+        }
+        for capability in [AgentToolCapability.writeFile, .editFile, .runCommand, .queryDatabase,
+                           .webSearch, .fetchURL, .mcpTool, .dispatchSubtasks, .taskList] {
+            XCTAssertFalse(capability.isIdempotentReadOnly, "\(capability) 不许算幂等只读")
+        }
+    }
+
     /// 形态指纹：同样的工具 + 同样的参数 ⇒ 同一串；参数一变就不同（否则空转判据会误伤）。
     func testHopSignatureFollowsToolsAndArguments() {
         let a = AgentToolInvocation(name: "read_file", argumentsJSON: #"{"path":"a.txt"}"#)
@@ -188,8 +235,14 @@ final class AgentRunMonitorTests: XCTestCase {
         XCTAssertEqual(client.requests.count, 2)
     }
 
+    /// 接线面：告警要真的送到观察者。
+    /// **工具必须用非幂等的**（这里 `write_file`）—— `read_file` 属幂等只读、不参与空转判定
+    /// （`AgentToolCapability.isIdempotentReadOnly`），用它测这条只会测到"什么都没发生"，
+    /// 接线上哪里漏了也就再也测不出来。
     func testSpinningAlertReachesTheObserver() async {
-        let client = ScriptedClient((0..<5).map { _ in toolHop() })
+        let client = ScriptedClient((0..<5).map { _ in
+            toolHop("write_file", #"{"path":"a.txt","content":"内容"}"#)
+        })
         let collector = Collector()
         let loop = AgentLoop(client: client, dispatcher: EchoDispatcher(), observer: collector,
                              monitor: AgentRunMonitor(limits: AgentRunMonitorLimits(maxIdenticalHops: 3)),
