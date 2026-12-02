@@ -128,14 +128,14 @@ final class StudioResidencyController: NSObject {
         // 长度收窄到 24pt（默认 squareLength 更宽）：菜单栏项多时系统会把最左的项收进 `<<`
         // 隐藏区，收窄几 pt 是让法斗留在可见区里的最小代价（2026-12-02 实测被隐藏过）。
         let item = NSStatusBar.system.statusItem(withLength: 24)
-        // 菜单栏图标 = **Doyah Studio 头像的圆形小版**（2026-12-02 人类主人令：拿 `icon-1024.png`
-        // 这张标准法斗形象做，就是 App 头像本身）。**不设 `isTemplate`** —— 单色剪影把法斗压成
-        // 「大立耳 + 一个洞」，20pt 读作猪/熊（连否四轮）；头像缩下去颜色和形状都还在。
-        // 资源由 `Scripts/make-status-icon.swift` 生成（降采样 + 圆形裁切）。
-        // 取不到就退爪印，不退数据库圆柱 —— 那正是主人否掉的那个形象。
+        // 菜单栏图标 = **法斗剪影**（2026-12-02 人类主人：母版用 `icon-1024.png` 那只标准法斗、
+        // 成品要剪影）。轮廓靠「暗描边当墙 + 四边灌水」提，所以耳朵是真的法斗大立耳 ——
+        // 早前用行列扫描求实心，把耳朵压成头顶两个小疙瘩，读作猪头（连否四轮）。
+        // `isTemplate` = true：单色，系统按深/浅色栏自动反色。
+        // 资源由 `Scripts/make-status-icon.swift` 生成；取不到就退爪印，不退数据库圆柱。
         let mascot = NSImage(named: "status-item-doyah")
         mascot?.size = NSSize(width: 20, height: 20)
-        mascot?.isTemplate = false
+        mascot?.isTemplate = true
         item.button?.image = mascot ?? NSImage(systemSymbolName: "pawprint.fill",
                                                accessibilityDescription: nil)
         item.button?.toolTip = LocalizedStrings.text(
