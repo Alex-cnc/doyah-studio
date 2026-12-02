@@ -42,13 +42,17 @@ Linux 侧八档 hicolor 同源重出。本目录四份资产的现状见下表�
 **怎么重生**（不要手改这两张）：
 
 ```bash
-swift Scripts/make-status-icon.swift App/Resources/AppIcon-source.png App/Resources 20
-#                                                          源图                     目录 基础尺寸
+swift Scripts/make-status-icon.swift App/Resources/AppIcon-source.png App/Resources 20 0 90
+#                                                          源图                     目录 尺寸 圆? 挖洞阈值
 ```
 
-生成方式 = 暗像素包围盒 → **按头部中心取景**（母版是「头 + 前爪」，取宽度的 1.12 倍、上方 62% 处居中）→
-**行 / 列扫描填充**得到实心剪影（不能用 flood fill：背景米色与狗身奶油亮度只差几个点，会穿进脸里）
-→ 深色五官（`lum < 120`）挖空 → 圆形遮罩。
+生成方式 = 暗像素包围盒 → **按头部中心取景**（母版是「头 + 前爪」，取上方 68% 处、宽度 1.12 倍）→
+**行 / 列扫描填充**得实心剪影（不能用 flood fill：背景米色与狗身奶油亮度只差几个点，会穿进脸里）
+→ 深色五官挖空（阈值 90：**不能更宽**，`lum < 120` 会把整块深棕口鼻挖成一个大黑洞，缩到 20pt 读作猪鼻）
+→ 垂直居中偏上 5% → 圆形遮罩（第 4 参数传 `0` 关掉：套圆会把耳朵尖切平，耳朵不突出就读作猪头）。
+
+**历史失败点**（别再试）：细线稿（Sobel）→ 20pt 是碎线；套外圆 + 宽取景 → 耳朵被切、下巴拖一截；
+手绘极简脸四版 → 读作猫/熊。
 `Scripts/build-app.sh` 里**点名拷贝**这两张，缺任一张直接出包失败（`App/Resources` 被 SwiftPM exclude）。
 
 ## 为什么不能直接把 `.icns` 拷到 Linux

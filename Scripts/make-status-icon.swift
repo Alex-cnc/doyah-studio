@@ -20,6 +20,7 @@ guard args.count >= 3 else {
 let sourcePath = args[1]
 let outDir = args[2]
 let base = args.count > 3 ? (Int(args[3]) ?? 20) : 20
+let featureLum = args.count > 5 ? (Double(args[5]) ?? 80) : 80
 
 guard let src = NSImage(contentsOfFile: sourcePath),
       let srcCG = src.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
@@ -56,7 +57,7 @@ let sxr = Double(srcCG.width) / Double(work)
 let syr = Double(srcCG.height) / Double(work)
 // **按头部取景**：母版是「头 + 前爪」，直接用整个包围盒居中会把耳朵挤出圆外、下巴拖一截。
 // 头部约占包围盒上部 62% —— 以头部中心为裁剪框中心，框边长取宽度的 1.12 倍。
-let headH = Double(maxY - minY + 1) * syr * 0.62
+let headH = Double(maxY - minY + 1) * syr * 0.68
 let headCenterY = Double(minY) * syr + headH / 2
 let headCenterX = Double(minX + maxX + 1) / 2 * sxr
 let sideBox = min(max(Double(maxX - minX + 1) * sxr, headH) * 1.12,
@@ -121,20 +122,21 @@ print("垂直定位：内容 \(yTop)…\(yBottom) 中心 \(Int(contentCenter)) �
 
 // ---- 合成 alpha：主体实心（白）+ 深色五官挖空 + 圆形遮罩 ----
 let center = Double(work) / 2
-let radius = center * 0.99
+let radius = center * (args.count > 4 && args[4] == "0" ? 1.0 : 0.99)
+let useCircle = args.count > 4 ? args[4] != "0" : true
 var out = [UInt8](repeating: 0, count: work * work * 4)
 var opaque = 0
 for i in 0..<(work * work) {
     let x = i % work, y = i / work
     let dx = Double(x) + 0.5 - center
     let dy = Double(y) + 0.5 - center
-    let inside = (dx * dx + dy * dy).squareRoot() <= radius
+    let inside = useCircle ? (dx * dx + dy * dy).squareRoot() <= radius : true
     let lum = lumAt(i)
     // 五官（眼珠 / 鼻孔 / 深棕描边内部）用更暗的阈值挖掉，露出菜单栏底色
     let sy2 = y + shiftY
     let insideSolid = sy2 >= 0 && sy2 < work ? solid[sy2 * work + x] : false
     let srcLum = sy2 >= 0 && sy2 < work ? lumAt(sy2 * work + x) : 255.0
-    let isFeature = srcLum < 120
+    let isFeature = srcLum < featureLum
     let on = insideSolid && inside && !isFeature
     let o = i * 4
     let v: UInt8 = on ? 255 : 0
