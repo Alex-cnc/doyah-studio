@@ -325,13 +325,13 @@ struct DoyahStudioApp: App {
                     StudioResidencyController.shared.install {
                         ResidencyInputs(
                             launchAtLogin: appState.launchAtLogin,
-                            // **点验开关**（`DOYAH_RESIDENCY_PROBE`）：本机没配 IM 通道时，
-                            // 「常驻」两个条件里永远差一个 ⇒ 真机根本走不到那条分支。
-                            // 这个探针只把「通道已配」这一项顶成 true，**不改产品口径**
-                            // （决策仍走 `BackgroundResidency`，仍要 launchAtLogin 也开着）。
+                            // **点验开关**（`DOYAH_RESIDENCY_PROBE`）：给「本机确实没配 IM」时手动验常驻界面用。
+                            // 「通道已配」取**凭据层事实**（AppID + Secret 都在），不再看 `agentIMSettings.environment`
+                            // —— 那字段是「正式 / 沙箱」选项，没选过就是 nil，会把一条已上线的通道判成没配，
+                            // 结果 `wantsStatusItem` 恒为 false、菜单栏永远不出现图标（2026-12-02 实测）。
                             imChannelEnabled: ProcessInfo.processInfo
                                 .environment["DOYAH_RESIDENCY_PROBE"] != nil
-                                || appState.agentIMSettings.environment != nil
+                                || (!appState.agentIMAppID.isEmpty && appState.hasAgentIMSecret)
                         )
                     }
                     // **审批请求也要送到手机**：桌面弹层是主路，IM 是同一张单的第二条路。
