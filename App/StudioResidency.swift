@@ -42,11 +42,12 @@ final class StudioResidencyController: NSObject {
             }
         }
         syncStatusItem()
-        // 点验留痕：语言与状态项**是否建出来**一次写清。
-        // 这里必须看 `statusItem` 本身，不能看菜单标题 —— 本应用的状态项只有图像没有菜单，
-        // `menu?.item(at:0)?.title` 永远是 nil，会把「已建」写成「无」（2026-12-02 就是这样误判两轮）。
+        // 点验留痕：语言与状态项**是否建出来**一次写清，并把两个输入的实际值带上 ——
+        // 不然「未建」时分不清是开关没开、还是通道被判成没配（2026-12-02 连踩三次）。
+        // 注意：不能看菜单标题（本应用状态项只有图像，`menu?.item(at:0)?.title` 恒为 nil）。
         StartupLog.write("常驻接线：语言=\(LocalizationManager.shared.effectiveLanguage.rawValue) "
-            + "状态项=\(statusItem == nil ? "未建" : "已建")")
+            + "状态项=\(statusItem == nil ? "未建" : "已建")"
+            + " 输入=lA:\(currentInputs?.launchAtLogin ?? false) im:\(currentInputs?.imChannelEnabled ?? false)")
     }
 
     /// 当前这一跳的完整输入（把 `explicitQuit` 合并进去，别让调用方各写一份）。
