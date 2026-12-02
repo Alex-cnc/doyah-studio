@@ -1,15 +1,12 @@
-// 从法斗母版生成 **macOS 菜单栏 template 图标**（圆形 + 单色线稿）。
+// 菜单栏图标：**法斗剪影 + 镂空五官**（模板图）。
 //
-// 踩过的三个坑（都在这里解决）：
-//  ① 亮度阈值会把大块深棕口鼻整片填白 → 缩到 18pt 是一块色块 ⇒ 必须用**边缘检测**（Sobel）。
-//  ② CGContext 的像素缓冲不能用 Swift 数组 `&arr` 传（第一版生成出来全空）。
-//  ③ 母版四周有留白（米色圆底 + 白角），直接缩会比菜单栏其它图标小一圈；
-//     而在「线稿 mask 上」放大又会让线条变粗糊成一团 ⇒ 必须**先裁紧源图**再取线稿。
+// 为什么放弃手绘和边缘线稿：
+//   · 边缘线稿（Sobel）在 20pt 上是一撮碎线，认不出是狗；
+//   · 手绘极简脸反复试到第四版仍读作猫/熊 —— 耳朵形状和比例靠手调不对。
+// 换成「真实母版的剪影」：轮廓来自插画本身，一定像法斗；五官挖空，20pt 下靠明暗对比就能认。
 //
-// 流程：整图粗检测得头部包围盒（比例）→ 按该比例裁源图（含 6% 留白）→
-//      画到工作分辨率 → Sobel → 膨胀 N 轮 → 圆形遮罩 → 输出两档。
-//
-// 用法：swift make-status-icon.swift <源图> <输出目录> [膨胀轮数=1] [边缘阈值=60] [基础尺寸=20]
+// 做法：画到工作分辨率 → 从四角 flood fill 标记"外部背景"（深棕描边不可穿越）→
+//      未标记 = 狗头实心；再把原图的深色五官（眼/鼻）挖空 → 圆形遮罩 → 输出。
 
 import AppKit
 import CoreGraphics
@@ -17,14 +14,12 @@ import Foundation
 
 let args = CommandLine.arguments
 guard args.count >= 3 else {
-    print("用法: swift make-status-icon.swift <源图> <输出目录> [膨胀轮数] [边缘阈值] [基础尺寸]")
+    print("用法: swift make-status-icon-silhouette.swift <源图> <输出目录> [基础尺寸=20]")
     exit(2)
 }
 let sourcePath = args[1]
 let outDir = args[2]
-let fattenRounds = args.count > 3 ? (Int(args[3]) ?? 1) : 1
-let edgeThreshold = args.count > 4 ? (Double(args[4]) ?? 60) : 60
-let baseSize = args.count > 5 ? (Int(args[5]) ?? 20) : 20
+let base = args.count > 3 ? (Int(args[3]) ?? 20) : 20
 
 guard let src = NSImage(contentsOfFile: sourcePath),
       let srcCG = src.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
@@ -32,14 +27,10 @@ guard let src = NSImage(contentsOfFile: sourcePath),
 }
 
 let work = 512
-
-/// 画到 work×work 的 RGBA 缓冲，返回可读指针。
-/// **ctx 必须保活**：CGContext 一释放，它分配的像素内存就失效（第一版直接段错误 139）。
 var keepAlive: [CGContext] = []
 func render(_ image: CGImage) -> UnsafeMutablePointer<UInt8>? {
-    guard let ctx = CGContext(data: nil, width: work, height: work,
-                              bitsPerComponent: 8, bytesPerRow: work * 4,
-                              space: CGColorSpaceCreateDeviceRGB(),
+    guard let ctx = CGContext(data: nil, width: work, height: work, bitsPerComponent: 8,
+                              bytesPerRow: work * 4, space: CGColorSpaceCreateDeviceRGB(),
                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
           let raw = ctx.data else { return nil }
     keepAlive.append(ctx)
@@ -48,108 +39,97 @@ func render(_ image: CGImage) -> UnsafeMutablePointer<UInt8>? {
     return raw.bindMemory(to: UInt8.self, capacity: work * work * 4)
 }
 
-/// Sobel 边缘 → bool mask。
-func edges(_ px: UnsafeMutablePointer<UInt8>, threshold: Double) -> [Bool] {
-    var gray = [Double](repeating: 0, count: work * work)
-    for i in 0..<(work * work) {
-        let o = i * 4
-        gray[i] = 0.2126 * Double(px[o]) + 0.7152 * Double(px[o + 1]) + 0.0722 * Double(px[o + 2])
-    }
-    var mask = [Bool](repeating: false, count: work * work)
-    for y in 1..<(work - 1) {
-        for x in 1..<(work - 1) {
-            let i = y * work + x
-            let gx = gray[i + 1] - gray[i - 1]
-            let gy = gray[i + work] - gray[i - work]
-            if (gx * gx + gy * gy).squareRoot() > threshold { mask[i] = true }
-        }
-    }
-    return mask
-}
-
-func dilate(_ m: [Bool], radius: Int) -> [Bool] {
-    guard radius > 0 else { return m }
-    var out = m
-    for y in 0..<work {
-        for x in 0..<work where !m[y * work + x] {
-            var hit = false
-            for dy in -radius...radius where !hit {
-                for dx in -radius...radius {
-                    let nx = x + dx, ny = y + dy
-                    guard nx >= 0, nx < work, ny >= 0, ny < work else { continue }
-                    if m[ny * work + nx] { hit = true; break }
-                }
-            }
-            if hit { out[y * work + x] = true }
-        }
-    }
-    return out
-}
-
-// ---- 第一遍：整图粗检测，得到头部包围盒（相对比例） ----
+// ---- 取头部区域：先用暗像素包围盒裁紧（同线稿路径的做法） ----
 guard let whole = render(srcCG) else { print("❌ 渲染失败"); exit(1) }
-let coarse = edges(whole, threshold: edgeThreshold)
 var minX = work, maxX = 0, minY = work, maxY = 0
-for y in 0..<work {
-    for x in 0..<work where coarse[y * work + x] {
+for i in 0..<(work * work) {
+    let o = i * 4
+    let lum = 0.2126 * Double(whole[o]) + 0.7152 * Double(whole[o + 1]) + 0.0722 * Double(whole[o + 2])
+    if lum < 190 {
+        let x = i % work, y = i / work
         if x < minX { minX = x }; if x > maxX { maxX = x }
         if y < minY { minY = y }; if y > maxY { maxY = y }
     }
 }
-guard maxX > minX, maxY > minY else { print("❌ 没检测到主体（全图无边缘）"); exit(1) }
-
-// 像素坐标（左上原点）→ 源图坐标（CGImage 用左上原点裁切）
-let sx = Double(srcCG.width) / Double(work)
-let sy = Double(srcCG.height) / Double(work)
-let pad = 0.06
-let boxW = Double(maxX - minX + 1) * sx
-let boxH = Double(maxY - minY + 1) * sy
-let boxX = Double(minX) * sx - boxW * pad
-let boxY = Double(minY) * sy - boxH * pad
-let sideLen = max(boxW, boxH) * (1 + pad * 2)
-let cropSide = min(sideLen, Double(min(srcCG.width, srcCG.height)))
-let cropX = max(0, min(boxX - (cropSide - boxW) / 2, Double(srcCG.width) - cropSide))
-let cropY = max(0, min(boxY - (cropSide - boxH) / 2, Double(srcCG.height) - cropSide))
-
-guard let tight = srcCG.cropping(to: CGRect(x: cropX, y: cropY, width: cropSide, height: cropSide)) else {
-    print("❌ 裁紧失败"); exit(1)
+guard maxX > minX, maxY > minY else { print("❌ 没找到主体"); exit(1) }
+let sxr = Double(srcCG.width) / Double(work)
+let syr = Double(srcCG.height) / Double(work)
+// **按头部取景**：母版是「头 + 前爪」，直接用整个包围盒居中会把耳朵挤出圆外、下巴拖一截。
+// 头部约占包围盒上部 62% —— 以头部中心为裁剪框中心，框边长取宽度的 1.12 倍。
+let headH = Double(maxY - minY + 1) * syr * 0.62
+let headCenterY = Double(minY) * syr + headH / 2
+let headCenterX = Double(minX + maxX + 1) / 2 * sxr
+let sideBox = min(max(Double(maxX - minX + 1) * sxr, headH) * 1.12,
+                  Double(min(srcCG.width, srcCG.height)))
+func clamp(_ v: Double, _ lo: Double, _ hi: Double) -> Double { max(lo, min(v, hi)) }
+let cx0 = clamp(headCenterX - sideBox / 2, 0, Double(srcCG.width) - sideBox)
+let cy0 = clamp(headCenterY - sideBox / 2, 0, Double(srcCG.height) - sideBox)
+guard let tight = srcCG.cropping(to: CGRect(x: cx0, y: cy0, width: sideBox, height: sideBox)) else {
+    print("❌ 裁切失败"); exit(1)
 }
-print("头部包围盒 \(Int(boxW))×\(Int(boxH))（整图 \(srcCG.width)×\(srcCG.height)）→ 裁 \(Int(cropSide))²")
+print("取景：头部中心 (\(Int(headCenterX)), \(Int(headCenterY))) 边长 \(Int(sideBox))")
 
-// ---- 第二遍：裁紧后的图 → 线稿 ----
-guard let tightPx = render(tight) else { print("❌ 渲染失败"); exit(1) }
-var mask = edges(tightPx, threshold: edgeThreshold)
-for _ in 0..<max(0, fattenRounds) { mask = dilate(mask, radius: 1) }
-let edgeCount = mask.filter { $0 }.count
-print("边缘像素 \(edgeCount) / \(work * work)（\(String(format: "%.1f", Double(edgeCount) * 100 / Double(work * work)))%）")
+guard let px = render(tight) else { print("❌ 渲染失败"); exit(1) }
 
-// ---- 圆形遮罩 + 写 alpha（premultipliedLast：透明像素 RGB 必须归零） ----
-let center = Double(work) / 2
-let radius = center * 0.97
-var opaque = 0
-var out = [UInt8](repeating: 0, count: work * work * 4)
+func lumAt(_ i: Int) -> Double {
+    let o = i * 4
+    return 0.2126 * Double(px[o]) + 0.7152 * Double(px[o + 1]) + 0.0722 * Double(px[o + 2])
+}
+
+// ---- 实心化：行/列扫描填充 ----
+// flood fill 不可用：母版背景（米色圆底）与狗身（奶油色）亮度只差几个点，填充会从边缘穿进脸里，
+// 结果只剩描边和耳朵 —— 上一版就是这样碎掉的。改用「每行 / 每列取最外侧暗像素之间填满」，
+// 再取行列交集：头部是凸形，这个近似足够准，且不依赖背景色判定。
+var dark = [Bool](repeating: false, count: work * work)
+for i in 0..<(work * work) { dark[i] = lumAt(i) < 190 }
+
+var rows = [Bool](repeating: false, count: work * work)
 for y in 0..<work {
-    for x in 0..<work {
-        let i = y * work + x
-        let dx = Double(x) + 0.5 - center
-        let dy = Double(y) + 0.5 - center
-        let inside = (dx * dx + dy * dy).squareRoot() <= radius
-        let on = mask[i] && inside
-        let o = i * 4
-        let v: UInt8 = on ? 255 : 0
-        out[o] = v; out[o + 1] = v; out[o + 2] = v; out[o + 3] = v
-        if on { opaque += 1 }
-    }
+    var first = -1, last = -1
+    for x in 0..<work where dark[y * work + x] { if first < 0 { first = x }; last = x }
+    if first >= 0 { for x in first...last { rows[y * work + x] = true } }
+}
+var cols = [Bool](repeating: false, count: work * work)
+for x in 0..<work {
+    var first = -1, last = -1
+    for y in 0..<work where dark[y * work + x] { if first < 0 { first = y }; last = y }
+    if first >= 0 { for y in first...last { cols[y * work + x] = true } }
+}
+var solid = [Bool](repeating: false, count: work * work)
+var bodyPixels = 0
+for i in 0..<(work * work) {
+    solid[i] = rows[i] && cols[i]
+    if solid[i] { bodyPixels += 1 }
+}
+print("主体像素 \(bodyPixels)（\(String(format: "%.1f", Double(bodyPixels) * 100 / Double(work * work)))%）")
+
+// ---- 合成 alpha：主体实心（白）+ 深色五官挖空 + 圆形遮罩 ----
+let center = Double(work) / 2
+let radius = center * 0.99
+var out = [UInt8](repeating: 0, count: work * work * 4)
+var opaque = 0
+for i in 0..<(work * work) {
+    let x = i % work, y = i / work
+    let dx = Double(x) + 0.5 - center
+    let dy = Double(y) + 0.5 - center
+    let inside = (dx * dx + dy * dy).squareRoot() <= radius
+    let lum = lumAt(i)
+    // 五官（眼珠 / 鼻孔 / 深棕描边内部）用更暗的阈值挖掉，露出菜单栏底色
+    let isFeature = lum < 120
+    let on = solid[i] && inside && !isFeature
+    let o = i * 4
+    let v: UInt8 = on ? 255 : 0
+    out[o] = v; out[o + 1] = v; out[o + 2] = v; out[o + 3] = v
+    if on { opaque += 1 }
 }
 print("不透明像素 \(opaque)（\(String(format: "%.1f", Double(opaque) * 100 / Double(work * work)))%）")
 
 guard let provider = CGDataProvider(data: Data(out) as CFData),
-      let lineArt = CGImage(width: work, height: work, bitsPerComponent: 8, bitsPerPixel: 32,
-                            bytesPerRow: work * 4, space: CGColorSpaceCreateDeviceRGB(),
-                            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-                            provider: provider, decode: nil,
-                            shouldInterpolate: true, intent: .defaultIntent) else {
-    print("❌ 生成线稿失败"); exit(1)
+      let art = CGImage(width: work, height: work, bitsPerComponent: 8, bitsPerPixel: 32,
+                        bytesPerRow: work * 4, space: CGColorSpaceCreateDeviceRGB(),
+                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                        provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else {
+    print("❌ 生成失败"); exit(1)
 }
 
 func write(_ size: Int, _ name: String) -> Bool {
@@ -157,7 +137,7 @@ func write(_ size: Int, _ name: String) -> Bool {
                             bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
     c.interpolationQuality = .high
-    c.draw(lineArt, in: CGRect(x: 0, y: 0, width: size, height: size))
+    c.draw(art, in: CGRect(x: 0, y: 0, width: size, height: size))
     guard let img = c.makeImage() else { return false }
     let rep = NSBitmapImageRep(cgImage: img)
     guard let data = rep.representation(using: .png, properties: [:]) else { return false }
@@ -166,5 +146,4 @@ func write(_ size: Int, _ name: String) -> Bool {
     return true
 }
 
-let ok = write(baseSize, "status-item-doyah.png") && write(baseSize * 2, "status-item-doyah@2x.png")
-exit(ok ? 0 : 1)
+exit((write(base, "status-item-doyah.png") && write(base * 2, "status-item-doyah@2x.png")) ? 0 : 1)
