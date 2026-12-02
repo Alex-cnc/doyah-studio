@@ -103,6 +103,22 @@ for i in 0..<(work * work) {
 }
 print("主体像素 \(bodyPixels)（\(String(format: "%.1f", Double(bodyPixels) * 100 / Double(work * work)))%）")
 
+// ---- 垂直定位：内容在画布内**居中偏上** ----
+// 人类主人 2026-12-02：「位置要稍微靠上面一点，就是上面留的区域多了」——
+// 取景给的是头部中心，但剪影下半（下颌/脖子）让视觉重心偏下。这里按实心包围盒自动对中，
+// 再往上抬 2%（菜单栏图标的视觉惯例是略偏上，不是几何居中）。
+var yTop = work, yBottom = 0
+for y in 0..<work {
+    for x in 0..<work where solid[y * work + x] {
+        if y < yTop { yTop = y }
+        if y > yBottom { yBottom = y }
+    }
+}
+let contentCenter = Double(yTop + yBottom) / 2
+let targetCenter = Double(work) / 2 - Double(work) * 0.05
+let shiftY = Int((contentCenter - targetCenter).rounded())   // >0 ⇒ 内容要往上搬
+print("垂直定位：内容 \(yTop)…\(yBottom) 中心 \(Int(contentCenter)) → 目标 \(Int(targetCenter))，上移 \(shiftY)px")
+
 // ---- 合成 alpha：主体实心（白）+ 深色五官挖空 + 圆形遮罩 ----
 let center = Double(work) / 2
 let radius = center * 0.99
@@ -115,8 +131,11 @@ for i in 0..<(work * work) {
     let inside = (dx * dx + dy * dy).squareRoot() <= radius
     let lum = lumAt(i)
     // 五官（眼珠 / 鼻孔 / 深棕描边内部）用更暗的阈值挖掉，露出菜单栏底色
-    let isFeature = lum < 120
-    let on = solid[i] && inside && !isFeature
+    let sy2 = y + shiftY
+    let insideSolid = sy2 >= 0 && sy2 < work ? solid[sy2 * work + x] : false
+    let srcLum = sy2 >= 0 && sy2 < work ? lumAt(sy2 * work + x) : 255.0
+    let isFeature = srcLum < 120
+    let on = insideSolid && inside && !isFeature
     let o = i * 4
     let v: UInt8 = on ? 255 : 0
     out[o] = v; out[o + 1] = v; out[o + 2] = v; out[o + 3] = v
