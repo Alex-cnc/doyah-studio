@@ -326,12 +326,12 @@ struct DoyahStudioApp: App {
                         ResidencyInputs(
                             launchAtLogin: appState.launchAtLogin,
                             // **点验开关**（`DOYAH_RESIDENCY_PROBE`）：给「本机确实没配 IM」时手动验常驻界面用。
-                            // 「通道已配」取**凭据层事实**（AppID + Secret 都在），不再看 `agentIMSettings.environment`
-                            // —— 那字段是「正式 / 沙箱」选项，没选过就是 nil，会把一条已上线的通道判成没配，
-                            // 结果 `wantsStatusItem` 恒为 false、菜单栏永远不出现图标（2026-12-02 实测）。
+                            // 「通道已配」取**配置面文件**（`agentIMSettings`：环境 / 中继 / 接收开关），
+                            // 不看钥匙串里的 Secret（重签名换 ACL 会读不到，害得通道被判成没配），
+                            // 也不看 `environment` 单独一个字段（2026-12-02 两次真机踩过）。
                             imChannelEnabled: ProcessInfo.processInfo
                                 .environment["DOYAH_RESIDENCY_PROBE"] != nil
-                                || (!appState.agentIMAppID.isEmpty && appState.hasAgentIMSecret)
+                                || !appState.agentIMSettings.isEmpty
                         )
                     }
                     // **审批请求也要送到手机**：桌面弹层是主路，IM 是同一张单的第二条路。

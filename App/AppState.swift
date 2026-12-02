@@ -3836,6 +3836,9 @@ final class AppState: ObservableObject {
         // 而这份数据是**异步/晚于** `install` 就绪的 —— 少了这一跳，菜单栏图标能不能出现就成了时序运气
         // （2026-12-02 实测：同一份二进制，一次启动有图标、下一次没有）。
         defer { NotificationCenter.default.post(name: .doyahResidencyInputsChanged, object: nil) }
+        // 配置面在**文件**里，与钥匙串无关 ⇒ 先读。原先它排在凭据的 `guard` 之后，
+        // 钥匙串一旦读不到（重签名换 ACL 等）就一起不加载，「通道配没配」被连坐成 false（2026-12-02 真机）。
+        agentIMSettings = agentIMCredentialStore.settings(for: .qq)
         guard let status = try? agentIMCredentialStore.status(for: .qq) else {
             agentIMAppID = ""
             hasAgentIMSecret = false
@@ -3847,8 +3850,6 @@ final class AppState: ObservableObject {
         hasAgentIMSecret = status.secretConfigured
         agentIMSecretLength = status.secretLength
         agentIMSecretTail = status.secretTail
-        // 配置面与凭据同一份文件：刷新凭据时一起读，避免「凭据换了、地址还是上一次的」。
-        agentIMSettings = agentIMCredentialStore.settings(for: .qq)
     }
 
     /// 存通道凭据。`secret` 传 nil（面板留空）⇒ 只改 AppID，不动已存的 Secret。
