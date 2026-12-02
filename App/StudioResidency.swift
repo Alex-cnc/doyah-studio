@@ -128,7 +128,7 @@ final class StudioResidencyController: NSObject {
         // 从法斗母版取边缘生成（Sobel + 圆形遮罩），`isTemplate` 让系统按深/浅色栏自动着色。
         // 取不到就退爪印，不退数据库圆柱 —— 那正是主人否掉的那个形象。
         let mascot = NSImage(named: "status-item-doyah")
-        mascot?.size = NSSize(width: 18, height: 18)
+        mascot?.size = NSSize(width: 20, height: 20)
         mascot?.isTemplate = true
         item.button?.image = mascot ?? NSImage(systemSymbolName: "pawprint.fill",
                                                accessibilityDescription: nil)

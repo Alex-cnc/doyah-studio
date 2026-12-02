@@ -25,8 +25,11 @@ Linux 侧八档 hicolor 同源重出。本目录四份资产的现状见下表�
 
 | 文件 | 说明 |
 |---|---|
-| `status-item-doyah.png` | 18×18 菜单栏模板图（法斗线稿，圆形） |
-| `status-item-doyah@2x.png` | 36×36 同源 @2x |
+| `status-item-doyah.png` | 20×20 菜单栏模板图（法斗线稿，圆形） |
+| `status-item-doyah@2x.png` | 40×40 同源 @2x |
+
+**尺寸口径**（2026-12-02 人类主人：「法斗的大小再大一点，可以参考 QQ 的那个企鹅大小」）：
+20pt，与菜单栏其它第三方图标视觉等大。此前 18pt 且母版四周留白未裁，看起来小一圈。
 
 **为什么不是直接缩 `AppIcon-source.png`**：菜单栏图标是面板的一部分，系统图标统一是**单色线稿**
 （`isTemplate = true`，系统按深/浅色栏自动着色）。贴一张带米色底的彩色插画，在菜单栏上像缩略图而不是图标。
@@ -35,12 +38,13 @@ Linux 侧八档 hicolor 同源重出。本目录四份资产的现状见下表�
 **怎么重生**（不要手改这两张）：
 
 ```bash
-swift Scripts/make-status-icon.swift App/Resources/AppIcon-source.png App/Resources 2 60
-#                                                          源图                     目录  膨胀轮数 边缘阈值
+swift Scripts/make-status-icon.swift App/Resources/AppIcon-source.png App/Resources 2 50 20
+#                                                          源图                     目录 膨胀轮 阈值 基础尺寸
 ```
 
-生成方式 = 取母版居中方形 → **Sobel 边缘检测**取轮廓（亮度阈值会把大块深棕口鼻整片填白）→
-膨胀 2 轮（18pt 下细线会消失）→ 圆形遮罩内缩 4%。
+生成方式 = **先按暗像素包围盒裁紧头部**（母版四周有米色圆底留白，不裁则图标显小；
+在线稿上放大又会让线条糊）→ Sobel 边缘检测（阈值 50）→ 膨胀 2 轮（20pt 下细线会断）→
+圆形遮罩内缩 3%。
 `Scripts/build-app.sh` 里**点名拷贝**这两张，缺任一张直接出包失败（`App/Resources` 被 SwiftPM exclude）。
 
 ## 为什么不能直接把 `.icns` 拷到 Linux
