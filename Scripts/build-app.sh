@@ -443,6 +443,17 @@ fi
 SOUL="${ROOT}/App/Resources/soul-L0.md"
 if [ ! -f "${SOUL}" ]; then echo "❌ 灵魂文件缺失：${SOUL}（App 会如实报 L0 未载入，但不许就这么出包）" >&2; exit 1; fi
 cp "${SOUL}" "${APP}/Contents/Resources/soul-L0.md"
+# 菜单栏图标 = 法斗 Doyah（2026-12-02 人类主人令）：`App/StudioResidency.swift` 按资源名
+# `status-item-doyah` 取图（NSImage(named:) 自动找 `@2x`），与壁纸同理**必须点名拷贝**。
+# 缺了就出包失败，而不是让它静默退回系统符号 —— 用户要的是产品形象，不是圆柱也不是爪印。
+for f in "status-item-doyah.png" "status-item-doyah@2x.png"; do
+  SRC="${ROOT}/App/Resources/${f}"
+  if [ ! -f "${SRC}" ]; then
+    echo "❌ 菜单栏图标缺失：${SRC}（App 会退回系统符号，与品牌形象不符；用 sips 从 AppIcon-source.png 重出 18/36 两档）" >&2
+    exit 1
+  fi
+  cp "${SRC}" "${APP}/Contents/Resources/${f}"
+done
 WALLPAPERS=$(ls "${ROOT}"/App/Resources/wallpaper-*.jpg 2>/dev/null || true)
 if [ -z "${WALLPAPERS}" ]; then
   echo "错误：${ROOT}/App/Resources 里没有 wallpaper-*.jpg —— 壁纸皮肤会静默失效（值表见 Core/WallpaperSkin.swift）" >&2
