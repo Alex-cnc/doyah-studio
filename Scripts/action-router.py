@@ -161,6 +161,47 @@ def load_rule_index() -> list[dict]:
     return out
 
 
+def ack_file(session: str) -> Path:
+    return ROOT / ".build" / "rule-load" / f"{session}.json"
+
+
+def do_ack(session: str, paths: list[str]) -> Path:
+    """记一条「已加载过这些条文」的留痕（工具层钩子在写文件前调 --gate，写完调 --ack）。"""
+    from datetime import datetime
+    stages = stages_for_paths(paths) or []
+    data = {"session": session, "at": datetime.now().isoformat(timespec="seconds"),
+            "paths": paths, "stages": stages}
+    p = ack_file(session)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return p
+
+
+def gate_missing(session: str, paths: list[str]) -> list[str]:
+    """本次路径涉及的环节，有多少没在留痕里；空 = 放行。"""
+    need = set(stages_for_paths(paths) or [])
+    p = ack_file(session)
+    if not p.exists():
+        return sorted(need) if need else []
+    try:
+        have = set(json.loads(p.read_text(encoding="utf-8")).get("stages", []))
+    except Exception:
+        return sorted(need) if need else []
+    return sorted(need - have)
+
+
+def render_gate(session: str, paths: list[str]) -> list[str]:
+    """钩子用：把「动手前该读的那几条」直接当成错误内容返回，模型读了才会继续。"""
+    acts = actions_for(paths)
+    narrow = stages_for_paths(paths)
+    out = [f"❌ 动手前没加载规范条文（会话 {session}；目标 {len(paths)} 个路径）",
+           "   先读下面这些，读完跑一次 `--ack` 留痕，再动手："]
+    for act in acts:
+        sub = [p for p in paths if act in actions_for([p])]
+        out += render_rules(act, brief=False, stages=stages_for_paths(sub) or narrow)
+    return out
+
+
 def stages_for_paths(paths: list[str]) -> list[str] | None:
     """改动路径 → 收窄后的环节（并集）；没有一条规则命中 ⇒ None（调用方退回动作级）。"""
     hit: list[str] = []
@@ -427,7 +468,20 @@ def self_test() -> int:
     ok = stages_for_paths(["Platform/linux/README.md"]) is None
     print(("  ✓ " if ok else "  ✗ ") + "负例：无关路径 ⇒ 不收窄（回落动作级）")
     bad += 0 if ok else 1
-    checks_added = 2 + 1 + 1 + len(ACTIONS) + 2 + 2
+    # 工具层门：没留痕必须判红，留痕后放行（这条就是「钩子逼它先读」的判据）
+    tmp_sess = "__selftest__"
+    probe_paths = ["Core/AgentLoop.swift"]
+    f_ack = ack_file(tmp_sess)
+    if f_ack.exists():
+        f_ack.unlink()
+    miss0 = gate_missing(tmp_sess, probe_paths)
+    do_ack(tmp_sess, probe_paths)
+    miss1 = gate_missing(tmp_sess, probe_paths)
+    ack_file(tmp_sess).unlink(missing_ok=True)
+    ok = bool(miss0) and not miss1
+    print(("  ✓ " if ok else "  ✗ ") + f"门禁：未留痕判红（缺 {miss0}）→ 留痕后放行（缺 {miss1}）")
+    bad += 0 if ok else 1
+    checks_added = 2 + 1 + 1 + len(ACTIONS) + 2 + 2 + 1
     # 负例：清单里的动作都必须有判据，否则「有规则无判据」
     empty = [n for n, a in ACTIONS.items() if not a["checks"]]
     print(("  ✓ " if not empty else "  ✗ ") + f"每个动作都有判据（空判据动作：{empty or '无'}）")
@@ -463,7 +517,30 @@ def main() -> int:
     ap.add_argument("--trace-check", metavar="MSG_FILE",
                     help="commit-msg 钩子用：按待提交信息判「改规范有没有留痕」")
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--path", action="append", default=[],
+                    help="目标路径（可多次）；工具层钩子在写文件前用它算该加载的条文")
+    ap.add_argument("--ack", metavar="SESSION", help="留痕：记下本次会话已加载过这些条文")
+    ap.add_argument("--gate", metavar="SESSION",
+                    help="工具层钩子用：没留痕就返回该读的条文并判红（rc=1），留过才放行")
     args = ap.parse_args()
+
+    if args.ack or args.gate:
+        if not args.path:
+            print("--ack / --gate 需要至少一个 --path")
+            return 2
+        session = args.ack or args.gate
+        if args.ack:
+            p = do_ack(args.ack, args.path)
+            print(f"✓ 已留痕：{p.relative_to(ROOT)}（环节 {'/'.join(stages_for_paths(args.path) or []) or '—'}）")
+            return 0
+        missing = gate_missing(args.gate, args.path)
+        if not missing:
+            print(f"✓ 已加载过本次涉及的条文（会话 {session}）")
+            return 0
+        for line in render_gate(session, args.path):
+            print(line)
+        print(f"\n   缺环节：{'/'.join(missing)} ⇒ 未加载不许动手")
+        return 1
 
     if args.self_test:
         return self_test()
