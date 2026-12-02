@@ -128,13 +128,14 @@ final class StudioResidencyController: NSObject {
         // 长度收窄到 24pt（默认 squareLength 更宽）：菜单栏项多时系统会把最左的项收进 `<<`
         // 隐藏区，收窄几 pt 是让法斗留在可见区里的最小代价（2026-12-02 实测被隐藏过）。
         let item = NSStatusBar.system.statusItem(withLength: 24)
-        // 菜单栏图标 = **法斗 Doyah 剪影版**（2026-12-02 人类主人令：要 macOS 系统图标那种圆形单色形象；
-        // 细线稿在 20pt 认不出，改「剪影 + 挖空五官」，轮廓取自母版所以一定像法斗）。资源由
-        // `Scripts/make-status-icon.swift` 生成，`isTemplate` 让系统按深/浅色栏自动着色。
+        // 菜单栏图标 = **Doyah Studio 头像的圆形小版**（2026-12-02 人类主人令：拿 `icon-1024.png`
+        // 这张标准法斗形象做，就是 App 头像本身）。**不设 `isTemplate`** —— 单色剪影把法斗压成
+        // 「大立耳 + 一个洞」，20pt 读作猪/熊（连否四轮）；头像缩下去颜色和形状都还在。
+        // 资源由 `Scripts/make-status-icon.swift` 生成（降采样 + 圆形裁切）。
         // 取不到就退爪印，不退数据库圆柱 —— 那正是主人否掉的那个形象。
         let mascot = NSImage(named: "status-item-doyah")
         mascot?.size = NSSize(width: 20, height: 20)
-        mascot?.isTemplate = true
+        mascot?.isTemplate = false
         item.button?.image = mascot ?? NSImage(systemSymbolName: "pawprint.fill",
                                                accessibilityDescription: nil)
         item.button?.toolTip = LocalizedStrings.text(
