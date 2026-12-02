@@ -88,6 +88,34 @@ public struct AgentSelfCheckReport: Equatable, Sendable {
 /// 「自验说对、完成判据说不对」的两套标准。这里只把**那一份结论**与命令退出码折成一张表。
 public enum AgentSelfCheck {
 
+    /// 「写完之后自己被独立读回过」的路径集合 —— **工具层自证**，不看模型说什么。
+    ///
+    /// 判定（三条同时成立才算）：
+    /// ① 该路径有写 / 改；② 取**最后一次**写 / 改的内容指纹（多次改同一文件时，以最终态为准）；
+    /// ③ 此后有一次 `read` 命中同一路径、**指纹逐字相同**、且跳号在最后那次写之后。
+    ///
+    /// 保守处（宁可判红）：
+    /// · 写完没人读 ⇒ 不算（没被独立确认过）；
+    /// · 读到的指纹不同 ⇒ 不算（盘上不是写进去的那份，可能是被改了、也可能读的是别的内容）；
+    /// · 指纹为空（工具没给内容）⇒ 不算；
+    /// · 读发生在写之前 ⇒ 不算（那是旧内容）。
+    static func readBackConfirmedPaths(in evidence: [AgentCompletionEvidence]) -> Set<String> {
+        var lastWrite: [String: AgentCompletionEvidence] = [:]
+        for entry in evidence where entry.kind == .write || entry.kind == .edit {
+            guard !entry.path.isEmpty, !entry.digest.isEmpty else { continue }
+            if let current = lastWrite[entry.path], current.step > entry.step { continue }
+            lastWrite[entry.path] = entry
+        }
+        var confirmed: Set<String> = []
+        for (path, written) in lastWrite {
+            let hit = evidence.contains {
+                $0.kind == .read && $0.path == path && $0.digest == written.digest && $0.step > written.step
+            }
+            if hit { confirmed.insert(path) }
+        }
+        return confirmed
+    }
+
     /// 折出本轮的自验报告。
     /// - Parameters:
     ///   - evidence: 这一轮工具层真的产出的账（写 / 改 / 命令 / 读）。
@@ -96,13 +124,20 @@ public enum AgentSelfCheck {
     public static func report(evidence: [AgentCompletionEvidence],
                               verifiedPaths: Set<String> = [],
                               failedCommandSteps: Set<Int> = []) -> AgentSelfCheckReport {
+        // **工具层自己作证**（2026-12-02 真机由头）：模型漏写一行 `EVIDENCE:`，
+        // `verifiedPaths` 就会是空的，于是一轮 20 跳、盘上文件明明改对了，也全判 `unverified`。
+        // 那条链把「交付质量」押在「模型愿不愿意写格式行」上，换模型就塌。
+        // 这里补一条**不依赖模型说辞**的路：同一路径最后一次写 / 改之后，
+        // 有一次独立读取读回了**同一个内容指纹** ⇒ 那份产物此刻确实在盘上，自验成立。
+        // 仍然是「不许自证」：读回是工具层的账，不是模型的话。
+        let readBack = readBackConfirmedPaths(in: evidence)
         var items: [AgentSelfCheckItem] = []
         for entry in evidence {
             switch entry.kind {
             case .read:
                 continue          // ③ 只读不算动作
             case .write, .edit:
-                let ok = verifiedPaths.isEmpty ? false : verifiedPaths.contains(entry.path)
+                let ok = verifiedPaths.contains(entry.path) || readBack.contains(entry.path)
                 items.append(AgentSelfCheckItem(
                     kind: .file, toolName: entry.toolName, target: entry.path,
                     passed: ok, reason: ok ? "" : "unverified", step: entry.step))

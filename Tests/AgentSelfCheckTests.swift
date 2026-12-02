@@ -104,4 +104,86 @@ final class AgentSelfCheckTests: XCTestCase {
         XCTAssertTrue(report.code.hasPrefix("selfCheck:"), "审计按前缀认，不许改成人话")
         XCTAssertFalse(report.code.contains(" "), "机器码里不许带空格：\(report.code)")
     }
+
+    // MARK: - ④ 工具层自证：写完被独立读回（2026-12-02 真机由头）
+
+    /// 带内容的写 / 改 / 读（指纹按同一算法算，和 `EVIDENCE:` 那条链用的是同一个串）。
+    private func wrote(_ path: String, _ text: String, step: Int) -> AgentCompletionEvidence {
+        AgentCompletionEvidence(kind: .write, toolName: "write_file", path: path,
+                                digest: AgentCompletionEvidence.digest(of: text), step: step)
+    }
+
+    private func edited(_ path: String, _ text: String, step: Int) -> AgentCompletionEvidence {
+        AgentCompletionEvidence(kind: .edit, toolName: "edit_file", path: path,
+                                digest: AgentCompletionEvidence.digest(of: text), step: step)
+    }
+
+    private func readBack(_ path: String, _ text: String, step: Int) -> AgentCompletionEvidence {
+        AgentCompletionEvidence(kind: .read, toolName: "read_file", path: path,
+                                digest: AgentCompletionEvidence.digest(of: text), step: step)
+    }
+
+    /// **模型没写 `EVIDENCE:` 行也不许把活判死**：写完被独立读回、指纹一致 ⇒ 自验成立。
+    func testReadBackAfterWriteConfirmsThePathWithoutAnyClaim() {
+        let report = AgentSelfCheck.report(
+            evidence: [wrote("a.txt", "T1", step: 1), readBack("a.txt", "T1", step: 2)],
+            verifiedPaths: [])
+        XCTAssertEqual(report.status, .passed, "读回一致就是证据，不该因为模型没引用而判红")
+        XCTAssertEqual(report.code, "selfCheck:1/1")
+    }
+
+    /// **负例（必须能红）**：写完没人读 ⇒ 仍然不许放行 —— 否则这条就不是补充，而是把自验废掉。
+    func testWriteWithoutReadBackStillFails() {
+        let report = AgentSelfCheck.report(evidence: [wrote("a.txt", "T1", step: 1)], verifiedPaths: [])
+        XCTAssertEqual(report.status, .failed)
+        XCTAssertEqual(report.code, "selfCheckFailed:unverified")
+    }
+
+    /// **负例**：读到的内容与写进去的不同 ⇒ 盘上不是那份东西，判红。
+    func testReadBackWithDifferentContentStillFails() {
+        let report = AgentSelfCheck.report(
+            evidence: [wrote("a.txt", "T1", step: 1), readBack("a.txt", "被人改过", step: 2)],
+            verifiedPaths: [])
+        XCTAssertEqual(report.status, .failed, "指纹对不上就是没对上，不许因为「读过」就算过")
+    }
+
+    /// **负例**：读发生在写之前 —— 那是旧内容，不能拿来给这次写作证。
+    func testReadBeforeWriteDoesNotCount() {
+        let report = AgentSelfCheck.report(
+            evidence: [readBack("a.txt", "T1", step: 0), wrote("a.txt", "T1", step: 1)],
+            verifiedPaths: [])
+        XCTAssertEqual(report.status, .failed)
+    }
+
+    /// **现场复现**（2026-12-02 chat-2A0）：write 21B → edit 22B → read 22B。
+    /// 以**最终态**为准：两条写都算过，不许因为中间那次写被下次改覆盖而判红。
+    func testMultiStepEditUsesFinalStateForReadBack() {
+        let original = "T1-hello\nT2-original\n"
+        let rewritten = "T1-hello\nT2-rewritten\n"
+        let report = AgentSelfCheck.report(
+            evidence: [wrote("selftest.txt", original, step: 0),
+                       edited("selftest.txt", rewritten, step: 4),
+                       readBack("selftest.txt", rewritten, step: 8)],
+            verifiedPaths: [])
+        XCTAssertEqual(report.status, .passed, "最终态被读回 ⇒ 该路径成立")
+        XCTAssertEqual(report.items.count, 2, "两次写都要列出来，一条都不许漏")
+        XCTAssertEqual(report.passedCount, 2)
+        XCTAssertEqual(report.code, "selfCheck:2/2")
+    }
+
+    /// **负例**：读回救不了命令失败 —— 文件那部分成立，命令 exit≠0 仍然判红。
+    func testReadBackDoesNotRescueAFailingCommand() {
+        let report = AgentSelfCheck.report(
+            evidence: [wrote("a.txt", "T1", step: 1), readBack("a.txt", "T1", step: 2), command(2, step: 3)],
+            verifiedPaths: [])
+        XCTAssertEqual(report.status, .failed)
+        XCTAssertEqual(report.code, "selfCheckFailed:exitNonZero:2")
+    }
+
+    /// 完成判据复核过的路径**照样算过**（旧路不许因为新增一条路而失效）。
+    func testVerifiedPathStillPassesWithoutReadBack() {
+        let report = AgentSelfCheck.report(evidence: [wrote("a.txt", "T1", step: 1)],
+                                           verifiedPaths: ["a.txt"])
+        XCTAssertEqual(report.status, .passed)
+    }
 }
