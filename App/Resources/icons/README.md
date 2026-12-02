@@ -21,6 +21,28 @@ Linux 侧八档 hicolor 同源重出。本目录四份资产的现状见下表�
 | `AppIcon-1024.png` | macOS / 通用 | ✅ 已提交（走 `git add -f`；`.gitignore` 第 49 行仍排除该路径） | **= 母版逐字节副本**（与 `AppIcon-source.png` 同 sha256 `b42a81f9…`）。2026-10-08 统一图标后它**不再是**「824 内缩的 macOS 成品」；2026-10-09 起母版本身即透明底 |
 | `icons/hicolor/**/doyahstudio.png` | 仅 Linux | ✅ 已提交 | 8 档尺寸（16/24/32/48/64/128/256/512），真 PNG，**由母版等比重生**（2026-10-09 透明底母版重出；`Scripts/make-linux-icons.sh` 默认源），直接可装进图标主题 |
 
+## 菜单栏（状态项）图标 —— 2026-12-02 起
+
+| 文件 | 说明 |
+|---|---|
+| `status-item-doyah.png` | 18×18 菜单栏模板图（法斗线稿，圆形） |
+| `status-item-doyah@2x.png` | 36×36 同源 @2x |
+
+**为什么不是直接缩 `AppIcon-source.png`**：菜单栏图标是面板的一部分，系统图标统一是**单色线稿**
+（`isTemplate = true`，系统按深/浅色栏自动着色）。贴一张带米色底的彩色插画，在菜单栏上像缩略图而不是图标。
+（人类主人 2026-12-02：「用这个法斗为圆形、只有白色线条的形象」。）
+
+**怎么重生**（不要手改这两张）：
+
+```bash
+swift Scripts/make-status-icon.swift App/Resources/AppIcon-source.png App/Resources 2 60
+#                                                          源图                     目录  膨胀轮数 边缘阈值
+```
+
+生成方式 = 取母版居中方形 → **Sobel 边缘检测**取轮廓（亮度阈值会把大块深棕口鼻整片填白）→
+膨胀 2 轮（18pt 下细线会消失）→ 圆形遮罩内缩 4%。
+`Scripts/build-app.sh` 里**点名拷贝**这两张，缺任一张直接出包失败（`App/Resources` 被 SwiftPM exclude）。
+
 ## 为什么不能直接把 `.icns` 拷到 Linux
 
 macOS 的应用图标是 `.icns`（Apple 专用容器，内部按尺寸分档存放 16…1024 的位图），GNOME / KDE / XFCE

@@ -123,11 +123,13 @@ final class StudioResidencyController: NSObject {
             return
         }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        // 菜单栏图标 = **法斗 Doyah**（2026-12-02 人类主人令：不要数据库圆柱，要产品形象）。
-        // 资源由 `Scripts/build-app.sh` 点名拷贝（SwiftPM 把 `App/Resources` 整目录 exclude）；
-        // 取不到就退爪印，不退数据库图标 —— 那正是主人否掉的那个形象。
+        // 菜单栏图标 = **法斗 Doyah 的线稿版**（2026-12-02 人类主人令：要 macOS 系统图标那种
+        // 「圆形 + 白色线条」，不是把彩色插画贴上去）。资源由 `Scripts/make-status-icon.swift`
+        // 从法斗母版取边缘生成（Sobel + 圆形遮罩），`isTemplate` 让系统按深/浅色栏自动着色。
+        // 取不到就退爪印，不退数据库圆柱 —— 那正是主人否掉的那个形象。
         let mascot = NSImage(named: "status-item-doyah")
         mascot?.size = NSSize(width: 18, height: 18)
+        mascot?.isTemplate = true
         item.button?.image = mascot ?? NSImage(systemSymbolName: "pawprint.fill",
                                                accessibilityDescription: nil)
         item.button?.toolTip = LocalizedStrings.text(
