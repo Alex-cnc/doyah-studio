@@ -632,6 +632,8 @@ final class DesignTokenRatchetTests: XCTestCase {
     ///    涨的全部是「关窗不终止 + 状态项」这段原本缺失的活代码。
     /// ｜ 2026-12-02 菜单栏图标换「法斗线稿」（`isTemplate = true` 一行，让系统按深/浅色栏自动着色；
     ///    不设它，白线在浅色栏上直接看不见）：代码行 46711 → **46712**（+1）。
+    /// ｜ 2026-12-02 常驻口径补一跳（`refreshAgentIMCredentials` 末尾 post，见 `defer`）：
+    ///    凭据是晚于 `install` 就绪的，没有这一跳，「菜单栏有没有图标」就成了时序运气 —— 代码行 → **46713**（+1）。
     /// 这一条是「搬过来没换口径」的证据 —— 计数超预算就红（2026-11-22 起改成预算口径）。
     func testMeasuredReadingMatchesTheOldGatesNumbers() throws {
         let face = try repoScan()
@@ -640,7 +642,7 @@ final class DesignTokenRatchetTests: XCTestCase {
         // 只能人工改常量（今天半天内响了 46421 → 46520 → 46525 两次）。那种写法把「一次性搬迁核对」
         // 做成了永久断言，判据从守不变量退化成记流水（第八十条：该是**预算 + 读数**）。
         // 现在：预算 = 上次实测（只许降），超了就红并要求先报读数再决定是否上调；缩了不红（绿着等下次下调）。
-        let codeLineBudget = 46712
+        let codeLineBudget = 46713
         print("🧪 设计令牌扫描面：代码行 \(face.codeLines) / 预算 \(codeLineBudget)（只许降）")
         XCTAssertLessThanOrEqual(face.codeLines, codeLineBudget,
             "扫描面的代码行数超预算（预算 = 上一次实测）。超了先报读数、说明为什么必须涨，再上调预算")

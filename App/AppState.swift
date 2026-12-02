@@ -3832,6 +3832,10 @@ final class AppState: ObservableObject {
 
     /// 把盘上与钥匙串里的通道凭据读进界面状态（AppID 明文 + Secret 只留长度与尾 4）。
     func refreshAgentIMCredentials() {
+        // 凭据/配置面刷新完 ⇒ 常驻口径必须重算：状态项建不建取决于「通道配没配」，
+        // 而这份数据是**异步/晚于** `install` 就绪的 —— 少了这一跳，菜单栏图标能不能出现就成了时序运气
+        // （2026-12-02 实测：同一份二进制，一次启动有图标、下一次没有）。
+        defer { NotificationCenter.default.post(name: .doyahResidencyInputsChanged, object: nil) }
         guard let status = try? agentIMCredentialStore.status(for: .qq) else {
             agentIMAppID = ""
             hasAgentIMSecret = false
