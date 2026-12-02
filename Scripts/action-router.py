@@ -28,6 +28,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -85,6 +86,148 @@ ACTIONS: dict[str, dict] = {
 }
 
 HEAVY = {"__swift_test__", "__npm_test__", "__verify_all__"}
+
+# ── 动作 → 条文检索（2026-12-02）────────────────────────────────────────────
+# 问题：85 条不能整册塞给 Agent；它真正需要的是「这一刻该加载哪几条」。
+# 做法：条文已挂「归属环节」（rule-sections.json 的 27 个 ID），把动作映射到环节，
+#       再叠加少量「全局」条（按标题匹配，标题不漂）。检索键全部来自规范自身，
+#       不另维护一套分类 —— 两套分类一定会漂，漂了就是第二套规矩。
+RULE_BOOK_EXPECT = {"Docs/通用开发规范.md": 85, "Docs/项目管理规范.md": 40}
+SECTIONS_FILE = "Scripts/rule-sections.json"
+
+STAGES_BY_ACTION: dict[str, list[str]] = {
+    "改文档": ["A1", "A2", "A3", "A4", "E1", "F4"],
+    "改判据脚本": ["C1", "C3"],
+    "改代码": ["B1", "B2", "B6", "C1", "C4"],
+    "改前端": ["B1", "B6", "C1", "C2", "F4"],
+    "动凭据或用户数据": ["B4", "C5", "F1"],
+    "推送": ["B2", "C3", "E2"],
+}
+
+# 路径 → 环节收窄：改需求书和改一单，该加载的不是同一批条文。
+# 命中多条取并集；一条都不命中 ⇒ 退回动作级环节（宁多勿漏）。
+STAGES_BY_PATH: list[tuple[str, list[str]]] = [
+    (r"Docs/.*需求规格.*\.md$", ["A1", "A2"]),
+    (r"Docs/.*概要设计.*\.md$", ["A2", "B6"]),
+    (r"Docs/.*详细设计.*\.md$", ["A2", "B6"]),
+    (r"Docs/.*任务清单.*\.md$", ["A3", "C3"]),
+    (r"^(AGENTS\.md|Docs/.*规范.*\.md)$", ["A1", "A2"]),
+    (r"^Scripts/.*\.(py|sh)$", ["C1", "C3"]),
+    (r"^Tests/.*\.swift$", ["C1"]),
+    (r"^App/.*\.swift$", ["B1", "C2"]),
+    (r"^Core/.*Agent[^/]*\.swift$", ["B1", "B4", "B6", "F1"]),
+    (r"^App/Resources/|\.secrets|credentials", ["B4", "C5"]),
+]
+
+# 全局条（归属环节=全局）里，哪些动作必须额外加载 —— 按标题片段匹配
+GLOBAL_BY_ACTION: dict[str, list[str]] = {
+    "改文档": ["本规范的效力与范围", "版本与生效"],
+    "改判据脚本": ["判据必须声明覆盖范围", "必须判红", "独立验收层"],
+    "改代码": ["不擅自改外部状态"],
+    "改前端": ["不弹窗要授权"],
+    "动凭据或用户数据": ["不弹窗要授权", "不擅自改外部状态"],
+    "推送": ["报数报「还剩多少」", "版本与生效"],
+}
+
+
+def load_sections() -> dict[str, dict]:
+    """环节 ID → {阶段, 名称, 出口}；读不到就返回空（检索降级为只按动作给索引）。"""
+    p = ROOT / SECTIONS_FILE
+    if not p.exists():
+        return {}
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    return {s["id"]: s for s in data.get("环节", []) if s.get("id")}
+
+
+def load_rule_index() -> list[dict]:
+    """解析两册条文 → [{book, no, title, stage, checks}]。条数对不上由 self_test 判红。"""
+    import re as _re
+    out: list[dict] = []
+    for book in RULE_BOOK_EXPECT:
+        p = ROOT / book
+        if not p.exists():
+            continue
+        text = p.read_text(encoding="utf-8")
+        blocks = _re.split(r"(?m)^第([一二三四五六七八九十百零〇0-9]+)条【([^】]+)】", text)
+        for i in range(1, len(blocks), 3):
+            no, title, body = blocks[i], blocks[i + 1], blocks[i + 2]
+            m = _re.search(r"（八）\*\*归属环节\*\*：\s*([A-Z][0-9]|全局)", body)
+            cmds = sorted(set(_re.findall(r"(check-[a-z0-9-]+\.py)", body)))
+            out.append({"book": book, "no": no, "title": title,
+                        "stage": m.group(1) if m else "", "checks": cmds})
+    return out
+
+
+def stages_for_paths(paths: list[str]) -> list[str] | None:
+    """改动路径 → 收窄后的环节（并集）；没有一条规则命中 ⇒ None（调用方退回动作级）。"""
+    hit: list[str] = []
+    for p in paths:
+        for pat, stages in STAGES_BY_PATH:
+            if re.search(pat, p):
+                for s in stages:
+                    if s not in hit:
+                        hit.append(s)
+    return hit or None
+
+
+def rules_for_action(action: str, index: list[dict] | None = None,
+                     stages: list[str] | None = None) -> list[dict]:
+    """动作 → 该加载的条文；给了 stages 就按它收窄（路径级检索比动作级更准）。"""
+    index = index if index is not None else load_rule_index()
+    want = set(stages if stages is not None else STAGES_BY_ACTION.get(action, []))
+    hints = GLOBAL_BY_ACTION.get(action, [])
+    hits: list[dict] = []
+    seen: set[str] = set()
+    for r in index:
+        key = f"{r['book']}#{r['no']}"
+        if r["stage"] in want:
+            if key not in seen:
+                seen.add(key)
+                hits.append(r)
+        elif r["stage"] == "全局" and any(h in r["title"] for h in hints):
+            if key not in seen:
+                seen.add(key)
+                hits.append(r)
+    return hits
+
+
+def render_rules(action: str, brief: bool = False,
+                 stages: list[str] | None = None) -> list[str]:
+    """渲染成可直接读的清单：按阶段分组，条号 + 标题 + 判据命令。"""
+    sections = load_sections()
+    hits = rules_for_action(action, stages=stages)
+    stages_used = stages if stages is not None else STAGES_BY_ACTION.get(action, [])
+    if not hits:
+        return [f"  ⚠️ 本条动作没有检索到任何条文（环节 {stages_used or '未定义'}）—— 检索表坏了，先修 action-router"]
+    by_stage: dict[str, list[dict]] = {}
+    for r in hits:
+        phase = sections.get(r["stage"], {}).get("阶段", "全局" if r["stage"] == "全局" else "未标注")
+        by_stage.setdefault(phase, []).append(r)
+    lines = [f"\n  ── 这次该加载的条文（{len(hits)} 条；环节 {'/'.join(stages_used or []) or '无'}）──"]
+    book_tag = {"Docs/通用开发规范.md": "通用", "Docs/项目管理规范.md": "项目"}
+    for phase in ["全局", "规划", "实现", "验证", "交付", "协作", "运行", "未标注"]:
+        rows = by_stage.get(phase)
+        if not rows:
+            continue
+        lines.append(f"  【{phase}】")
+        for r in rows:
+            st = r["stage"]
+            name = sections.get(st, {}).get("名称", "")
+            tag = book_tag.get(r["book"], "?")
+            head = f"    〔{tag}〕第{r['no']}条【{r['title']}】"
+            if not brief:
+                tail = f" — 环节 {st}{('·' + name) if name else ''}"
+                if r["checks"]:
+                    tail += f" · 判据：{'、'.join(r['checks'])}"
+                head += tail
+            lines.append(head)
+    if not brief:
+        lines.append("  （加载后逐条对照本次改动；判不了/做不到的写进提交信息，别沉默）")
+    return lines
+
 
 # ── 改动路径 → 动作（判据：一条改动可命中多个动作，宁多勿漏）──
 ROUTES: list[tuple[str, str]] = [
@@ -239,6 +382,52 @@ def self_test() -> int:
     ok = sorted(mixed) == sorted(["改文档", "改判据脚本"])   # 顺序随 ROUTES，判定只看集合
     print(("  ✓ " if ok else "  ✗ ") + f"脚本+文档混合改动 → {mixed}（应两个动作都命中）")
     bad += 0 if ok else 1
+    # ── 条文检索（2026-12-02）：覆盖范围 = 解析完整性 + 映射合法性；判不了条文内容对错 ──
+    index = load_rule_index()
+    for book, expect in RULE_BOOK_EXPECT.items():
+        got = sum(1 for r in index if r["book"] == book)
+        ok = got == expect
+        print(("  ✓ " if ok else "  ✗ ") + f"条文解析 {book.rsplit('/', 1)[-1]} → {got} 条（应 {expect}）")
+        bad += 0 if ok else 1
+    orphan = [f"第{r['no']}条" for r in index if not r["stage"]]
+    print(("  ✓ " if not orphan else "  ✗ ") + f"每条都解析得出环节（解析不出：{orphan[:3] or '无'}）")
+    bad += 0 if not orphan else 1
+    sections = load_sections()
+    unknown = sorted({s for v in STAGES_BY_ACTION.values() for s in v} - set(sections))
+    print(("  ✓ " if not unknown else "  ✗ ") + f"动作映射的环节都在 rule-sections.json 里（未知：{unknown or '无'}）")
+    bad += 0 if not unknown else 1
+    for name in ACTIONS:
+        n = len(rules_for_action(name, index))
+        ok = n >= 3
+        print(("  ✓ " if ok else "  ✗ ") + f"检索：{name} → {n} 条（应 ≥3）")
+        bad += 0 if ok else 1
+    # 负例①：环节表清空 ⇒ 该动作必须一条都检索不到（否则说明是「碰巧命中」而不是按环节命中）
+    saved = STAGES_BY_ACTION.get("改代码")
+    STAGES_BY_ACTION["改代码"] = []
+    neg1 = [r for r in rules_for_action("改代码", index) if r["stage"] != "全局"]
+    STAGES_BY_ACTION["改代码"] = saved or []
+    ok = not neg1
+    print(("  ✓ " if ok else "  ✗ ") + f"负例：清空环节映射 ⇒ 环节命中 {len(neg1)} 条（应 0；全局条不受环节影响）")
+    bad += 0 if ok else 1
+    # 负例②：全局提示写成不存在的标题 ⇒ 不得凭空捞到全局条
+    saved_g = GLOBAL_BY_ACTION.get("改代码")
+    GLOBAL_BY_ACTION["改代码"] = ["这条标题根本不存在"]
+    neg2 = [r for r in rules_for_action("改代码", index) if r["stage"] == "全局"]
+    GLOBAL_BY_ACTION["改代码"] = saved_g or []
+    ok = not neg2
+    print(("  ✓ " if ok else "  ✗ ") + f"负例：全局提示失效 ⇒ 全局条 {len(neg2)} 条（应 0）")
+    bad += 0 if ok else 1
+    # 路径收窄：改一单 ≠ 改需求书，两边命中集合必须不同，且都不能是超集（说明没收到）
+    n_task = stages_for_paths(["Docs/Doyah产品开发计划任务清单-macOS.md"])
+    n_req = stages_for_paths(["Docs/Doyah产品需求规格说明书.md"])
+    ok = bool(n_task and n_req and "C3" in n_task and "A1" in n_req and "C3" not in n_req)
+    print(("  ✓ " if ok else "  ✗ ") + f"路径收窄：一单→{n_task} / 需求书→{n_req}（应各自只含本类环节）")
+    bad += 0 if ok else 1
+    # 负例：无关路径不得收窄（必须回落动作级，否则会把该读的条文收没了）
+    ok = stages_for_paths(["Platform/linux/README.md"]) is None
+    print(("  ✓ " if ok else "  ✗ ") + "负例：无关路径 ⇒ 不收窄（回落动作级）")
+    bad += 0 if ok else 1
+    checks_added = 2 + 1 + 1 + len(ACTIONS) + 2 + 2
     # 负例：清单里的动作都必须有判据，否则「有规则无判据」
     empty = [n for n, a in ACTIONS.items() if not a["checks"]]
     print(("  ✓ " if not empty else "  ✗ ") + f"每个动作都有判据（空判据动作：{empty or '无'}）")
@@ -257,7 +446,7 @@ def self_test() -> int:
         ok = got == want
         print(("  ✓ " if ok else "  ✗ ") + f"留痕：{name} ⇒ {got} 处（应 {want}）")
         bad += 0 if ok else 1
-    total = len(cases) + 3 + len(trace_cases)
+    total = len(cases) + 3 + checks_added + len(trace_cases)
     print(f"自检{'通过' if not bad else '失败'}（{total-bad}/{total}）")
     return 0 if not bad else 1
 
@@ -269,6 +458,7 @@ def main() -> int:
     ap.add_argument("--changed", action="store_true", help="按本次改动推断命中动作")
     ap.add_argument("--check", action="store_true", help="跑对应判据")
     ap.add_argument("--fast", action="store_true", help="只跑轻判据（提交钩子用）")
+    ap.add_argument("--brief", action="store_true", help="条文清单只给条号+标题（省上下文）")
     ap.add_argument("--base", help="与某个基线比较（默认暂存区，其次工作区）")
     ap.add_argument("--trace-check", metavar="MSG_FILE",
                     help="commit-msg 钩子用：按待提交信息判「改规范有没有留痕」")
@@ -296,9 +486,11 @@ def main() -> int:
 
     if args.list or not (args.action or args.changed):
         print("动作清单（有限闭集；新增动作必须同时给判据）\n")
+        index = load_rule_index()
         for name, spec in ACTIONS.items():
             heavy = "（重判据）" if any(s in HEAVY for s, _ in spec["checks"]) else ""
-            print(f"· {name}{heavy}")
+            n = len(rules_for_action(name, index))
+            print(f"· {name}{heavy} —— 该加载 {n} 条条文")
             for r in spec["read"]:
                 print(f"    必读：{r}")
             for s, extra in spec["checks"]:
@@ -315,6 +507,8 @@ def main() -> int:
             print(f"  必读：{r}")
         for s, extra in spec["checks"]:
             print(f"  必跑：{s} {' '.join(extra)}".rstrip())
+        for line in render_rules(args.action, brief=args.brief):
+            print(line)
         return 0
 
     paths = changed_paths(args.base)
@@ -329,6 +523,12 @@ def main() -> int:
         if args.check:
             return 1
     if not args.check:
+        for act in acts:
+            narrow = stages_for_paths([p for p in paths if act in actions_for([p])])
+            if narrow:
+                print(f"\n[{act}] 按路径收窄：{'/'.join(narrow)}")
+            for line in render_rules(act, brief=args.brief, stages=narrow):
+                print(line)
         return 0
     if len(acts) > 1:
         print(f"（改动同时落在 {len(acts)} 个动作上 ⇒ 每个动作的必跑判据**都要**跑；"
@@ -336,7 +536,10 @@ def main() -> int:
     failed = 0
     seen: set[tuple[str, tuple[str, ...]]] = set()
     for act in acts:
-        print(f"\n[{act}]")
+        narrow = stages_for_paths([p for p in paths if act in actions_for([p])])
+        print(f"\n[{act}]" + (f" 按路径收窄：{'/'.join(narrow)}" if narrow else ""))
+        for line in render_rules(act, brief=True, stages=narrow):
+            print(line)
         for s, extra in ACTIONS[act]["checks"]:
             key = (s, tuple(extra))
             if key in seen:
