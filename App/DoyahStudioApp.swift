@@ -325,13 +325,14 @@ struct DoyahStudioApp: App {
                     StudioResidencyController.shared.install {
                         ResidencyInputs(
                             launchAtLogin: appState.launchAtLogin,
-                            // **点验开关**（`DOYAH_RESIDENCY_PROBE`）：给「本机确实没配 IM」时手动验常驻界面用。
-                            // 「通道已配」取**配置面文件**（`agentIMSettings`：环境 / 中继 / 接收开关），
-                            // 不看钥匙串里的 Secret（重签名换 ACL 会读不到，害得通道被判成没配），
-                            // 也不看 `environment` 单独一个字段（2026-12-02 两次真机踩过）。
-                            imChannelEnabled: ProcessInfo.processInfo
-                                .environment["DOYAH_RESIDENCY_PROBE"] != nil
-                                || !appState.agentIMSettings.isEmpty
+                            // 常驻只看「随系统启动」这一条。条文 `NFR-ALL-GATE-REL-006` 的判据是
+                            // 「开启开关 ⇒ 登录即常驻、关窗不终止通道」，**没有**「通道配过才常驻」。
+                            // 早前把「通道已配」当必要条件：本机沙箱容器里从没写过 IM 配置
+                            // （`~/Library/Containers/studio.doyah.DoyahStudio/…/DoyahStudio/` 只有
+                            // connections.json / license / startup.log），于是状态项永远建不出来，
+                            // 菜单栏图标时有时无，全看有没有带探针启动（2026-12-02 真机连踩）。
+                            // 「拉起通道」是意图，不是已配事实：没配时进程照样常驻，只是通道起不来。
+                            imChannelEnabled: true
                         )
                     }
                     // **审批请求也要送到手机**：桌面弹层是主路，IM 是同一张单的第二条路。

@@ -643,7 +643,7 @@ final class DesignTokenRatchetTests: XCTestCase {
         // 只能人工改常量（今天半天内响了 46421 → 46520 → 46525 两次）。那种写法把「一次性搬迁核对」
         // 做成了永久断言，判据从守不变量退化成记流水（第八十条：该是**预算 + 读数**）。
         // 现在：预算 = 上次实测（只许降），超了就红并要求先报读数再决定是否上调；缩了不红（绿着等下次下调）。
-        let codeLineBudget = 46714
+        let codeLineBudget = 46712
         print("🧪 设计令牌扫描面：代码行 \(face.codeLines) / 预算 \(codeLineBudget)（只许降）")
         XCTAssertLessThanOrEqual(face.codeLines, codeLineBudget,
             "扫描面的代码行数超预算（预算 = 上一次实测）。超了先报读数、说明为什么必须涨，再上调预算")
