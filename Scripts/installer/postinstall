@@ -1,0 +1,75 @@
+#!/bin/bash
+# 安装包收尾脚本：**登录自启在这里注册**。
+#
+# 为什么在这里、不在 App 里（2026-12-02 人类主人令）：
+# 「网关随系统启动必须是在执行了安装程序之后才有的，不能你直接用开发环境里的打包程序实现。」
+# 所以 App 运行时**不许**自己写 `~/Library/LaunchAgents`；登录项是「装过才有的能力」，
+# 由本脚本在安装那一刻落地，卸载/关开关时再删。
+#
+# 语义：写一个 `RunAtLoad` 的 LaunchAgent，登录即拉起本进程（进程自己去接 IM 通道）。
+# 不 `launchctl load` —— 登录时会自动加载，装完当场加载等于现在就替用户开一次，
+# 而用户刚点的只是「安装」。
+#
+# 退出码一律 0：装包不该因为「找不到用户」而失败；缺什么就跳过，把话打到 installer 日志。
+set -uo pipefail
+
+LABEL="studio.doyah.DoyahStudio.launch-at-login"
+LOG="/var/log/doyahstudio-install.log"
+
+say() { echo "[postinstall] $*" | tee -a "$LOG" >/dev/null 2>&1 || true; }
+
+# ① 找刚装进去的 app（名字带版本号，不写死）
+APP=""
+for candidate in /Applications/DoyahStudio*.app; do
+  [ -d "$candidate" ] && APP="$candidate" && break
+done
+if [ -z "$APP" ]; then
+  say "没在 /Applications 找到 DoyahStudio*.app，跳过登录项"
+  exit 0
+fi
+EXE="$APP/Contents/MacOS/DoyahStudio"
+if [ ! -x "$EXE" ]; then
+  say "可执行文件不在或不可执行：$EXE，跳过登录项"
+  exit 0
+fi
+
+# ② 找当前登录用户（root 装包时 /dev/console 的属主就是坐在机器前的人）
+CONSOLE_USER="$(stat -f %Su /dev/console 2>/dev/null || echo root)"
+if [ "$CONSOLE_USER" = "root" ] || [ -z "$CONSOLE_USER" ]; then
+  say "当前没有登录用户（控制台属主=root），登录项留到用户登录后由 App 提示"
+  exit 0
+fi
+
+HOME_DIR="$(dscl . -read "/Users/$CONSOLE_USER" NFSHomeDirectory 2>/dev/null | awk '{print $2}')"
+if [ -z "$HOME_DIR" ] || [ ! -d "$HOME_DIR" ]; then
+  say "读不到 $CONSOLE_USER 的主目录，跳过登录项"
+  exit 0
+fi
+
+AGENTS_DIR="$HOME_DIR/Library/LaunchAgents"
+mkdir -p "$AGENTS_DIR" || { say "建不了 $AGENTS_DIR"; exit 0; }
+PLIST="$AGENTS_DIR/$LABEL.plist"
+
+cat > "$PLIST" <<PLIST_BODY
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>$LABEL</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>$EXE</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Interactive</string>
+</dict>
+</plist>
+PLIST_BODY
+
+chown "$CONSOLE_USER" "$PLIST" 2>/dev/null || true
+chmod 644 "$PLIST" 2>/dev/null || true
+say "已注册登录项：$PLIST → $EXE（用户 $CONSOLE_USER）"
+exit 0

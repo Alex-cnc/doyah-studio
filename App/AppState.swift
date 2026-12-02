@@ -461,11 +461,14 @@ final class AppState: ObservableObject {
             launchAtLoginStatus = .unavailable
             return
         }
-        // **兜底通道**：本机构建没有正规签名（ad-hoc，`TeamIdentifier=not set`），
-        // `SMAppService` 一律 `.notFound` ⇒ 走 `~/Library/LaunchAgents` 的 plist。
-        // 两者语义相同：登录即启动；区别只是签名要求（见 `LaunchAgentLoginItem` 的边界说明）。
+        // **不再自己写 `~/Library/LaunchAgents`**（2026-12-02 人类主人令：登录自启必须由
+        // **安装程序**在安装时注册 —— 不许开发环境打出来的包自谋自启）。
+        // 正式签名的包走 `SMAppService`（系统登录项 API，用户点开关才注册）；
+        // ad-hoc 开发包如实报「未安装」，由 `Scripts/make-installer.sh` 出的 pkg 在 postinstall 里注册。
         if registrar.status == .unavailable {
-            applyLaunchAgentFallback()
+            launchAtLoginStatus = .unavailable
+            StartupLog.write("登录项：本包无正式签名（ad-hoc）⇒ 不自注册；"
+                + "要自启请用安装包安装（pkg 的 postinstall 会注册登录项）")
             return
         }
         let plan = LaunchAtLoginDecision.plan(desired: launchAtLogin, current: registrar.status)
@@ -479,35 +482,6 @@ final class AppState: ObservableObject {
         }
         launchAtLoginStatus = registrar.status
         StartupLog.write("登录项：意愿=\(launchAtLogin) 动作=\(plan.action) 现状=\(launchAtLoginStatus.rawValue)（\(plan.reason)）")
-    }
-
-    /// 未签名构建的兜底：写/删 `~/Library/LaunchAgents/<label>.plist`，状态按**文件在不在**如实报。
-    private func applyLaunchAgentFallback() {
-        let url = launchAgentURL
-        if launchAtLogin {
-            guard let executable = Bundle.main.executableURL?.path else {
-                launchAtLoginStatus = .unavailable
-                StartupLog.write("登录项：拿不到可执行文件路径，兜底通道不可用")
-                return
-            }
-            do {
-                try LaunchAgentLoginItem.install(executablePath: executable, at: url)
-                launchAtLoginStatus = .enabled
-                StartupLog.write("登录项：走 LaunchAgent 兜底（\(url.path)）⇒ 已开启：\(executable)")
-            } catch {
-                launchAtLoginStatus = .failed
-                StartupLog.write("登录项：LaunchAgent 兜底写失败 \(error)")
-            }
-        } else {
-            do {
-                try LaunchAgentLoginItem.remove(at: url)
-                launchAtLoginStatus = .disabled
-                StartupLog.write("登录项：LaunchAgent 兜底已移除")
-            } catch {
-                launchAtLoginStatus = .failed
-                StartupLog.write("登录项：LaunchAgent 兜底移除失败 \(error)")
-            }
-        }
     }
 
     /// 界面用的一句话（不可用 / 待批准都要说人话，不许静默）。
