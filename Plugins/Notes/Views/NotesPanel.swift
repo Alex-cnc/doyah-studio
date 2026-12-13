@@ -618,7 +618,7 @@ struct NotesContainerTreeView: View {
             // **回收站**（`FR-NTS-NOTE-TRASH-001`）：它不是「看哪一屏笔记」而是一条**独立入口**
             // （那一屏列的是已删条目的快照，不是活笔记）⇒ 打开一张面板，与左栏别的行不共用 `notesScope`。
             Button {
-                Task { await appState.openNoteTrash() }
+                Task { await appState.noteTrash.open() }
             } label: {
                 HStack(spacing: Spacing.xs) {
                     Image(systemName: "trash")
@@ -629,7 +629,7 @@ struct NotesContainerTreeView: View {
                         .font(Theme.font(.body))
                         .lineLimit(1)
                     Spacer(minLength: Spacing.xs)
-                    Text("\(appState.noteTrashSummary.count)")
+                    Text("\(appState.noteTrash.summary.count)")
                         .font(Theme.font(.caption))
                         .foregroundStyle(Theme.text(.secondary))
                 }
@@ -1729,7 +1729,8 @@ struct NotesAreaView: View {
         }
         // **回收站那一屏**（`FR-NTS-NOTE-TRASH-001`）：左栏那一条打开它。它是**独立一张面**，
         // 不是第四个 `NotesScope` —— 那一屏列的是已删条目的快照（含已清除的收据），不是活笔记。
-        .sheet(isPresented: $appState.isNoteTrashPresented) {
+        .sheet(isPresented: Binding(get: { appState.noteTrash.isPresented },
+                                    set: { appState.noteTrash.isPresented = $0 })) {
             NotesTrashSheet()
                 .environmentObject(appState)
         }
@@ -2922,7 +2923,7 @@ struct NotesSyncConflictsSheet: View {
 ///
 /// 三条口径（都写在面上，不靠文档补充）：
 ///   ① **上限可见** = 顶部那一行「用了几格 / 一共几格 / 保留几天」（读数来自 `NoteTrashSummary.limits`，
-///      界面不自己算）；到期与超容量的**自动清除**在打开这一屏时已经跑过一次（`AppState.openNoteTrash`），
+///      界面不自己算）；到期与超容量的**自动清除**在打开这一屏时已经跑过一次（`NoteTrashStore.open`），
 ///      清了几条会在状态行报出来；
 ///   ② **恢复** = 每条一枚按钮；已彻底清除的只剩收据，按钮不出现（不画一个按不动的出口）；
 ///   ③ **彻底清除** = 先挂确认（`pendingNotePurgeID`），确认框写清「不可恢复 + 挂着几个附件」，
@@ -2938,11 +2939,11 @@ struct NotesTrashSheet: View {
                     .font(Theme.font(.title))
                 Spacer()
                 ToolbarIconButton(systemName: "xmark", help: L(ContainerEditPrompt.cancelKey)) {
-                    appState.closeNoteTrash()
+                    appState.noteTrash.close()
                 }
                 .accessibilityIdentifier("notes-trash-close")
             }
-            let summary = appState.noteTrashSummary
+            let summary = appState.noteTrash.summary
             Text(
                 L(
                     .notesTrashLimits,
@@ -2974,7 +2975,7 @@ struct NotesTrashSheet: View {
 
             // **彻底清除的确认**（契约 §15.9「清除前有明确提示」）：标题 + 正文 + 两个出口。
             // 正文里的条数与附件数都由 `NoteTrash.purgePrompt` 算（界面不自己数）。
-            if let title = appState.pendingNotePurgeTitle, let message = appState.pendingNotePurgeMessage {
+            if let title = appState.noteTrash.pendingPurgeTitle, let message = appState.noteTrash.pendingPurgeMessage {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
                     Text(title)
                         .font(Theme.font(.body))
@@ -2984,11 +2985,11 @@ struct NotesTrashSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: Spacing.s) {
                         Button(L(ContainerEditPrompt.cancelKey), role: .cancel) {
-                            appState.cancelNotePurge()
+                            appState.noteTrash.cancelPurge()
                         }
                         .accessibilityIdentifier("notes-trash-purge-cancel")
                         Button(L(.notesTrashPurge), role: .destructive) {
-                            Task { await appState.confirmNotePurge() }
+                            Task { await appState.noteTrash.confirmPurge() }
                         }
                         .accessibilityIdentifier("notes-trash-purge-confirm")
                     }
@@ -3023,7 +3024,7 @@ struct NotesTrashSheet: View {
                 // 各配一枚语义唯一的图标（恢复 = 回转箭头 / 永久删除 = 垃圾桶），
                 // 悬停提示与无障碍标签同一句。删除仍有二次确认框（文字按钮）挡着。
                 Button {
-                    Task { await appState.restoreTrashedNote(id: entry.noteID) }
+                    Task { await appState.noteTrash.restore(id: entry.noteID) }
                 } label: {
                     Image(systemName: "arrow.uturn.backward")
                 }
@@ -3031,7 +3032,7 @@ struct NotesTrashSheet: View {
                 .accessibilityLabel(L(.notesTrashRestore))
                 .accessibilityIdentifier("notes-trash-restore-\(entry.noteID.uuidString)")
                 Button {
-                    appState.requestNotePurge(id: entry.noteID)
+                    appState.noteTrash.requestPurge(id: entry.noteID)
                 } label: {
                     Image(systemName: "trash")
                 }

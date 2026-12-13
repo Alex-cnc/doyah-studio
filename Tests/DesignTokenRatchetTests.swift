@@ -635,15 +635,20 @@ final class DesignTokenRatchetTests: XCTestCase {
     /// ｜ 2026-12-02 常驻口径补一跳（`refreshAgentIMCredentials` 末尾 post，见 `defer`）：
     ///    凭据是晚于 `install` 就绪的，没有这一跳，「菜单栏有没有图标」就成了时序运气 —— 代码行 → **46713**（+1）。
     /// ｜ 2026-12-02 常驻留痕带上两个输入的实际值（`lA` / `im`）：连踩三次「未建」都分不清是哪一项 —— → **46714**（+1）。
+    /// ｜ 2026-12-13 分层第一刀（回收站搬出宿主）：新件 `App/Features/Notes/NoteTrashStore.swift`
+    ///    （状态 + 7 个转移 + 一个只借不拥有的 `NoteTrashHost` 协议），`AppState` 同批删掉 95 行
+    ///    （7 个方法 + 4 个 `@Published` 属性 + 合成处）。净读数：代码行 46714 → **46719**（+5），
+    ///    扫描面文件数 188 → **189**。涨的是「协议 + 挂接」这层骨架，**裸样式令牌 0 处**（合计四档不变）；
+    ///    功能一个没少、判据一条没删。
     /// 这一条是「搬过来没换口径」的证据 —— 计数超预算就红（2026-11-22 起改成预算口径）。
     func testMeasuredReadingMatchesTheOldGatesNumbers() throws {
         let face = try repoScan()
-        XCTAssertEqual(face.files, 188, "扫描面的文件数与老脚本不一致")
+        XCTAssertEqual(face.files, 189, "扫描面的文件数与老脚本不一致")
         // **2026-11-22 改形态**：原来是 `XCTAssertEqual(codeLines, 46525)` —— 改一行代码就红，
         // 只能人工改常量（今天半天内响了 46421 → 46520 → 46525 两次）。那种写法把「一次性搬迁核对」
         // 做成了永久断言，判据从守不变量退化成记流水（第八十条：该是**预算 + 读数**）。
         // 现在：预算 = 上次实测（只许降），超了就红并要求先报读数再决定是否上调；缩了不红（绿着等下次下调）。
-        let codeLineBudget = 46687
+        let codeLineBudget = 46719
         print("🧪 设计令牌扫描面：代码行 \(face.codeLines) / 预算 \(codeLineBudget)（只许降）")
         XCTAssertLessThanOrEqual(face.codeLines, codeLineBudget,
             "扫描面的代码行数超预算（预算 = 上一次实测）。超了先报读数、说明为什么必须涨，再上调预算")

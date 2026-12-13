@@ -89,159 +89,172 @@ struct DoyahCLI {
     /// 收成一处常量，`agent-sql` 与 `agent-endpoint` 共用 —— 免得每加一条命令就多一处字面中文。
     private static let cliLanguage: AppLanguage = .simplifiedChinese
 
+    /// 不碰数据库的那一族命令 —— 命中即返回退出码，全不命中返回 nil。
+    ///
+    /// 为什么单开这一族：这些命令的证据出口全在「配置 / 导出 / 本地文件」上，
+    /// 一个字节都不碰连接；把它们留在 `main()` 里，会让「哪条命令需要连库」
+    /// 只能靠往下读 300 行才知道 —— 那条边界现在写在函数名上。
+    private static func runOfflineCommands(_ arguments: [String]) async -> Int32? {
+            if arguments.first == "secret" {
+                let code = await runSecretCommand(arguments: Array(arguments.dropFirst()))
+                return code
+            }
+
+            // notes：笔记数据边界（FR-PLUG-04）的可脚本化出口。
+            // 「我的笔记文件到底在哪」与「一次性迁移有没有搬成功」必须是能脚本核对的事 ——
+            // 界面里看不见路径，而迁移是那种**做错了会丢数据**的操作。
+            if arguments.first == "notes" {
+                return await runNotesCommand(arguments: Array(arguments.dropFirst()))
+            }
+
+            // plugins：插件装配的可脚本化出口（概设 §8 判据 ①）。
+            // 「插件不在 ⇒ 该功能整体消失且不报错」是**可机械判定**的性质，
+            // 但界面里看不出来 —— 给个能 dump 清单、能看降级名单的出口，
+            // 这条判据才不是"我们相信它是这样"。用法见 CLI/PluginCommands.swift。
+            if arguments.first == "plugins" {
+                return runPluginsCommand(arguments: Array(arguments.dropFirst()))
+            }
+
+            // agent-endpoint：端点判定的**离线**出口（NFR-ALL-GATE-AI-006 ③）。
+            // 为什么单开一条：`agent-sql` 会把「判定」和「真发一次请求」绑在一起 ——
+            // 判一个不可用的地址要等重试跑完、判本地地址还要起一个真端点。
+            // 「什么算本地 / 什么算不可用 / 原因是哪一句」本身不发一个字节，就该有一条**不碰网**的出口，
+            // 否则这三档判据要么靠单测（脚本侧拿不到），要么靠人眼。
+            if arguments.first == "agent-endpoint" {
+                return runAgentEndpointCommand(arguments: Array(arguments.dropFirst()))
+            }
+
+            // agent-sql：无界面地跑一遍「自然语言 → SQL」通道（NFR-AI-06 的本地端点验证入口）。
+            // 为什么 CLI 要有它：**"指向本地端点即零外发"这件事必须能被脚本验证** ——
+            // 图形界面里点一下不算证据，能跑脚本、能核对统一外发日志才算。
+            if arguments.first == "agent-sql" {
+                let code = await runAgentSQLCommand(
+                arguments: Array(arguments.dropFirst()),
+                client: RetryingLLMClient(
+                base: OpenAICompatibleClient(
+                transport: EgressRecordingTransport(
+                origin: "CLI · 自然语言生成 SQL",
+                wrapped: URLSessionTransport()
+                )
+                )
+                )
+                )
+                return code
+            }
+
+            // agent-sql-stream：**流式**通道的脚本取证入口（FR-AI-16 ② ⑥）。
+            // 为什么单开一条而不改 agent-sql：流式的判据要在「真进程 + 真 HTTP + 真 SSE」下跑一遍，
+            // 且不许把整段那条路的行为搅在一起 —— 两条路各证各的。
+            if arguments.first == "agent-sql-stream" {
+                return await runAgentSQLStreamCommand(arguments: Array(arguments.dropFirst()))
+            }
+
+            // agent：智能体的**配置面**（目前只有 `im` 一项：QQ 通道凭据的放置点）。
+            // 为什么与 agent-sql 分开：那一条是「跑一次」，这一条是「改配置」——
+            // 而且凭据只许从 stdin / 文件进，不接受写在命令行参数里。
+            if arguments.first == "agent" {
+                let rest = Array(arguments.dropFirst())
+                guard rest.first == "im" else {
+                    FileHandle.standardError.write(Data("用法：DoyahCLI agent im <set|status|clear> …\n".utf8))
+                    return 2
+                }
+                return runAgentIMCommand(arguments: Array(rest.dropFirst()))
+            }
+
+            // archive-add：用**产品的归档写入器**追加一条记录（FR-EDIT-31）。
+            // 存在的理由：记忆层的验证必须用真归档格式 —— 手编格式验的是"我以为的格式"，
+            // 本轮就踩过（手写文件解析出 0 条）。
+            if arguments.first == "archive-add" {
+                let code = runArchiveAddCommand(arguments: Array(arguments.dropFirst()))
+                return code
+            }
+
+            // memory：查询记忆（FR-AI-13）—— 从归档 .sql 建索引、按前缀给补全候选。
+            // 不需要数据库连接：**事实源是本地归档文件**，索引是纯派生缓存。
+            // specs：任务定义的版本化 / diff / 回滚 / 重跑语义（FR-AI-11）。不需要数据库连接。
+            if arguments.first == "specs" {
+                return runSpecsCommand(arguments: Array(arguments.dropFirst()))
+            }
+
+            // terminal-palette：打印内嵌终端的深 / 浅两套色板与实测对比度（FR-EDIT-29）。
+            // 为什么要有它：配色不该只存在于代码里 —— 这个出口让**设计稿、文档与代码同源**，
+            // 也让"某个槽位对底色的对比度是多少"这句话可以被脚本复算，而不是靠肉眼估。
+            if arguments.first == "terminal-palette" {
+                return runTerminalPaletteCommand(arguments: Array(arguments.dropFirst()))
+            }
+
+            // terminal-modes：终端输入编码与设备查询应答（FR-EDIT-29 的"输入 / 应答"证据出口）。
+            // 为什么要有它：鼠标上报（?1002/?1006）、DECCKM、DA1 / DSR / DECRQM / XTVERSION
+            // 全是"一串字节"的事，界面里看不出来 —— 给个能脚本化、能对着规范核对的出口。
+            if arguments.first == "terminal-modes" {
+                return runTerminalModesCommand(arguments: Array(arguments.dropFirst()))
+            }
+
+            // code-tokens：工作区代码编辑器的"语言层"证据出口（FR-EDIT-36）。
+            // 着色与补全在界面里只能靠眼睛看，而"哪个词算关键字"是可以逐条核对的 ——
+            // 给个能脚本化、能对着语言定义核的出口。
+            if arguments.first == "code-tokens" {
+                return runCodeTokensCommand(arguments: Array(arguments.dropFirst()))
+            }
+
+            // tunnel：SSH 隧道的可复跑出口（FR-CONN-18）。
+            // 为什么要有它：隧道成不成、参数对不对、清理干不干净，**在界面里只能靠"连不上"来感知**；
+            // 命令行能给出一条可断言、可脚本化的路径（脚本用替身 ssh 做端到端转发验证）。
+            if arguments.first == "tunnel" {
+                return runTunnelCommand(arguments: Array(arguments.dropFirst()))
+            }
+
+            // mysql：FR-DRV-09 的可脚本化出口。
+            //
+            // 为什么单开一个子命令而不是往 PG 那条默认路径里塞分支：默认路径从环境变量到
+            // `--tree` 全是 PostgreSQL 专用的（`PostgresService` 写死在里面），
+            // 硬塞会让"哪条路径走哪个驱动"变成靠读代码才知道的事。这里给 MySQL 一条**自己的**路。
+            if arguments.first == "mysql" || arguments.first == "gbase8a" {
+                let type = arguments.first == "gbase8a" ? "gbase8a" : "mysql"
+                let code = await runMySQLCommand(arguments: Array(arguments.dropFirst()), defaultType: type)
+                return code
+            }
+
+            // diagnose：FR-AI-03 的可脚本化出口（取证 → 组装上下文 → 解析模型回复）。
+            if arguments.first == "diagnose" {
+                let code = await runDiagnoseCommand(arguments: Array(arguments.dropFirst()))
+                return code
+            }
+
+            // maintain：FR-AI-04 的可脚本化出口（计划解析 → 逐条审阅 → 批准后才执行）。
+            if arguments.first == "maintain" {
+                let code = await runMaintainCommand(arguments: Array(arguments.dropFirst()))
+                return code
+            }
+
+            // mcp：FR-AI-10 的可脚本化出口（serve = 我们当 server；call = 我们当 host）。
+            if arguments.first == "mcp" {
+                let code = await runMCPCommand(arguments: Array(arguments.dropFirst()))
+                return code
+            }
+
+            if arguments.first == "memory" {
+                let code = runMemoryCommand(arguments: Array(arguments.dropFirst()))
+                return code
+            }
+
+            // connections：列出已保存的连接及其环境标签 / 颜色（FR-CONN-16）。
+            // 为什么要它：标签是"存在配置里、显示在界面上"的东西，**界面没法进脚本**，
+            // 于是"写进去的东西读得回来"需要一条命令行出口。
+            if arguments.first == "connections" {
+                let code = await runConnectionsCommand(arguments: Array(arguments.dropFirst()))
+                return code
+            }
+
+        return nil
+    }
+
     static func main() async {
         let environment = ProcessInfo.processInfo.environment
         let arguments = Array(CommandLine.arguments.dropFirst())
 
-        if arguments.first == "secret" {
-            let code = await runSecretCommand(arguments: Array(arguments.dropFirst()))
-            exit(code)
-        }
-
-        // notes：笔记数据边界（FR-PLUG-04）的可脚本化出口。
-        // 「我的笔记文件到底在哪」与「一次性迁移有没有搬成功」必须是能脚本核对的事 ——
-        // 界面里看不见路径，而迁移是那种**做错了会丢数据**的操作。
-        if arguments.first == "notes" {
-            exit(await runNotesCommand(arguments: Array(arguments.dropFirst())))
-        }
-
-        // plugins：插件装配的可脚本化出口（概设 §8 判据 ①）。
-        // 「插件不在 ⇒ 该功能整体消失且不报错」是**可机械判定**的性质，
-        // 但界面里看不出来 —— 给个能 dump 清单、能看降级名单的出口，
-        // 这条判据才不是"我们相信它是这样"。用法见 CLI/PluginCommands.swift。
-        if arguments.first == "plugins" {
-            exit(runPluginsCommand(arguments: Array(arguments.dropFirst())))
-        }
-
-        // agent-endpoint：端点判定的**离线**出口（NFR-ALL-GATE-AI-006 ③）。
-        // 为什么单开一条：`agent-sql` 会把「判定」和「真发一次请求」绑在一起 ——
-        // 判一个不可用的地址要等重试跑完、判本地地址还要起一个真端点。
-        // 「什么算本地 / 什么算不可用 / 原因是哪一句」本身不发一个字节，就该有一条**不碰网**的出口，
-        // 否则这三档判据要么靠单测（脚本侧拿不到），要么靠人眼。
-        if arguments.first == "agent-endpoint" {
-            exit(runAgentEndpointCommand(arguments: Array(arguments.dropFirst())))
-        }
-
-        // agent-sql：无界面地跑一遍「自然语言 → SQL」通道（NFR-AI-06 的本地端点验证入口）。
-        // 为什么 CLI 要有它：**"指向本地端点即零外发"这件事必须能被脚本验证** ——
-        // 图形界面里点一下不算证据，能跑脚本、能核对统一外发日志才算。
-        if arguments.first == "agent-sql" {
-            let code = await runAgentSQLCommand(
-            arguments: Array(arguments.dropFirst()),
-            client: RetryingLLMClient(
-            base: OpenAICompatibleClient(
-            transport: EgressRecordingTransport(
-            origin: "CLI · 自然语言生成 SQL",
-            wrapped: URLSessionTransport()
-            )
-            )
-            )
-            )
-            exit(code)
-        }
-
-        // agent-sql-stream：**流式**通道的脚本取证入口（FR-AI-16 ② ⑥）。
-        // 为什么单开一条而不改 agent-sql：流式的判据要在「真进程 + 真 HTTP + 真 SSE」下跑一遍，
-        // 且不许把整段那条路的行为搅在一起 —— 两条路各证各的。
-        if arguments.first == "agent-sql-stream" {
-            exit(await runAgentSQLStreamCommand(arguments: Array(arguments.dropFirst())))
-        }
-
-        // agent：智能体的**配置面**（目前只有 `im` 一项：QQ 通道凭据的放置点）。
-        // 为什么与 agent-sql 分开：那一条是「跑一次」，这一条是「改配置」——
-        // 而且凭据只许从 stdin / 文件进，不接受写在命令行参数里。
-        if arguments.first == "agent" {
-            let rest = Array(arguments.dropFirst())
-            guard rest.first == "im" else {
-                FileHandle.standardError.write(Data("用法：DoyahCLI agent im <set|status|clear> …\n".utf8))
-                exit(2)
-            }
-            exit(runAgentIMCommand(arguments: Array(rest.dropFirst())))
-        }
-
-        // archive-add：用**产品的归档写入器**追加一条记录（FR-EDIT-31）。
-        // 存在的理由：记忆层的验证必须用真归档格式 —— 手编格式验的是"我以为的格式"，
-        // 本轮就踩过（手写文件解析出 0 条）。
-        if arguments.first == "archive-add" {
-            let code = runArchiveAddCommand(arguments: Array(arguments.dropFirst()))
-            exit(code)
-        }
-
-        // memory：查询记忆（FR-AI-13）—— 从归档 .sql 建索引、按前缀给补全候选。
-        // 不需要数据库连接：**事实源是本地归档文件**，索引是纯派生缓存。
-        // specs：任务定义的版本化 / diff / 回滚 / 重跑语义（FR-AI-11）。不需要数据库连接。
-        if arguments.first == "specs" {
-            exit(runSpecsCommand(arguments: Array(arguments.dropFirst())))
-        }
-
-        // terminal-palette：打印内嵌终端的深 / 浅两套色板与实测对比度（FR-EDIT-29）。
-        // 为什么要有它：配色不该只存在于代码里 —— 这个出口让**设计稿、文档与代码同源**，
-        // 也让"某个槽位对底色的对比度是多少"这句话可以被脚本复算，而不是靠肉眼估。
-        if arguments.first == "terminal-palette" {
-            exit(runTerminalPaletteCommand(arguments: Array(arguments.dropFirst())))
-        }
-
-        // terminal-modes：终端输入编码与设备查询应答（FR-EDIT-29 的"输入 / 应答"证据出口）。
-        // 为什么要有它：鼠标上报（?1002/?1006）、DECCKM、DA1 / DSR / DECRQM / XTVERSION
-        // 全是"一串字节"的事，界面里看不出来 —— 给个能脚本化、能对着规范核对的出口。
-        if arguments.first == "terminal-modes" {
-            exit(runTerminalModesCommand(arguments: Array(arguments.dropFirst())))
-        }
-
-        // code-tokens：工作区代码编辑器的"语言层"证据出口（FR-EDIT-36）。
-        // 着色与补全在界面里只能靠眼睛看，而"哪个词算关键字"是可以逐条核对的 ——
-        // 给个能脚本化、能对着语言定义核的出口。
-        if arguments.first == "code-tokens" {
-            exit(runCodeTokensCommand(arguments: Array(arguments.dropFirst())))
-        }
-
-        // tunnel：SSH 隧道的可复跑出口（FR-CONN-18）。
-        // 为什么要有它：隧道成不成、参数对不对、清理干不干净，**在界面里只能靠"连不上"来感知**；
-        // 命令行能给出一条可断言、可脚本化的路径（脚本用替身 ssh 做端到端转发验证）。
-        if arguments.first == "tunnel" {
-            exit(runTunnelCommand(arguments: Array(arguments.dropFirst())))
-        }
-
-        // mysql：FR-DRV-09 的可脚本化出口。
-        //
-        // 为什么单开一个子命令而不是往 PG 那条默认路径里塞分支：默认路径从环境变量到
-        // `--tree` 全是 PostgreSQL 专用的（`PostgresService` 写死在里面），
-        // 硬塞会让"哪条路径走哪个驱动"变成靠读代码才知道的事。这里给 MySQL 一条**自己的**路。
-        if arguments.first == "mysql" || arguments.first == "gbase8a" {
-            let type = arguments.first == "gbase8a" ? "gbase8a" : "mysql"
-            let code = await runMySQLCommand(arguments: Array(arguments.dropFirst()), defaultType: type)
-            exit(code)
-        }
-
-        // diagnose：FR-AI-03 的可脚本化出口（取证 → 组装上下文 → 解析模型回复）。
-        if arguments.first == "diagnose" {
-            let code = await runDiagnoseCommand(arguments: Array(arguments.dropFirst()))
-            exit(code)
-        }
-
-        // maintain：FR-AI-04 的可脚本化出口（计划解析 → 逐条审阅 → 批准后才执行）。
-        if arguments.first == "maintain" {
-            let code = await runMaintainCommand(arguments: Array(arguments.dropFirst()))
-            exit(code)
-        }
-
-        // mcp：FR-AI-10 的可脚本化出口（serve = 我们当 server；call = 我们当 host）。
-        if arguments.first == "mcp" {
-            let code = await runMCPCommand(arguments: Array(arguments.dropFirst()))
-            exit(code)
-        }
-
-        if arguments.first == "memory" {
-            let code = runMemoryCommand(arguments: Array(arguments.dropFirst()))
-            exit(code)
-        }
-
-        // connections：列出已保存的连接及其环境标签 / 颜色（FR-CONN-16）。
-        // 为什么要它：标签是"存在配置里、显示在界面上"的东西，**界面没法进脚本**，
-        // 于是"写进去的东西读得回来"需要一条命令行出口。
-        if arguments.first == "connections" {
-            let code = await runConnectionsCommand(arguments: Array(arguments.dropFirst()))
-            exit(code)
+        if let offlineCode = await runOfflineCommands(arguments) {
+            exit(offlineCode)
         }
 
         let host = environment["PGHOST"] ?? "127.0.0.1"

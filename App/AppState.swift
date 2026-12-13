@@ -663,14 +663,12 @@ final class AppState: ObservableObject {
     @Published var notesSortOrder: NotesSortOrder = .updatedDesc
     /// 搜索范围那枚开关（当前范围 / 全部笔记本）—— 只影响搜索结果的筛选。
     @Published var notesSearchScope: NotesSearchScope = .current
-    /// **回收站**（`FR-NTS-NOTE-TRASH-001`）：条目（含已清除的收据）+ 是否正开着那一屏。
-    /// 判定与上限读数在 Core（`NoteTrashSummary`），这里只搬运行李、不自己算日子。
-    @Published var noteTrashEntries: [NoteTrashEntry] = []
-    @Published var isNoteTrashPresented = false
-    /// 回收站的两条上限（保留天数 / 容量）。默认 30 天 / 100 条，界面那一行如实说它。
-    @Published var noteTrashPolicy: NoteTrashPolicy = .default
-    /// 正在等确认「彻底清除」的那一条（`nil` = 没有待确认的清除）。
-    @Published var pendingNotePurgeID: UUID?
+    /// **回收站**（`FR-NTS-NOTE-TRASH-001`）：状态与转移都归 `NoteTrashStore` —— 功能自己持有状态，
+    /// 宿主只留一个引用。判定与上限读数仍在 Core（`NoteTrashSummary`），界面不许自己算日子。
+    let noteTrash = NoteTrashStore()
+    /// 回收站自己的 `objectWillChange` 要转发给宿主：视图观察的是 `AppState`
+    /// （`sheet(isPresented:)` 拿的是宿主这一层的公开面），不转发则状态变了界面不刷新。
+    private var trashForwarding: AnyCancellable?
     /// **上一次整理动作的撤销快照**（契约 §15.5「一步可撤销」）：批量删除 / 删笔记本之后挂在这里，
     /// 列表栏头那一条「撤销」按它退回去。`nil` = 没有可撤销的（界面上不出现那一条）。
     @Published var lastNoteOrganizeUndo: NoteOrganizeUndo?
@@ -2020,6 +2018,12 @@ final class AppState: ObservableObject {
             await reloadNotes()
             // 查询历史（`DR-02` 持久化）：启动就回读 —— 重启后历史仍在，不等「先执行一条 SQL」。
             await loadQueryHistory()
+        }
+        // 回收站挂宿主 + 转发它的变化。必须放在 init **末尾**：上面几个 `let` 还没就位时
+        // 拿 `self` 会被编译器拒（"used before being initialized"）。
+        noteTrash.attach(host: self)
+        trashForwarding = noteTrash.objectWillChange.sink { [weak self] in
+            self?.objectWillChange.send()
         }
     }
 
@@ -12468,116 +12472,8 @@ final class AppState: ObservableObject {
     }
 
     // MARK: - 回收站（`FR-NTS-NOTE-TRASH-001`）
-
-    /// 回收站的一整屏读数（**唯一合成处** = `NoteTrashSummary.make`；界面不许自己算「还剩几天」）。
-    var noteTrashSummary: NoteTrashSummary {
-        NoteTrashSummary.make(entries: noteTrashEntries, policy: noteTrashPolicy, now: Date())
-    }
-
-    /// 打开回收站：**先读库**（界面上能看见的东西必须来自库），再按上限做一次自动清除。
-    ///
-    /// 自动清除是契约 §15.9 允许的两种触发之一（「超过保留期 / 容量上限」），所以它不弹框；
-    /// 但**不能说悄悄话**：清了几条要在同一个出口报出来，而且回收站那一屏的「上限」一行本来就写着
-    /// 「保留 N 天 / 最多 M 条」，人打开就能看见自己处在哪一档。
-    func openNoteTrash() async {
-        await reloadNoteTrash()
-        isNoteTrashPresented = true
-        await purgeTrashBeyondLimits()
-    }
-
-    func closeNoteTrash() {
-        isNoteTrashPresented = false
-        pendingNotePurgeID = nil
-    }
-
-    func reloadNoteTrash() async {
-        do {
-            noteTrashEntries = try await NoteLibrary.defaultLibrary().trashedEntries()
-        } catch {
-            errorMessage = ErrorPresenter.message(for: error)
-        }
-    }
-
-    /// 到期 / 超容量的**自动**清除（契约 §15.9 的第二种触发）。逐条走同一个 `purgeFromTrash` 出口 ——
-    /// 自动与人工的差别只在「谁按的」，清法一个字都不许有两套。
-    func purgeTrashBeyondLimits() async {
-        let candidates = NoteTrash.purgeCandidates(noteTrashSummary)
-        guard !candidates.isEmpty else { return }
-        do {
-            let library = NoteLibrary.defaultLibrary()
-            var purged = 0
-            for id in candidates where try await library.purgeFromTrash(id: id, at: Date()) > 0 {
-                purged += 1
-            }
-            await reloadNoteTrash()
-            if purged > 0 {
-                statusMessage = L(.notesTrashPurgedNotice, purged)
-            }
-        } catch {
-            errorMessage = ErrorPresenter.message(for: error)
-        }
-    }
-
-    /// 从回收站恢复一条（契约 §15.9「恢复回原位」）。落点不是原位时要**如实说**（多一句说明）。
-    func restoreTrashedNote(id: UUID) async {
-        do {
-            guard let outcome = try await NoteLibrary.defaultLibrary().restoreFromTrash(id: id, at: Date()) else {
-                // 已彻底清除 / 不在这张表里 ⇒ 恢复不成立。不许静默、也不许造一条空笔记出来充数。
-                errorMessage = L(.notesTrashRestoreUnavailable)
-                return
-            }
-            await reloadNotes()
-            await reloadNoteTrash()
-            switch outcome.placement {
-            case .original:
-                statusMessage = L(.notesTrashRestored)
-            case .fallbackToDefault:
-                statusMessage = L(.notesTrashRestoredToDefault)
-            }
-            // 恢复 = `deleted_at` 撤掉 + 内容回到可同步状态 ⇒ 走 upsert（墓碑那条已在删除时入过队）。
-            await enqueueCloudSync(uid: id.uuidString, operation: .upsert)
-        } catch {
-            errorMessage = ErrorPresenter.message(for: error)
-        }
-    }
-
-    /// 人按「彻底清除」⇒ 先挂确认请求（契约 §15.9「清除前有明确提示」）。
-    func requestNotePurge(id: UUID) {
-        pendingNotePurgeID = id
-    }
-
-    func cancelNotePurge() {
-        pendingNotePurgeID = nil
-    }
-
-    /// 确认框正文：条数 + 附件数 + 「不可恢复」（三样都由 `NoteTrash.purgePrompt` 算）。
-    var pendingNotePurgeMessage: String? {
-        guard let id = pendingNotePurgeID,
-              let entry = noteTrashEntries.first(where: { $0.noteID == id }) else { return nil }
-        let prompt = NoteTrash.purgePrompt(entries: [entry])
-        return L(.notesTrashPurgeMessage, prompt.noteCount, prompt.attachmentCount)
-    }
-
-    var pendingNotePurgeTitle: String? {
-        guard let id = pendingNotePurgeID,
-              let entry = noteTrashEntries.first(where: { $0.noteID == id }) else { return nil }
-        return L(.notesTrashPurgeConfirmTitle, entry.title)
-    }
-
-    /// 确认之后才真清（且只清这一条）。
-    func confirmNotePurge() async {
-        guard let id = pendingNotePurgeID else { return }
-        pendingNotePurgeID = nil
-        do {
-            let changed = try await NoteLibrary.defaultLibrary().purgeFromTrash(id: id, at: Date())
-            await reloadNoteTrash()
-            if changed > 0 {
-                statusMessage = L(.notesTrashPurgedNotice, 1)
-            }
-        } catch {
-            errorMessage = ErrorPresenter.message(for: error)
-        }
-    }
+    // 状态与转移已搬到 `App/Features/Notes/NoteTrashStore.swift`（分层：功能自己持有状态）。
+    // 宿主这边只留 `noteTrash` 一个引用 —— 需要那 7 个动作的地方写 `noteTrash.xxx`。
 
     // MARK: - 归档（`FR-NTS-NOTE-ORG-001` ③）
 
@@ -12636,7 +12532,7 @@ final class AppState: ObservableObject {
                     restored += 1
                 }
                 await reloadNotes()
-                await reloadNoteTrash()
+                await noteTrash.reload()
                 statusMessage = L(.notesUndoRestored, restored)
             case .archive, .unarchive:
                 let target = undo.kind == .archive
@@ -14511,4 +14407,15 @@ private actor OutputCollector {
     func append(_ line: String) { lines.append(line) }
 
     func joined() -> String { lines.joined(separator: "\n") }
+}
+
+// MARK: - 回收站的宿主（只借不拥有）
+//
+// 回收站只需要宿主的四件事：错误往哪写 / 状态往哪写 / 恢复后重读笔记 / 补一次同步。
+// 这四件写进协议，回收站就能脱离宿主单测，宿主也不必为它多开公开方法。
+
+extension AppState: NoteTrashHost {
+    func enqueueNoteUpsert(uid: String) async {
+        await enqueueCloudSync(uid: uid, operation: .upsert)
+    }
 }

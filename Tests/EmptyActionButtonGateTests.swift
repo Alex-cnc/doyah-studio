@@ -27,6 +27,11 @@ final class EmptyActionButtonGateTests: XCTestCase {
 
     enum Gate {
         static let stateFile = "App/AppState.swift"
+        /// 分层之后，**已搬出宿主**的 Feature 状态文件也要进扫描面 ——
+        /// 守卫登记跟着产品走，别让台账对着一个已经空了的文件对账。
+        /// （2026-12-13：回收站的 7 个转移搬去 `NoteTrashStore`，它的 `guard !candidates.isEmpty` 跟着走。）
+        static let featureStateFiles = ["App/Features/Notes/NoteTrashStore.swift"]
+        static var stateFiles: [String] { [stateFile] + featureStateFiles }
         static let viewDirs = ["App/Views", "Plugins/Notes/Views"]
         static let ledgerPath = "Scripts/empty-action-button-dispositions.json"
         static let forms: Set<String> = ["view-disabled", "view-disabled-local", "explain", "internal"]
@@ -38,6 +43,8 @@ final class EmptyActionButtonGateTests: XCTestCase {
 
     struct Sighting: Equatable {
         let function: String
+        /// 守卫所在文件 —— 分层之后扫描面不止一个文件，报错不能一律指向宿主。
+        var file: String = ""
         let line: Int
         let condition: String
         let body: String
@@ -82,8 +89,9 @@ final class EmptyActionButtonGateTests: XCTestCase {
                           options: .regularExpression) != nil
     }
 
-    /// 扫 `App/AppState.swift`：只认**单行到 `else`** 的守卫（与老脚本同为有意的窄口径）。
-    static func scanGuards(_ text: String, predicates: Set<String>) -> [Sighting] {
+    /// 扫一张文件表（宿主 + 已搬出去的 Feature 状态文件）：只认**单行到 `else`** 的守卫
+    /// （与老脚本同为有意的窄口径）。
+    static func scanGuards(_ text: String, file: String = "", predicates: Set<String>) -> [Sighting] {
         let lines = text.components(separatedBy: "\n")
         var sightings: [Sighting] = []
         for (index, line) in lines.enumerated() {
@@ -96,7 +104,8 @@ final class EmptyActionButtonGateTests: XCTestCase {
             let interesting = condition.contains("isEmpty")
                 || predicates.contains { containsWord($0, in: condition) }
             guard interesting else { continue }
-            sightings.append(Sighting(function: functionOwner(lines, at: index), line: index + 1,
+            sightings.append(Sighting(function: functionOwner(lines, at: index), file: file,
+                                      line: index + 1,
                                       condition: condition, body: guardBlock(lines, at: index)))
         }
         return sightings
@@ -190,11 +199,17 @@ final class EmptyActionButtonGateTests: XCTestCase {
 
     // MARK: - A 双向对账
 
+    /// 扫描面 = 宿主状态文件 + 已搬出去的 Feature 状态文件。
+    /// 分层之后功能自己持有状态，守卫也跟着文件搬家 —— 判据得跟着走，否则要么漏判、要么判一个空文件。
+    private func scanAllStateGuards(predicates: Set<String>) throws -> [Sighting] {
+        try Gate.stateFiles.flatMap { try Self.scanGuards(text($0), file: $0, predicates: predicates) }
+    }
+
     func testEveryGuardIsRegisteredExactlyOnce() throws {
         let ledger = try ledger()
         XCTAssertTrue(ledger.problems.isEmpty, ledger.problems.joined(separator: " · "))
         let predicates = Set(ledger.entries.map(\.predicate).filter { !$0.isEmpty })
-        let sightings = Self.scanGuards(try text(Gate.stateFile), predicates: predicates)
+        let sightings = try scanAllStateGuards(predicates: predicates)
 
         // 空跑防护：解析口径先坏掉时不许静默通过
         XCTAssertGreaterThanOrEqual(sightings.count, Gate.floorSightings,
@@ -204,7 +219,7 @@ final class EmptyActionButtonGateTests: XCTestCase {
         let registered = Set(ledger.entries.map { "\($0.function)\u{1}\($0.guardText)" })
         var problems: [String] = []
         for sighting in sightings where !registered.contains("\(sighting.function)\u{1}\(sighting.condition)") {
-            problems.append("未登记的空守卫：`\(Gate.stateFile):\(sighting.line)` `\(sighting.function)` 的 "
+            problems.append("未登记的空守卫：`\(sighting.file):\(sighting.line)` `\(sighting.function)` 的 "
                 + "`guard \(sighting.condition)` —— 是灰着、给理由，还是够不着按钮？逐条登记进台账")
         }
         for entry in ledger.entries where !scanned.contains("\(entry.function)\u{1}\(entry.guardText)") {
@@ -223,7 +238,7 @@ final class EmptyActionButtonGateTests: XCTestCase {
     func testEveryEntryDispositionHolds() throws {
         let ledger = try ledger()
         let predicates = Set(ledger.entries.map(\.predicate).filter { !$0.isEmpty })
-        let sightings = Self.scanGuards(try text(Gate.stateFile), predicates: predicates)
+        let sightings = try scanAllStateGuards(predicates: predicates)
         let views = try viewFiles()
         XCTAssertGreaterThanOrEqual(views.count, Gate.floorViews,
                                     "视图文件只有 \(views.count) 份（下限 \(Gate.floorViews)）⇒ 扫描面可能写坏了")
@@ -244,7 +259,7 @@ final class EmptyActionButtonGateTests: XCTestCase {
                     in: sighting.body, range: NSRange(sighting.body.startIndex..<sighting.body.endIndex,
                                                       in: sighting.body)) == nil {
                     problems.append("`\(entry.function)` 登记为「可点 + 给一句理由」，但那句守卫体里没有给用户的话"
-                        + "（`\(Gate.stateFile):\(sighting.line)`）—— 要么补话，要么改登记")
+                        + "（`\(sighting.file):\(sighting.line)`）—— 要么补话，要么改登记")
                 }
             case "internal":
                 break
@@ -287,7 +302,7 @@ final class EmptyActionButtonGateTests: XCTestCase {
         }
         if let sighting, !Self.containsWord(entry.predicate, in: sighting.condition) {
             problems.append("`\(entry.function)` 的守卫没有走判据属性 `\(entry.predicate)`（"
-                + "`\(Gate.stateFile):\(sighting.line)` `guard \(sighting.condition)`）"
+                + "`\(sighting.file):\(sighting.line)` `guard \(sighting.condition)`）"
                 + "—— 守卫与 `.disabled` 必须同一条判断")
         }
         guard let viewText = try? text(entry.view) else {
@@ -319,7 +334,7 @@ final class EmptyActionButtonGateTests: XCTestCase {
             pattern: #"^\s*(?:private\s+|internal\s+|public\s+)?(?:var|let|func)\s+"#
                 + NSRegularExpression.escapedPattern(for: predicate) + #"\b"#)
         var hits: [String] = []
-        for relative in [Gate.stateFile] + views {
+        for relative in Gate.stateFiles + views {
             let url = repoRoot.appendingPathComponent(relative)
             guard let content = try? String(contentsOf: url, encoding: .utf8) else { continue }
             for (index, line) in content.components(separatedBy: "\n").enumerated() {

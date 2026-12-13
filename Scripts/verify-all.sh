@@ -314,7 +314,7 @@ else
   skip_step 1 "Core 与平台适配层单测（Scripts/verify-core.sh 要 Xcode 工具链的 swift）"
 fi
 
-echo "==> 2/22 平台中立性（Core 不含平台专属依赖 · 脚本不含平台专属路径标识 · 语言登记形状）"
+echo "==> 2/22 平台中立性（Core 不含平台专属依赖 · 脚本不含平台专属路径标识 · 语言登记形状 · 分层与代码形状棘轮）"
 python3 Scripts/check-core-portability.py
 # 第 91 轮（提案 0005 **采纳**）：第二条管的是 **`Scripts/*.py` 自己** ——
 # `Scripts/` 是**两侧都在跑**的判据（Windows 侧 `platform/windows/Tools/verify-all.ps1` 第 ③ 项就是
@@ -326,6 +326,18 @@ python3 Scripts/check-core-portability.py
 # 判据 A 禁这一形状（仓内 13 处已全部改 `.as_posix()`，其中第三处 `check-doc-numbers.py` 是本轮扫出来的）、
 # B 例外台账默认**空**、C 空跑防护、D 判据自己的证据（8 例）。样式见 `Docs/Doyah产品概要设计说明书.md` §8.3。
 python3 Scripts/check-script-portability.py
+
+# 分层与代码形状（2026-12-13 立，主人令「别让功能都堆进一个超大文件」）：
+# 分层一直只做在 **import** 上 —— Core 419 个文件 0 个 `import SwiftUI`、视图 0 个 import 驱动，
+# 这一面本来是干净的，所以历来的门禁从没响过。病在**状态**：一个 `AppState` 装 997 个成员、
+# 笔记 93 个方法。这两道判据把「依赖方向」「类成员规模」「文件 / 函数行数」变成可判：
+#   check-layer-deps  —— R1–R5 import 方向（立时实测 0 违规）· R6 单类型成员数 · R7 单文件顶层类型数
+#   check-code-shape  —— 文件 800 / 类型 400 / 函数 120，按**有效行**计（注释占全仓 21%，
+#                        按物理行计会变成「越守规范越容易被判红」，那道闸门会被人用少写注释绕过）
+# 两份基线（`Scripts/layer-deps-baseline.json` / `Scripts/code-shape-baseline.json`）是刹车：
+# 存量超顶的按基线锁死，**涨一行就红并点名**；收窄了再用 --write-baseline --confirm 往下冻结。
+python3 Scripts/check-layer-deps.py
+python3 Scripts/check-code-shape.py
 
 # L-106（FR-STD-WS-NAV-002 ①③，2026-09-30 开发循环第 117 轮）：语言的**登记形状** ——
 # 与本项同源，都是「Core 的形状」那类判据（项数仍十九）。
