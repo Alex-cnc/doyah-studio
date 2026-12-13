@@ -83,7 +83,7 @@ final class AgentRepeatGuardTests: XCTestCase {
         let dispatcher = try String(contentsOf: root.appendingPathComponent("Core/AgentStandardDispatcher.swift"),
                                     encoding: .utf8)
         XCTAssertTrue(dispatcher.contains("repeatGuard.admit("), "分发器必须真问这道闸")
-        let app = try String(contentsOf: root.appendingPathComponent("App/AppState.swift"), encoding: .utf8)
+        let app = try StateSourceScope.text()
         XCTAssertTrue(app.contains("repeatGuard: AgentRepeatGuard()"),
                       "产品那条路要装上闸（每轮一份账本）")
     }

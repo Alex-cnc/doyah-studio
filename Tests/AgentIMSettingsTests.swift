@@ -426,7 +426,7 @@ final class AgentIMSettingsTests: XCTestCase {
     }
 
     func testAppStateWiresProbeInboundPolicyAndRealSocket() throws {
-        let state = try source("App/AppState.swift")
+        let state = try StateSourceScope.text()
         XCTAssertTrue(state.contains("AgentIMConnectivityProbe.run("), "测试连接必须真发一帧")
         // 入站策略的调用点**随「真跑」搬进了那条唯一链**（`AgentIMInboundRunner.handle`）——
         // AppState 不再自己判一档（自己判 = 第二条链，两条迟早不一致）。锚点跟着机制走，

@@ -29,8 +29,19 @@ final class EmptyActionButtonGateTests: XCTestCase {
         static let stateFile = "App/AppState.swift"
         /// 分层之后，**已搬出宿主**的 Feature 状态文件也要进扫描面 ——
         /// 守卫登记跟着产品走，别让台账对着一个已经空了的文件对账。
-        /// （2026-12-13：回收站的 7 个转移搬去 `NoteTrashStore`，它的 `guard !candidates.isEmpty` 跟着走。）
-        static let featureStateFiles = ["App/Features/Notes/NoteTrashStore.swift"]
+        /// （2026-12-13：回收站整块搬去 `NoteTrashStore`；252 个函数按族搬去 `App/Features/<族>/AppState+<族>.swift`。
+        /// 守卫跟着文件走 —— 扫描面漏一个文件，那道判据从那天起就是假绿。）
+        static let featureStateFiles = [
+            "App/Features/Notes/NoteTrashStore.swift",
+            "App/Features/Notes/AppState+Notes.swift",
+            "App/Features/Todos/AppState+Todos.swift",
+            "App/Features/Agent/AppState+Agent.swift",
+            "App/Features/Connection/AppState+Connection.swift",
+            "App/Features/Query/AppState+Query.swift",
+            "App/Features/Metadata/AppState+Metadata.swift",
+            "App/Features/Export/AppState+Export.swift",
+            "App/Features/Workspace/AppState+Workspace.swift",
+        ]
         static var stateFiles: [String] { [stateFile] + featureStateFiles }
         static let viewDirs = ["App/Views", "Plugins/Notes/Views"]
         static let ledgerPath = "Scripts/empty-action-button-dispositions.json"

@@ -303,7 +303,7 @@ final class TodoCalendarEntriesProbeTests: XCTestCase {
             calendarSource.contains("NoteLibrary"),
             "日历这一屏出现了 `NoteLibrary` —— 这两枚入口自己开了一条写路（该走 AppState 的既有入口）"
         )
-        let stateSource = try source("App/AppState.swift")
+        let stateSource = try StateSourceScope.text()
         for anchor in [
             "func newTodoOn(selectedDay day: Date?)", "func writeNote()",
             "TodoCalendar.moment(", "setNotesModule(.notes)", "beginNewNote()"

@@ -228,7 +228,7 @@ final class AgentMemoryDeskTests: XCTestCase {
 
     func testTheChatEntryPointMenuAndPanelAreActuallyWired() throws {
         let root = repoRoot()
-        let appState = try String(contentsOf: root.appendingPathComponent("App/AppState.swift"), encoding: .utf8)
+        let appState = try StateSourceScope.text()
 
         let loop = try block("func makeAgentChatLoop", in: appState)
         XCTAssertTrue(loop.contains("rememberAgentMemoryFromPrompt(prompt, workspacePath: workspacePath)"),

@@ -197,7 +197,9 @@ final class QueryHistoryPaneProbeTests: XCTestCase {
             XCTAssertTrue(toolbar.contains(anchor), "`QueryToolbar.swift` 缺锚点 `\(anchor)`")
         }
 
-        // **读盘点唯一**：`App/` 里提到落盘门面 `QueryHistoryStore` 的文件只许 `AppState.swift` 一个。
+        // **读盘点唯一**：`App/` 里提到落盘门面 `QueryHistoryStore` 的文件只许**声明它的那一份**与
+        // **用它读盘的那一份**（2026-12-13 分层前是同在 `AppState.swift` 里，现在读盘点搬进
+        // `App/Features/Query/AppState+Query.swift` —— 断言跟着搬家走，否则这条判据从搬家那天起就是假红）。
         var readers: [String] = []
         for path in try swiftFiles(under: root.appendingPathComponent("App")) {
             if try read(path, from: root).contains("QueryHistoryStore") {
@@ -207,7 +209,7 @@ final class QueryHistoryPaneProbeTests: XCTestCase {
         readers.sort()
         XCTAssertEqual(
             readers,
-            ["App/AppState.swift"],
+            ["App/AppState.swift", "App/Features/Query/AppState+Query.swift"],
             "落盘门面的提及点不止一处（实测：\(readers.joined(separator: "、"))）——「同源」要求读盘只有一处"
         )
         print("[HIST-2] 同源 读数：读盘点=\(readers.joined(separator: ",")) 页面读属性=appState.queryHistory 菜单读属性=appState.queryHistory")

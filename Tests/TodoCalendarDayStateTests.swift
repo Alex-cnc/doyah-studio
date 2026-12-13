@@ -197,7 +197,7 @@ final class TodoCalendarDayStateTests: XCTestCase {
     }
 
     func testRescheduleHasExactlyOneWriteSite() throws {
-        let state = try source("App/AppState.swift")
+        let state = try StateSourceScope.text()
         XCTAssertEqual(state.components(separatedBy: "row.dueAt = draft.dueAt").count - 1, 1,
                        "「改到哪一刻」只许有一处落笔（两处就会出现「一处刷新一处不刷新」）")
         XCTAssertEqual(state.components(separatedBy: "saveOccurrenceEdit(").count - 1, 1,
@@ -207,7 +207,7 @@ final class TodoCalendarDayStateTests: XCTestCase {
     }
 
     func testDraggingOntoACellLandsOnTheSameWritePath() throws {
-        let state = try source("App/AppState.swift")
+        let state = try StateSourceScope.text()
         let view = try source("App/Views/TodoCalendarView.swift")
 
         XCTAssertTrue(view.contains("dropDestination(for: String.self)"), "格子要收得下拖进来的行")
@@ -291,7 +291,7 @@ final class TodoCalendarDayStateTests: XCTestCase {
     }
 
     func testAppStateKeepsOneTodoArrayAndDerivesTheCalendarFromIt() throws {
-        let state = try source("App/AppState.swift")
+        let state = try StateSourceScope.text()
         XCTAssertEqual(state.components(separatedBy: "@Published var todos: [Todo]").count - 1, 1,
                        "任务只有一份内存态（`todos`）")
         for forbidden in ["@Published var calendarTodos", "@Published var weekTodos", "@Published var dayTodos"] {

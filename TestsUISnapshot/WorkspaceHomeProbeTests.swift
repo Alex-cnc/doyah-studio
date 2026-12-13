@@ -152,7 +152,7 @@ final class WorkspaceHomeProbeTests: XCTestCase {
     /// 两边是**两个模型**（`AppState.tabs: [QueryTab]` 与 `WorkspaceTabsModel.tabs: [WorkspaceTab]`），
     /// 类型不同、集合不同 —— 这条钉的是「没有人图省事把两者并成一份」。
     func testWorkspaceAndDatabaseTabsOwnSeparateCollections() throws {
-        let appState = try source("App/AppState.swift")
+        let appState = try StateSourceScope.text()
         XCTAssertTrue(appState.contains("[QueryTab]"), "数据库侧页签是 QueryTab 的集合")
 
         let workspace = try source("App/WorkspaceTabsModel.swift")

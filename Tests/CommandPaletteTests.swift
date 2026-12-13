@@ -437,7 +437,7 @@ final class WindowTitleConventionTests: XCTestCase {
     ///  ③ 面板不读那唯一一份 ⇒ 搜索栏里打的字对面板无效（看着像合并了、其实没有）。
     func testQueryHasExactlyOneStore() throws {
         let palette = try source("App/Views/CommandPaletteView.swift")
-        let state = try source("App/AppState.swift")
+        let state = try StateSourceScope.text()
 
         XCTAssertFalse(
             palette.contains("@State private var query"),

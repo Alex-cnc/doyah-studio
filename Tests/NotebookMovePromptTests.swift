@@ -83,7 +83,7 @@ final class NotebookMovePromptTests: XCTestCase {
     /// 判法 = 在源码里钉锚点（剥注释后再判 —— 注释里写着标识名不算接线）。
     func testHostWiringUsesThePromptInsteadOfHardWiringTargets() {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let appState = Self.stripComments(try! String(contentsOf: root.appendingPathComponent("App/AppState.swift"), encoding: .utf8))
+        let appState = Self.stripComments(try! try StateSourceScope.text())
         let panel = Self.stripComments(try! String(contentsOf: root.appendingPathComponent("Plugins/Notes/Views/NotesPanel.swift"), encoding: .utf8))
 
         XCTAssertTrue(appState.contains("func noteMoveTargets("), "目标清单由 AppState 一处给（视图不自己拼）")

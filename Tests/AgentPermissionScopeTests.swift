@@ -260,7 +260,7 @@ final class AgentPermissionScopeTests: XCTestCase {
     // MARK: - 源码接线锚点：界面这条路真的把连接事实喂给了闸门
 
     func testAppStateFeedsConnectionFactsIntoTheGate() {
-        let source = try! String(contentsOf: appStateURL, encoding: .utf8)
+        let source = try! StateSourceScope.text()
         XCTAssertTrue(
             source.contains("permissions: AgentConnectionPermissions("),
             "AppState 没把连接权限事实传进闸门 ⇒ 这一层永远不会生效"
@@ -269,10 +269,4 @@ final class AgentPermissionScopeTests: XCTestCase {
         XCTAssertTrue(source.contains("canCreateDatabase: canCreateDatabase"), "建库那一项没接上 FR-META-11 的探测结果")
     }
 
-    private var appStateURL: URL {
-        URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("App/AppState.swift")
-    }
 }

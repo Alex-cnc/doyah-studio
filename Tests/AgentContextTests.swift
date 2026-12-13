@@ -154,7 +154,7 @@ final class AgentContextTests: XCTestCase {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let app = try String(contentsOf: root.appendingPathComponent("App/AppState.swift"), encoding: .utf8)
+        let app = try StateSourceScope.text()
         XCTAssertFalse(app.contains("systemPrompt: \"\""), "AppState 里仍有空 systemPrompt ⇒ 接线没做")
         XCTAssertTrue(app.contains("AgentSystemPrompt."), "AppState 没有引用系统提示装配（`AgentSystemPrompt`）")
     }

@@ -30,10 +30,10 @@ final class ExecutionReceiptSourceTests: XCTestCase {
 
     /// 成功 / 失败 / 取消 / 被拦下 —— 每一档都得落到 `recordReceipt`。
     func testEveryExecutionExitRecordsAReceipt() throws {
-        let body = try text("App/AppState.swift", minLength: 100_000)
+        let body = try StateSourceScope.text()
 
         // 唯一写入口存在，且真的往页签的回执册里追加（而不是只打个日志）。
-        XCTAssertTrue(body.contains("private func recordReceipt("), "缺少回执的唯一写入口")
+        XCTAssertTrue(body.contains("func recordReceipt("), "缺少回执的唯一写入口")
         XCTAssertTrue(body.contains("$0.receiptLog.append(receipt)"), "写入口没有落到页签的回执册")
 
         for anchor in [
@@ -109,7 +109,7 @@ final class ExecutionReceiptSourceTests: XCTestCase {
 
     /// 复制 / 导出两条出口都必须走**渲染后的**（也就是脱敏后的）那份文本。
     func testCopyAndExportUseTheRenderedForm() throws {
-        let body = try text("App/AppState.swift", minLength: 100_000)
+        let body = try StateSourceScope.text()
         XCTAssertTrue(body.contains("receipt.render(labels: receiptLabels)"),
                       "复制单条没有走 render（那等于绕开脱敏）")
         XCTAssertTrue(body.contains("tab.receiptLog.exportText(labels: receiptLabels)"),

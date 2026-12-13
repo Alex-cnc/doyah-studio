@@ -202,8 +202,7 @@ final class AgentQuotaPersistenceTests: XCTestCase {
     /// 判据 ① 的**覆盖面**这条只能从源树判：单测起不了 `AppState`，
     /// 但「哪条路读了账本、哪条路记了账」在源文本里是确定形状。
     func testEveryOutboundPathGoesThroughTheSharedLedger() throws {
-        let source = try String(contentsOf: repoRoot().appendingPathComponent("App/AppState.swift"),
-                                encoding: .utf8)
+        let source = try StateSourceScope.text()
 
         let editAssist = try block("func editAssistComplete", in: source)
         XCTAssertTrue(editAssist.contains("agentQuotaLedgerForNextCall()"),

@@ -200,7 +200,7 @@ final class NoteSelectionPromptTests: XCTestCase {
     func testHostWiringUsesTheSelectionRules() {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let appState = Self.stripComments(
-            try! String(contentsOf: root.appendingPathComponent("App/AppState.swift"), encoding: .utf8)
+            try! try StateSourceScope.text()
         )
         let panel = Self.stripComments(
             try! String(contentsOf: root.appendingPathComponent("Plugins/Notes/Views/NotesPanel.swift"), encoding: .utf8)

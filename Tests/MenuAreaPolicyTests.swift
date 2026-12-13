@@ -139,7 +139,7 @@ final class MenuAreaPolicyTests: XCTestCase {
     /// 新建查询 = 先切到数据库区再建页签。**只做菜单显示联动是不够的**：快捷键 ⌘T 与命令面板
     /// 不经过菜单项，页签仍会建在看不见的区里。
     func testNewQuerySwitchesToDatabaseArea() throws {
-        let state = try source("App/AppState.swift")
+        let state = try StateSourceScope.text()
         guard let body = functionBody(in: state, from: "func newQueryTab() {") else {
             return XCTFail("`newQueryTab()` 不在了 —— 锚点变了就更新这条判据，不要删掉它")
         }
@@ -149,7 +149,7 @@ final class MenuAreaPolicyTests: XCTestCase {
 
     /// 换区必须广播（菜单层不持有 `AppState`，这是两端之间唯一的接口）。
     func testSelectionPostsActivityChange() throws {
-        let state = try source("App/AppState.swift")
+        let state = try StateSourceScope.text()
         guard let body = functionBody(in: state, from: "func selectActivityItem(") else {
             return XCTFail("`selectActivityItem(_:)` 不在了 —— 它是选中区的唯一写入口，别改名")
         }

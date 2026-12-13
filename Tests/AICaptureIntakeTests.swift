@@ -174,10 +174,11 @@ final class AICaptureIntakeTests: XCTestCase {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let targets = ["App/AppState.swift", "CLI/main.swift"]
+        // App 那一份读**扫描面**（分层后宿主只剩 300 个函数，单读 `AppState.swift` 会静默判绿）。
+        let targets = [(try StateSourceScope.text(), "App 扫描面"), (
+            try String(contentsOf: root.appendingPathComponent("CLI/main.swift"), encoding: .utf8), "CLI/main.swift")]
 
-        for relative in targets {
-            let text = try String(contentsOf: root.appendingPathComponent(relative), encoding: .utf8)
+        for (text, relative) in targets {
             // **判据自己不许空转**：读到的文件太短（路径错了 / 换成空文件）当场报红。
             XCTAssertGreaterThan(text.count, 10_000, "\(relative) 读到的内容太短，这条判据不成立")
             XCTAssertTrue(text.contains("AICaptureIntake"), "\(relative) 该走唯一入口")

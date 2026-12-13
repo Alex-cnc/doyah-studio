@@ -15,7 +15,7 @@ final class ExecutionBehaviorConventionTests: XCTestCase {
     /// ① **Output 日志按「每次执行」重来**。
     /// 需求提出者原话：「Output 应该只有当前执行的 query 的结果，不能一直往后追加」。
     func testOutputLogRestartsPerExecution() throws {
-        let text = try source("App/AppState.swift")
+        let text = try StateSourceScope.text()
         guard let execution = text.range(of: "func executeQuery(") else {
             return XCTFail("找不到 executeQuery —— 判据的锚点变了，请更新这条判据而不是删掉它")
         }
@@ -76,7 +76,7 @@ final class ExecutionBehaviorConventionTests: XCTestCase {
     /// `SELECT` —— 数据库侧 `n_tup_del = 0`（那条 DELETE 从未到达服务器）可证。缓存记录会被
     /// 视图重建、外部文本同步（`applyExternalText` 设成 `(0,0)`）冲掉 ⇒ **用户眼里高亮的那一段才算数**。
     func testExecutionResolvesSelectionFromTheLiveEditor() throws {
-        let text = try source("App/AppState.swift")
+        let text = try StateSourceScope.text()
         guard let execution = text.range(of: "func executeQuery(") else {
             return XCTFail("找不到 executeQuery —— 判据的锚点变了，请更新这条判据而不是删掉它")
         }
@@ -134,7 +134,7 @@ final class ExecutionBehaviorConventionTests: XCTestCase {
     /// 这条判据守住两件事：跑哪一段写在明面上（静默跑错段落 = 这一族最坏的形状），
     /// 以及那个菜单不许以任何形式回来。
     func testRunScopeIsStatedInTheOutputLog() throws {
-        let appState = try source("App/AppState.swift")
+        let appState = try StateSourceScope.text()
         XCTAssertTrue(
             appState.contains("L(.stateRunScope, scopeSummary.scopeName, scopeSummary.runningStatements)"),
             "Output 要有一行写明本次运行范围与本次语句数"
@@ -179,7 +179,7 @@ final class ExecutionBehaviorConventionTests: XCTestCase {
     /// 两条都不许回来：① 不读 `pendingExecution` 状态（由弹窗把待执行项传进来）；
     /// ② 执行的是弹窗里那几条（`sqlOverride: pending.sql`），不是重新解析出来的另一份。
     func testConfirmedHighRiskStatementActuallyRunsTheApprovedStatements() throws {
-        let appState = try source("App/AppState.swift")
+        let appState = try StateSourceScope.text()
         guard let confirm = appState.range(of: "func confirmPendingExecution(") else {
             return XCTFail("找不到 confirmPendingExecution —— 判据的锚点变了，请更新这条判据而不是删掉它")
         }

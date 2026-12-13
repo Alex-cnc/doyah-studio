@@ -268,7 +268,7 @@ final class EgressUnifiedLogTests: XCTestCase {
     /// 这一条只判「源树里接线在位」，判不了运行时行为 —— 那是上面那些用例的事。
     func testProductionWiringIsInTheSourceTree() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let appState = try String(contentsOf: root.appendingPathComponent("App/AppState.swift"), encoding: .utf8)
+        let appState = try StateSourceScope.text()
         let tunnel = try String(contentsOf: root.appendingPathComponent("Core/SSHTunnelProcess.swift"), encoding: .utf8)
 
         // 聊天循环与「测试连接」两个流式客户端各包一层 ⇒ 至少两处构造。

@@ -1125,7 +1125,7 @@ final class NotesEditorSaveProbeTests: XCTestCase {
             panel.contains("NoteAutosave.statusIdentifier"),
             "`NotesPanel.swift` 里找不到 `NoteAutosave.statusIdentifier` —— 状态那一格没有可读名字"
         )
-        let appState = try String(contentsOf: root.appendingPathComponent("App/AppState.swift"), encoding: .utf8)
+        let appState = try StateSourceScope.text()
         for anchor in ["flushNoteAutosave()", "awaitPendingNoteAutosave()", "NoteAutosave.pauseWindow", "@Published private(set) var noteSaveState"] {
             XCTAssertTrue(appState.contains(anchor), "`AppState.swift` 里找不到「\(anchor)」—— 自动保存的接线掉了")
         }

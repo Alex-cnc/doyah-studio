@@ -17,7 +17,7 @@ final class TreeActionProvenanceConventionTests: XCTestCase {
 
     /// 右键那条：`browseRows` 单独分支并带上来源表；模板类动作**不带**（执行 INSERT 的结果不是这张表的行集）。
     func testTreeBrowseActionCarriesSourceTable() throws {
-        let text = try source("App/AppState.swift")
+        let text = try StateSourceScope.text()
 
         guard let function = text.range(of: "func performTreeAction(") else {
             return XCTFail("找不到 `performTreeAction` —— 判据锚点变了，请更新这条判据而不是删掉它")
@@ -36,7 +36,7 @@ final class TreeActionProvenanceConventionTests: XCTestCase {
 
     /// 面板那条：一直是带来源表的。两条入口不许一条带、一条不带。
     func testBrowsePanelCarriesSourceTable() throws {
-        let text = try source("App/AppState.swift")
+        let text = try StateSourceScope.text()
 
         guard let function = text.range(
             of: "func browseRows(_ object: DatabaseObject, filter: RowBrowsingQuery.Filter)"

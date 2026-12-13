@@ -439,7 +439,7 @@ final class TodoDetailSearchProbeTests: XCTestCase {
         for anchor in ["struct TodoDetailView", "struct TodoRightPaneView", "appState.todoDetailTodo"] {
             XCTAssertTrue(panelSource.contains(anchor), "`Plugins/Notes/Views/NotesPanel.swift` 里找不到锚点 `\(anchor)`")
         }
-        let stateSource = try source("App/AppState.swift")
+        let stateSource = try StateSourceScope.text()
         for anchor in [
             "func showTodoDetail(_ todo: Todo)", "var todoDetailTodo: Todo?", "@Published var todoSearchText",
         ] {

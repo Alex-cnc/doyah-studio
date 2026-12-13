@@ -180,7 +180,7 @@ final class NoteLandingPageTests: XCTestCase {
     /// 这一段只能判**接线**：函数体里没有那三条链路的符号。
     /// 真通知是否照常弹、同步是否照常跑属人工点验（`swift test` 宿主里没有真通知中心）。
     func testChangingThePreferenceTouchesNoOtherChain() throws {
-        let appState = try source("App/AppState.swift")
+        let appState = try StateSourceScope.text()
         let start = try XCTUnwrap(appState.range(of: "func setNoteLandingPage"))
         let tail = appState[start.lowerBound...]
         let end = try XCTUnwrap(tail.range(of: "\n    }"), "找不到 `setNoteLandingPage` 的函数体边界")

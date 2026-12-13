@@ -186,8 +186,7 @@ final class AgentSessionDurabilityTests: XCTestCase {
 
     /// 循环的审计口必须走 `AppState` 那一处取用点；全 App 不许再出现 `AgentAuditLog.shared`。
     func testChatLoopUsesTheSingleAuditAccessor() throws {
-        let app = try String(contentsOf: repoRoot().appendingPathComponent("App/AppState.swift"),
-                             encoding: .utf8)
+        let app = try StateSourceScope.text()
         let loopBody = try block("func makeAgentChatLoop", in: app)
         XCTAssertTrue(loopBody.contains("audit: agentAuditLog"),
                       "循环的审计口要走本类唯一取用点（override ?? shared）")
@@ -216,8 +215,7 @@ final class AgentSessionDurabilityTests: XCTestCase {
 
     /// 长上下文的两条接线（压缩 / 检查点）都在同一个装配点上，且检查点按「哪一轮提问」分账。
     func testCompressionAndCheckpointAreWiredOnTheSameChatLoop() throws {
-        let app = try String(contentsOf: repoRoot().appendingPathComponent("App/AppState.swift"),
-                             encoding: .utf8)
+        let app = try StateSourceScope.text()
         let loopBody = try block("func makeAgentChatLoop", in: app)
         for needle in ["compressionBudget: AgentContextCompressionBudget()",
                        "checkpointStore: AgentCheckpointStore(directory: AgentCheckpointStore.defaultDirectory)",

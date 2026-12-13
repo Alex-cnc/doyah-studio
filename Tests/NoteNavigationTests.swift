@@ -438,7 +438,7 @@ final class NoteNavigationTests: XCTestCase {
     /// （判据全绿、界面上一处都没接）。判法 = 在源码里钉住三个锚点（剥注释后再判）。
     func testHostWiringUsesTheNavigationInsteadOfItsOwnFiltering() {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let appState = Self.stripComments(try! String(contentsOf: root.appendingPathComponent("App/AppState.swift"), encoding: .utf8))
+        let appState = Self.stripComments(try! try StateSourceScope.text())
         let panel = Self.stripComments(try! String(contentsOf: root.appendingPathComponent("Plugins/Notes/Views/NotesPanel.swift"), encoding: .utf8))
 
         XCTAssertTrue(appState.contains("notesNavigation"), "AppState 要持有这份导航")

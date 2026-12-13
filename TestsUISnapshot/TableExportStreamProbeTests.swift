@@ -327,7 +327,7 @@ final class TableExportStreamProbeTests: XCTestCase {
     @MainActor
     func testBothExportEntriesShareOneStreamingPath() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let source = try String(contentsOf: root.appendingPathComponent("App/AppState.swift"), encoding: .utf8)
+        let source = try StateSourceScope.text()
         XCTAssertTrue(source.contains("func streamTable("), "取数写盘那一处不见了")
         let calls = source.components(separatedBy: "try await streamTable(").count - 1
         XCTAssertEqual(calls, 2, "`streamTable` 的调用点应当是两处（整表 / 整库），实际 \(calls) 处")

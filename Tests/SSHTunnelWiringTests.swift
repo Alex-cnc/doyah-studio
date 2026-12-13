@@ -36,7 +36,7 @@ final class SSHTunnelWiringTests: XCTestCase {
 
     /// 执行失败的 catch 必须经过 `tunnelAwareMessage`（而不是直接 `ErrorPresenter.message`）。
     func testQueryFailureGoesThroughTheTunnelAttribution() throws {
-        let state = try source("App/AppState.swift")
+        let state = try StateSourceScope.text()
         let catchBody = try slice(
             state,
             from: "let cancelled = Task.isCancelled || error is CancellationError",
@@ -54,8 +54,8 @@ final class SSHTunnelWiringTests: XCTestCase {
 
     /// 归因那一段必须：先改判死隧道、再归因、再作废连接。
     func testAttributionMarksDeadTunnelsAndRebuildsTheConnection() throws {
-        let state = try source("App/AppState.swift")
-        let body = try slice(state, from: "private func tunnelAwareMessage(", to: "/// 按需建/复用 SSH 隧道")
+        let state = try StateSourceScope.text()
+        let body = try slice(state, from: "func tunnelAwareMessage(", to: "/// 按需建/复用 SSH 隧道")
         XCTAssertTrue(body.contains("markDeadIfExited("), "没先如实改判「进程没了」⇒ 状态永远停在 ready")
         XCTAssertTrue(body.contains("SSHTunnelDiagnosis.annotate("), "没经过 Core 的归因判定")
         XCTAssertTrue(body.contains("SSHTunnelDiagnosis.shouldRebuild("), "没按同一份边界决定要不要重建")
@@ -64,7 +64,7 @@ final class SSHTunnelWiringTests: XCTestCase {
 
     /// 建连路径：先起隧道、再把目标改写成本机转发端口，然后才造服务。
     func testConnectPathBringsUpTheTunnelAndRewritesTheEndpoint() throws {
-        let state = try source("App/AppState.swift")
+        let state = try StateSourceScope.text()
         let tunnelCall = try slice(state, from: "let tunnelEndpoint = try await ensureTunnel(for: configuration)", to: "let newTask = Task<(any DatabaseService, ServerInfo), Error>")
         XCTAssertTrue(tunnelCall.contains("SSHTunnelEndpoint.rewrite(configuration, localPort: tunnelEndpoint?.port)"),
                       "建连时没把目标改写成本机转发端口（隧道等于白起）")
@@ -74,8 +74,8 @@ final class SSHTunnelWiringTests: XCTestCase {
 
     /// 断连时隧道跟着收（判据 ④：不留残留进程 / 端口）。
     func testDisconnectStopsTheTunnel() throws {
-        let state = try source("App/AppState.swift")
-        let body = try slice(state, from: "private func invalidateService(for connectionID: UUID) {", to: "for key in Array(connectTasks.keys)")
+        let state = try StateSourceScope.text()
+        let body = try slice(state, from: "func invalidateService(for connectionID: UUID) {", to: "for key in Array(connectTasks.keys)")
         XCTAssertTrue(body.contains("sshTunnels.removeValue(forKey: connectionID)"), "断连没收隧道")
         XCTAssertTrue(body.contains("tunnel.stop()"), "隧道进程没被停（判据 ④）")
     }

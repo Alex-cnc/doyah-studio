@@ -1,0 +1,53 @@
+import Foundation
+
+/// 「宿主状态源码」的**扫描面**。
+///
+/// 为什么要有它：`AppState` 曾经是一个 14,514 行的单文件，二十多处源码树判据都写死
+/// `App/AppState.swift` 去读文本。分层把这 252 个函数按族搬进 `App/Features/<族>/AppState+<族>.swift`
+/// 之后，那些判据如果还只读宿主那一个文件，就会**静默判绿** —— 判「搬家后的空文件」比判红更坏。
+///
+/// 所以判据一律走这里：`text()` 把整个扫描面拼成一份文本，`files` 列出参与的文件。
+/// 新增一个 Feature 文件时，必须同时加进 `files`（否则那道判据从那天起就是假绿）。
+enum StateSourceScope {
+    /// 参与扫描的文件（顺序固定，便于 diff）。
+    static let files = [
+        "App/AppState.swift",
+        "App/Features/Notes/AppState+Notes.swift",
+        "App/Features/Todos/AppState+Todos.swift",
+        "App/Features/Agent/AppState+Agent.swift",
+        "App/Features/Connection/AppState+Connection.swift",
+        "App/Features/Notes/NoteTrashStore.swift",
+        "App/Features/Query/AppState+Query.swift",
+        "App/Features/Metadata/AppState+Metadata.swift",
+        "App/Features/Export/AppState+Export.swift",
+        "App/Features/Workspace/AppState+Workspace.swift",
+    ]
+
+    /// 仓根（`Tests/` 的上一级）。
+    static var repoRoot: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    }
+
+    static func url(_ relative: String) -> URL {
+        repoRoot.appendingPathComponent(relative)
+    }
+
+    /// 整个扫描面拼成的源文本。
+    static func text() throws -> String {
+        var parts: [String] = []
+        for file in files {
+            let content = try String(contentsOf: url(file), encoding: .utf8)
+            parts.append("// ==== \(file) ====\n" + content)
+        }
+        return parts.joined(separator: "\n\n")
+    }
+
+    /// 扫描面里**含某个符号**的文件清单（判断「这条接线被搬去哪了」用）。
+    static func filesContaining(_ needle: String) throws -> [String] {
+        var hit: [String] = []
+        for file in files where try String(contentsOf: url(file), encoding: .utf8).contains(needle) {
+            hit.append(file)
+        }
+        return hit
+    }
+}

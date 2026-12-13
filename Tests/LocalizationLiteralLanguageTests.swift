@@ -273,9 +273,13 @@ final class LocalizationLiteralLanguageTests: XCTestCase {
             ]),
         ]
 
+        /// 宿主状态已经不是**一个文件**了（2026-12-13 分层：252 个函数搬进 `App/Features/<族>/`）。
+        /// 调用点判据改成对这个合成键取值 —— 键下是 `StateSourceScope.text()` 拼出来的整片扫描面。
+        static let stateScopeKey = "App 扫描面（AppState + Features）"
+
         /// 调用方也必须把语言传下去（形参留着还不够）。
         static let callSiteNeedles: [(file: String, needles: [String])] = [
-            ("App/AppState.swift", [
+            (Gate.stateScopeKey, [
                 "MaintenancePlanner.makePlan(", "AICapture.maintenanceNote(",
                 "AICapture.diagnosisNote(", "DatabaseServiceFactory.make(",
             ]),
@@ -480,6 +484,7 @@ final class LocalizationLiteralLanguageTests: XCTestCase {
             files[relative] = try LRepo.text(relative)
         }
         files[Gate.tableRel] = try LRepo.text(Gate.tableRel)
+        files[Gate.stateScopeKey] = try StateSourceScope.text()
         // 判据 C 还要读三个不在扫描根里的文件（笔记插件 / 面板）。
         for relative in ["Plugins/Notes/Sources/NoteBody.swift", "Plugins/Notes/Sources/NoteStorage/NoteBodyMigration.swift",
                          "App/Views/DiagnosisPanel.swift"] where files[relative] == nil {

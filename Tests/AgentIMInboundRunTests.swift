@@ -366,7 +366,7 @@ final class AgentIMInboundRunTests: XCTestCase {
     }
 
     func testAppStateWiresRunnerQueueAndLedger() throws {
-        let state = try source("App/AppState.swift")
+        let state = try StateSourceScope.text()
         XCTAssertTrue(state.contains("AgentIMInboundRunner("), "入站必须走那条唯一链")
         XCTAssertTrue(state.contains("attachResultQueue("), "结果队列要在 start 之前接上（重连补发走真路）")
         XCTAssertTrue(state.contains("AgentIMInboundLedger("), "去重要落盘（重投不许跑两遍）")

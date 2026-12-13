@@ -181,7 +181,7 @@ final class TodoInlineEditTests: XCTestCase {
         XCTAssertTrue(row.contains("todo-done-toggle-"), "③ 完成态那一列（行首开关）")
         XCTAssertTrue(row.contains("TodoInlinePresentation.text("), "① 五列的句子只从 Core 取")
         // ① 就地改的提交是**一次**写入：`commitTodoInlineEdit` 体内 `upsert` 只许出现一次。
-        let state = try source("App/AppState.swift")
+        let state = try StateSourceScope.text()
         let commit = try XCTUnwrap(
             state.range(of: "func commitTodoInlineEdit() async {"),
             "锚点失效：`commitTodoInlineEdit` 改名了 —— 先修判据，别改断言"

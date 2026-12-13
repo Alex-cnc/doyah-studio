@@ -417,7 +417,7 @@ final class AgentIMQQProvisioningTests: XCTestCase {
     }
 
     func testAppStateWiresTheProvisioningChain() throws {
-        let state = try source("App/AppState.swift")
+        let state = try StateSourceScope.text()
         XCTAssertTrue(state.contains("AgentIMQQProvisioner("), "取 token / 取网关必须真的接上")
         XCTAssertTrue(state.contains("AgentIMQQTokenVault("), "token 要有唯一持有处（到期前刷新）")
         XCTAssertTrue(state.contains("AgentIMQQHandshake.identifyFrame("), "官方路径连上要先 Identify")

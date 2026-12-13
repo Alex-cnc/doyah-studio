@@ -27,7 +27,7 @@ final class AgentBatchRevertSourceTests: XCTestCase {
     }
 
     func testHostBuildsTheBatchFromTheLedger() throws {
-        let state = try source("App/AppState.swift")
+        let state = try StateSourceScope.text()
         XCTAssertTrue(state.contains("AgentWriteBatchRevert.snapshots(from: edits)"),
                       "批次必须从「已应用的账」取前像（另存一份前像 = 第二个真相）")
         XCTAssertTrue(state.contains("AgentWriteBatchRevert.plan(snapshots: snapshots, reader: reader)"),
@@ -37,7 +37,7 @@ final class AgentBatchRevertSourceTests: XCTestCase {
     }
 
     func testInverseIsComputedBeforeTheWrite() throws {
-        let state = try source("App/AppState.swift")
+        let state = try StateSourceScope.text()
         guard let inverse = state.range(of: "AgentWriteBatchRevert.inverse(of: steps, reader: reader)"),
               let apply = state.range(of: "AgentWriteBatchRevert.apply(steps)") else {
             return XCTFail("反向批次与落盘这两处都得在（缺一处这条判据就失效）")
@@ -47,7 +47,7 @@ final class AgentBatchRevertSourceTests: XCTestCase {
     }
 
     func testEveryAppliedWriteRefreshesTheCounter() throws {
-        let state = try source("App/AppState.swift")
+        let state = try StateSourceScope.text()
         let count = state.components(separatedBy: "syncAgentBatchRevertState()").count - 1
         XCTAssertGreaterThanOrEqual(count, 2,
                                     "写文件那两档（整篇重写 / 定点改）写成功后都要刷新读数，否则入口不出现")
@@ -56,7 +56,7 @@ final class AgentBatchRevertSourceTests: XCTestCase {
     }
 
     func testRevertAndRedoBothSyncTheEditorBuffer() throws {
-        let state = try source("App/AppState.swift")
+        let state = try StateSourceScope.text()
         let count = state.components(separatedBy: "for path in run.moved { syncEditorBuffer(path: path, root: root) }").count - 1
         XCTAssertEqual(count, 2, "撤回与再撤回都要把盘上结果推进正开着的页签（一份文件只有一个重载出口）")
     }

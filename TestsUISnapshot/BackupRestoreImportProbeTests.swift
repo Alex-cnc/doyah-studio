@@ -573,7 +573,7 @@ final class BackupRestoreImportProbeTests: XCTestCase {
 
     func testBackupAndImportStayOnOneProductionPath() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let state = try String(contentsOf: root.appendingPathComponent("App/AppState.swift"), encoding: .utf8)
+        let state = try StateSourceScope.text()
 
         XCTAssertTrue(state.contains("var backupRunner: any ExternalProcessRunner"), "备份执行器的注入缝没了")
         XCTAssertEqual(state.components(separatedBy: "BackupExecutor(runner: backupRunner)").count - 1, 2,
