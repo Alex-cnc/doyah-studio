@@ -215,7 +215,7 @@ struct ReportCardRow: View {
                 Text(package.metadata.title)
                     .font(.subheadline)
                 if !package.metadata.summary.isEmpty {
-                    Text(package.metadata.summary)
+                    Text(InlineMarkdown.attributed(package.metadata.summary))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)

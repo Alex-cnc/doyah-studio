@@ -68,7 +68,7 @@ public struct ReportDetailView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(package.metadata.title)
+            Text(InlineMarkdown.attributed(package.metadata.title))
                 .font(.title2)
                 .bold()
             HStack(spacing: 10) {
@@ -79,7 +79,7 @@ public struct ReportDetailView: View {
             .font(.caption)
             .foregroundStyle(.secondary)
             if !package.metadata.summary.isEmpty {
-                Text(package.metadata.summary)
+                Text(InlineMarkdown.attributed(package.metadata.summary))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -92,19 +92,19 @@ public struct ReportDetailView: View {
     private func blockView(for block: MarkdownBlock) -> some View {
         switch block {
         case .heading(let level, let text):
-            Text(text)
+            Text(InlineMarkdown.attributed(text))
                 .font(headingFont(level: level))
                 .bold()
                 .padding(.top, 4)
         case .paragraph(let text):
-            Text(text)
+            Text(InlineMarkdown.attributed(text))
                 .fixedSize(horizontal: false, vertical: true)
         case .quote(let text):
             HStack(alignment: .top, spacing: 8) {
                 Rectangle()
                     .frame(width: 3)
                     .foregroundStyle(.secondary)
-                Text(text)
+                Text(InlineMarkdown.attributed(text))
                     .italic()
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -264,7 +264,7 @@ struct TableBlockView: View {
     @ViewBuilder
     private func cells(_ values: [String], bold: Bool) -> some View {
         ForEach(Array(columns.indices), id: \.self) { index in
-            Text(index < values.count ? values[index] : "")
+            Text(InlineMarkdown.attributed(index < values.count ? values[index] : ""))
                 .font(bold ? .headline : .body)
                 .frame(minWidth: 60, alignment: .leading)
         }
@@ -283,7 +283,7 @@ struct ListBlockView: View {
                     Text(ordered ? "\(pair.offset + 1)." : "•")
                         .font(.system(.body, design: .monospaced))
                         .frame(minWidth: 18, alignment: .trailing)
-                    Text(pair.element)
+                    Text(InlineMarkdown.attributed(pair.element))
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
