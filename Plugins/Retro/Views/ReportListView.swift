@@ -214,8 +214,11 @@ struct ReportCardRow: View {
                 }
                 Text(package.metadata.title)
                     .font(.subheadline)
-                if !package.metadata.summary.isEmpty {
-                    Text(InlineMarkdown.attributed(package.metadata.summary))
+                // 摘要**不许直接印** `summary`：那串是模板（期号 / 覆盖区间 / 出刊日 / 性质），
+                // 两行截断后每期长得一模一样（主人原话：「每期都是一样的内容」）。
+                // 取文口径在 `ReportSummaryDigest`：先剥模板；剥完没有实质文字 ⇒ 退回覆盖区间。
+                if let line = Self.listSummary(for: package.metadata) {
+                    Text(InlineMarkdown.attributed(line))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
@@ -226,6 +229,14 @@ struct ReportCardRow: View {
             }
         }
         .padding(.vertical, 2)
+    }
+
+    /// 列表那一行显示什么：实质摘要优先，只有模板时退回覆盖区间（每期至少这一行不同）。
+    static func listSummary(for metadata: ReportPackageMetadata, summaryField: String? = nil) -> String? {
+        let raw = summaryField ?? metadata.summary
+        if let digest = ReportSummaryDigest.digest(from: raw, title: metadata.title) { return digest }
+        if let coverage = ReportSummaryDigest.coverage(from: raw) { return "覆盖区间 " + coverage }
+        return nil
     }
 
     /// 封面（`index.json` 的 `cover`，契约要求**相对路径**）⇒ 包内绝对路径；取不到 ⇒ 不显示缩略图。
