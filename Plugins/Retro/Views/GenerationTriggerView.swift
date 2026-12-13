@@ -58,25 +58,6 @@ public enum GenerationCycle: String, CaseIterable, Hashable {
     }
 }
 
-// MARK: - 期号（「生成本期」按当前周取）
-
-/// 期号（`IR-05` 不变量 1 的 ISO 周形态，如 `2026-W41`）。
-public enum GenerationPeriod {
-    /// 某一时刻所属的 ISO 周期号（`YYYY-Www`）。
-    public static func isoWeek(of date: Date, calendar: Calendar = GenerationPeriod.isoCalendar) -> String {
-        let comps = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date)
-        let year = comps.yearForWeekOfYear ?? 0
-        let week = comps.weekOfYear ?? 0
-        return String(format: "%04d-W%02d", year, week)
-    }
-
-    /// ISO 周口径的日历（周一为首日 · 至少 4 天落在第一周）。
-    public static var isoCalendar: Calendar {
-        var calendar = Calendar(identifier: .iso8601)
-        calendar.timeZone = .current
-        return calendar
-    }
-}
 
 // MARK: - 到点计算（纯函数 · 注入 `now` / `calendar` 即可复算）
 

@@ -45,7 +45,7 @@ final class GenerationNonBlockingTests: XCTestCase {
     private final class SlowExecuting: GenerationExecuting {
         private let seconds: TimeInterval
         init(_ seconds: TimeInterval) { self.seconds = seconds }
-        func runGeneration() -> GenerationExecution {
+        func runGeneration(task: String) -> GenerationExecution {
             Thread.sleep(forTimeInterval: seconds)
             return .exited(code: 0)
         }
@@ -62,7 +62,7 @@ final class GenerationNonBlockingTests: XCTestCase {
             return cancels
         }
 
-        func runGeneration() -> GenerationExecution {
+        func runGeneration(task: String) -> GenerationExecution {
             _ = gate.wait(timeout: .now() + 10)
             return cancelCount > 0 ? .cancelled : .exited(code: 0)
         }

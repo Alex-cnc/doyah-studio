@@ -72,7 +72,7 @@ final class TriggerSurfaceTests: XCTestCase {
         private(set) var callCount = 0
         private let result: GenerationExecution
         init(_ result: GenerationExecution) { self.result = result }
-        func runGeneration() -> GenerationExecution {
+        func runGeneration(task: String) -> GenerationExecution {
             callCount += 1
             return result
         }

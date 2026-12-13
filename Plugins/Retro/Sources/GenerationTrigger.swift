@@ -46,8 +46,28 @@ public enum GenerationSpec {
     /// 等价入口的子命令（`… headless`）。
     public static let headlessSubcommand = "headless"
 
-    /// 生成任务串（**唯一出处**）—— 传给生成侧的那一句「生成本期」。
+    /// 生成任务串的**基句**（不给期号时的兜底；正常路径一律走 `task(for:coverageStart:coverageEnd:)`）。
     public static let generationTask = "生成本期地缘政治周报"
+
+    /// 本期的生成指令：**把期号、目录名、覆盖区间写死进任务串**。
+    ///
+    /// 为什么必须写死（2026-12-13 实测）：生成侧自己按「下一个周一」算 ISO 周 —— 今天 12-13（周日）
+    /// 属 `2026-W50`，它却落了 `2026-W51`，正文还自称「W50 缺期」。后果不只是名字难看：
+    /// App 按 `2026-W50` 判「本期已存在」永远匹配不上 ⇒ **每点一次都重跑一遍**（一轮十几分钟）。
+    /// 期号有两个来源就一定会分叉，所以这里把 App 算好的那一份直接说给生成侧，并给出覆盖区间
+    /// （让「覆盖哪一周」与「叫什么」由同一份数据决定）。
+    public static func task(for period: String, coverageStart: Date, coverageEnd: Date, publishDate: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .iso8601)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = .current
+        formatter.dateFormat = "yyyy-MM-dd"
+        let start = formatter.string(from: coverageStart)
+        let end = formatter.string(from: coverageEnd)
+        let publish = formatter.string(from: publishDate)
+        return "生成本期地缘政治周报（期号 \(period)；报告目录必须是 packages/\(period)；"
+            + "覆盖区间 \(start) ~ \(end)；出刊日 \(publish)）"
+    }
 
     /// 缺期记录**文件名**（落点 = 扫描根**同级**）。
     public static let missedPeriodFileName = "missed-periods.jsonl"
@@ -125,7 +145,9 @@ public enum GenerationExecution: Equatable {
 /// 单元测试**一律注入桩**（返回预置的 `GenerationExecution`），从不真跑生成侧。
 public protocol GenerationExecuting {
     /// 跑一次生成，返回子进程的**底层读数**。
-    func runGeneration() -> GenerationExecution
+    /// - Parameter task: 本次的任务串（由 `GenerationSpec.task(for:coverageStart:coverageEnd:)` 拼好，
+    ///   期号与覆盖区间写在里面 —— 执行器不许自己再算一份）。
+    func runGeneration(task: String) -> GenerationExecution
 }
 
 /// 可**中途叫停**的执行器（默认实现支持；测试桩按需实现）。
@@ -158,13 +180,13 @@ public final class ProcessGenerationExecuting: CancellingGenerationExecuting, @u
         self.timeout = timeout
     }
 
-    public func runGeneration() -> GenerationExecution {
+    public func runGeneration(task: String) -> GenerationExecution {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         process.arguments = [
             GenerationSpec.executableName,
             GenerationSpec.headlessSubcommand,
-            GenerationSpec.generationTask,
+            task,
         ]
 
         let finished = DispatchSemaphore(value: 0)
@@ -327,7 +349,13 @@ public enum GenerationTrigger {
         }
 
         // ② 跑一次生成，把子进程读数落成三态。
-        switch executing.runGeneration() {
+        // 覆盖区间由期号反算（同一份数据同时决定「叫什么」与「覆盖哪一周」）。
+        let coverage = GenerationPeriod.coverage(of: period, now: now())
+        let task = GenerationSpec.task(for: period,
+                                       coverageStart: coverage.start,
+                                       coverageEnd: coverage.end,
+                                       publishDate: now())
+        switch executing.runGeneration(task: task) {
         case .exited(let code) where code == 0:
             return .success(period: period)
 
