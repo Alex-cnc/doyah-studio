@@ -113,6 +113,11 @@ public enum GenerationExecution: Equatable {
     case launchFailed(reason: String)
     /// 超时（到点未退出，已终止）。
     case timedOut(seconds: Double)
+    /// **用户按了终止**（子进程已收到 `terminate()` 并退出）。
+    ///
+    /// 与「超时」分开：两者都是「没跑完」，但一个是程序到点收手、一个是人主动叫停，
+    /// 回单上必须能分开 —— 否则用户会看到「超时 900 秒」而实际上是他自己按的取消。
+    case cancelled
 }
 
 /// **可注入的执行器**：核心层只认这个协议；默认实现 = `ProcessGenerationExecuting`。
@@ -123,15 +128,31 @@ public protocol GenerationExecuting {
     func runGeneration() -> GenerationExecution
 }
 
+/// 可**中途叫停**的执行器（默认实现支持；测试桩按需实现）。
+///
+/// 为什么要有它：生成侧是一个可能跑十几分钟的子进程（默认超时 900 s）。只有「等它自己结束」
+/// 一条路时，用户点了按钮就只能干等 —— 界面必须给得出一条「我现在就要停」的路。
+public protocol CancellingGenerationExecuting: GenerationExecuting {
+    /// 请求终止正在跑的子进程（没有在跑 ⇒ 无操作）。
+    func cancel()
+}
+
 /// 默认执行器：`Process` 调本机生成侧的**等价入口**
 /// （`<executableName> <headlessSubcommand> "<generationTask>"`）。
 ///
 /// - 可执行名只用 `GenerationSpec.executableName`（唯一出处），经 `/usr/bin/env` 按 `PATH` 解析。
 /// - **不联网、不持密钥、不直调模型**（红线 B3）：这里只起一个本机子进程。
 /// - **超时**：到点未退出 ⇒ 终止子进程并读数 `.timedOut`（上层记为失败）。
-public struct ProcessGenerationExecuting: GenerationExecuting {
+/// - **会阻塞调用线程**（`semaphore.wait` 最长 `timeout` 秒）⇒ **调用方绝对不许在主线程调它**：
+///   界面那条路走 `GenerationTriggerModel.startGeneration()`，工作丢到串行队列；定时到点那条路同理。
+/// - **可叫停**：`cancel()` 从任意线程 `terminate()` 当前子进程。
+public final class ProcessGenerationExecuting: CancellingGenerationExecuting, @unchecked Sendable {
     /// 超时秒数（到点终止子进程 ⇒ 记为失败）。
     public let timeout: TimeInterval
+
+    private let lock = NSLock()
+    private var currentProcess: Process?
+    private var cancelRequested = false
 
     public init(timeout: TimeInterval = 900) {
         self.timeout = timeout
@@ -149,6 +170,16 @@ public struct ProcessGenerationExecuting: GenerationExecuting {
         let finished = DispatchSemaphore(value: 0)
         process.terminationHandler = { _ in finished.signal() }
 
+        lock.lock()
+        cancelRequested = false
+        currentProcess = process
+        lock.unlock()
+        defer {
+            lock.lock()
+            currentProcess = nil
+            lock.unlock()
+        }
+
         do {
             try process.run()
         } catch {
@@ -160,7 +191,20 @@ public struct ProcessGenerationExecuting: GenerationExecuting {
             _ = finished.wait(timeout: .now() + 5)
             return .timedOut(seconds: timeout)
         }
+
+        lock.lock()
+        let didCancel = cancelRequested
+        lock.unlock()
+        if didCancel { return .cancelled }
         return .exited(code: process.terminationStatus)
+    }
+
+    public func cancel() {
+        lock.lock()
+        cancelRequested = true
+        let process = currentProcess
+        lock.unlock()
+        process?.terminate()
     }
 }
 
@@ -297,6 +341,10 @@ public enum GenerationTrigger {
 
         case .timedOut(let seconds):
             return recordFailure(period: period, reason: "超时 \(Int(seconds)) 秒",
+                                 scanRoot: scanRoot, now: now)
+
+        case .cancelled:
+            return recordFailure(period: period, reason: "已取消（用户终止）",
                                  scanRoot: scanRoot, now: now)
         }
     }

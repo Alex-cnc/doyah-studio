@@ -35,6 +35,19 @@ final class TriggerSurfaceTests: XCTestCase {
         calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
     }
 
+    /// 泵主队列直到条件成立或超时。
+    ///
+    /// 为什么需要：到点/手动触发现在**在后台队列上跑**（不许把主线程钉住，事故见
+    /// `GenerationNonBlockingTests` 的注释），子进程读数与结果行是 `DispatchQueue.main.async` 回来的 ——
+    /// 到点后立刻读 `callCount` 必然是 0。断言仍是原来那条，只是要等到终态。
+    @MainActor
+    private func waitFor(_ timeout: TimeInterval = 5, _ condition: () -> Bool) {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() && Date() < deadline {
+            RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.02))
+        }
+    }
+
     /// 缺期落点（**唯一**）= 扫描根同级文件（核心层 `GenerationSpec`）。
     private var logURL: URL { GenerationSpec.missedPeriodLogURL(nextToScanRoot: scanRoot) }
 
@@ -241,7 +254,8 @@ final class TriggerSurfaceTests: XCTestCase {
         let next = try XCTUnwrap(model.nextFireDate)
         XCTAssertGreaterThan(next, date(2026, 10, 9, 10, 0), "到点应在 now 之后")
 
-        scheduler.fire() // 注入桩手动到点 ⇒ 走**同一条** `generateNow()` 入口
+        scheduler.fire() // 注入桩手动到点 ⇒ 走**同一条**生成入口（现在在后台队列上跑）
+        waitFor { stub.callCount == 1 }
         XCTAssertEqual(stub.callCount, 1, "到点应触发一次生成")
 
         model.setEnabled(false)
@@ -275,6 +289,7 @@ final class TriggerSurfaceTests: XCTestCase {
         // 到点（注入桩手动）⇒ 跑一次生成 **且再排下一次**（周期不是一次性）。
         clock = first
         scheduler.fire()
+        waitFor { stub.callCount == 1 }
         XCTAssertEqual(stub.callCount, 1, "到点应触发一次生成")
         XCTAssertEqual(scheduler.scheduledDates.count, 2, "到点后应**重排**下一次（否则「周期」只生效一次）")
         let second = try XCTUnwrap(model.nextFireDate)
@@ -284,16 +299,27 @@ final class TriggerSurfaceTests: XCTestCase {
         // 再走一轮 ⇒ 再排一次（链条持续，不是排两次就停）。
         clock = second
         scheduler.fire()
+        waitFor { stub.callCount == 2 }
         XCTAssertEqual(stub.callCount, 2, "第二次到点再触发一次生成")
         XCTAssertEqual(scheduler.scheduledDates.count, 3, "第二轮到点后仍应重排")
         XCTAssertEqual(model.nextFireDate, date(2026, 10, 12, 8, 30))
     }
 
+    /// **跑到一半把开关关掉 ⇒ 下一次到点被撤掉**（不是「不排」，是「排了又撤」）。
+    ///
+    /// 语义因分层修卡死而起的变化（如实记在这里，不偷偷改断言了事）：
+    /// 以前到点是**同步**跑生成 —— `onGenerated` 在 `fireScheduled` 里就地执行，
+    /// 所以「关开关」发生在重排之前，`scheduledDates` 只有 1 条。
+    /// 现在生成丢到后台队列，`fireScheduled` 起跑后立刻排下一次（`scheduledDates` = 2），
+    /// 关开关发生在**跑完之后**的回调里，于是变成「先排、再 `cancel()` 撤掉」。
+    ///
+    /// **用户看得见的那条不变量没变**：关掉之后 `nextFireDate` 为 `nil`、调度器被 `cancel()` 过一次、
+    /// 不会再有一次到点真的跑起来。断言改成对这条不变量取值，而不是对内部排了几次取值。
     @MainActor
-    func testTimedFireDoesNotRescheduleWhenDisabledDuringRun() throws {
+    func testDisablingDuringRunCancelsTheRescheduledOccurrence() throws {
         let scheduler = StubScheduler()
         var clock = date(2026, 10, 9, 10, 0)
-        // 关开关的动作发生在到点回调内（`onGenerated` 里关）⇒ 到点后**不再重排**。
+        // 关开关的动作发生在生成结束后（`onGenerated` 里关）。
         var model: GenerationTriggerModel!
         model = GenerationTriggerModel(
             scanRoot: scanRoot,
@@ -311,8 +337,12 @@ final class TriggerSurfaceTests: XCTestCase {
         clock = first
         scheduler.fire()
 
-        XCTAssertEqual(scheduler.scheduledDates.count, 1, "到点回调内已关开关 ⇒ **不再**重排")
-        XCTAssertNil(model.nextFireDate, "关开关 ⇒ 到点清零")
+        // 等「生成结束 ⇒ onGenerated ⇒ setEnabled(false)」这条链走完。
+        waitFor { model.nextFireDate == nil }
+
+        XCTAssertNil(model.nextFireDate, "关开关 ⇒ 下一次到点必须清零")
+        XCTAssertEqual(scheduler.cancelCount, 1, "关开关必须真的把已排的那次撤掉（不是只改界面）")
+        XCTAssertFalse(model.isScheduledEnabled, "开关状态要落成「关」")
     }
 
     // MARK: - 另加：下到点纯函数（可复算）

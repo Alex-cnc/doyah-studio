@@ -247,6 +247,13 @@ public final class GenerationTriggerModel: ObservableObject {
 
     /// 最近一次触发的人读一行（没触发过 ⇒ `nil`）。
     @Published public private(set) var lastOutcomeLine: String?
+    /// **正在生成中**（按钮已按下、子进程还没结束）。
+    ///
+    /// 为什么必须有它：生成侧是一个最长可跑 `GenerationSpec` 默认 900 秒的子进程，
+    /// 界面若既不置状态、也不禁用按钮，用户看到的就是「点了没反应」—— 这跟卡死无法区分。
+    @Published public private(set) var isGenerating = false
+    /// 本次生成开始的时刻（`isGenerating == false` ⇒ `nil`；界面据此显示已跑多久）。
+    @Published public private(set) var generationStartedAt: Date?
     /// **本月缺期**的可见提示（没有 ⇒ `nil`）。
     @Published public private(set) var missedPeriodNotice: String?
     /// 调度器安排的下一次到点（没安排 ⇒ `nil`）。
@@ -289,7 +296,56 @@ public final class GenerationTriggerModel: ObservableObject {
 
     // MARK: 手动「生成本期」
 
-    /// 手动「生成本期」⇒ 跑一次触发生成；**成功**后调重扫入口（`onGenerated`）。
+    /// **串行工作队列**：生成侧子进程在这条队列上等，主线程一秒都不许等它。
+    private let workQueue = DispatchQueue(label: "doyah.retro.generation", qos: .userInitiated)
+
+    /// 点「生成本期」⇒ **立刻返回**，生成丢到后台；结束后回主线程落结果。
+    ///
+    /// 这是界面上**唯一**允许触发生成的入口。旧写法直接在按钮回调里调 `generateNow()`，
+    /// 而 `generateNow()` 会同步等到子进程退出（最长 900 秒）—— 主线程被 `semaphore.wait` 钉住，
+    /// 整窗冻结、连窗口都拖不动（实测 `sample` 栈：`GenerationTriggerView.body` →
+    /// `generateNow()` → `ProcessGenerationExecuting.runGeneration()` → `semaphore_timedwait_trap`）。
+    public func startGeneration() {
+        guard !isGenerating else { return }
+        isGenerating = true
+        generationStartedAt = now()
+
+        let period = currentPeriod
+        let root = scanRoot
+        let executor = executing
+        let clock = now
+
+        workQueue.async { [weak self] in
+            let outcome = GenerationTrigger.trigger(
+                period: period,
+                scanRoot: root,
+                executing: executor,
+                now: clock
+            )
+            DispatchQueue.main.async { self?.finishGeneration(outcome) }
+        }
+    }
+
+    /// 请求终止正在跑的生成（终止子进程；结果按「已取消」落一行）。
+    public func cancelGeneration() {
+        guard isGenerating else { return }
+        (executing as? CancellingGenerationExecuting)?.cancel()
+        lastOutcomeLine = "已请求终止 —— 等子进程退出"
+    }
+
+    /// 生成结束（**只在主线程**调）：收状态、落结果行、成功则触发重扫、刷新缺期提示。
+    private func finishGeneration(_ outcome: GenerationOutcome) {
+        isGenerating = false
+        generationStartedAt = nil
+        lastOutcomeLine = outcome.description
+        if case .success = outcome { onGenerated() }
+        refreshMissedPeriodNotice()
+    }
+
+    /// 跑一次触发生成并**等它结束**（同步）。
+    ///
+    /// **界面不许调它**（会把主线程钉住）；它留给三条路：单测、脚本、以及需要在
+    /// 后台队列里「跑完再判断」的调用方 —— 界面走 `startGeneration()`。
     @discardableResult
     public func generateNow() -> GenerationOutcome {
         let outcome = GenerationTrigger.trigger(
@@ -363,7 +419,8 @@ public final class GenerationTriggerModel: ObservableObject {
     /// 按**当前三键**重算下一次并再排；若期间用户关了开关 ⇒ `isScheduledEnabled == false` ⇒
     /// 不再重排（`setEnabled(false)` 已 `cancel()`）。
     private func fireScheduled() {
-        generateNow()
+        // **不许**在这里直接 `generateNow()`：定时回调跑在主线程/Timer 上，同步等子进程会冻住界面。
+        startGeneration()
         if isScheduledEnabled { scheduleNext() }
     }
 
@@ -395,8 +452,18 @@ public struct GenerationTriggerView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Button("生成本期") { model.generateNow() }
-                if let next = model.nextFireDate {
+                Button("生成本期") { model.startGeneration() }
+                    .disabled(model.isGenerating)
+                if model.isGenerating {
+                    ProgressView()
+                        .progressViewStyle(.circular)
+                        .controlSize(.small)
+                    Text("生成中…")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Button("终止") { model.cancelGeneration() }
+                        .help("终止正在跑的生成子进程")
+                } else if let next = model.nextFireDate {
                     Text("下次到点 \(Self.text(next))")
                         .font(.caption)
                         .foregroundStyle(.secondary)
