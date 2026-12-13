@@ -271,7 +271,7 @@
       "shape": "<searched>",
       "kind": "unverified",
       "maxSites": 1,
-      "reason": "类型不明：仓库里没有可机械引用的显式标注（同名的无标注 `let x = String(format:…)` 会让文件级索引误判，见脚本头注释）⇒ 只登记形状与处数棘轮，不做槽位交叉检查"
+      "reason": "类型不明：仓库里没有可机械引用的显式标注（同名的无标注 `let x = String(format:…)` 会让文件级索引误判，见脚本头注释）⇒ 只登记形状与处数棘轮，不做槽位交叉检查 2026-12-13 连接族搬进 `DoyahConnectionCore` 后，调用点从 `L(.statePasswordSearched, searched)` 变成 `host?.text(.statePasswordSearched, [searched])`，实参形状随之由 `<searched>` 变 `[searched]`（同一处站点，没加没删）。"
     },
     {
       "shape": "<skipped>",
@@ -319,7 +319,7 @@
       "shape": "<versions>",
       "kind": "unverified",
       "maxSites": 1,
-      "reason": "类型不明：仓库里没有可机械引用的显式标注（同名的无标注 `let x = String(format:…)` 会让文件级索引误判，见脚本头注释）⇒ 只登记形状与处数棘轮，不做槽位交叉检查"
+      "reason": "类型不明：仓库里没有可机械引用的显式标注（同名的无标注 `let x = String(format:…)` 会让文件级索引误判，见脚本头注释）⇒ 只登记形状与处数棘轮，不做槽位交叉检查 2026-12-13 同上：`L(.connectionNewerVersionKept, versions)` → `host?.text(.connectionNewerVersionKept, [versions])`，形状由 `<versions>` 变 `[versions]`。"
     },
     {
       "shape": "approval.record.connectionName ?",
@@ -740,6 +740,12 @@
       "kind": "text",
       "maxSites": 1,
       "reason": "2026-11-09 判据搬家时登记：`App/Views/AgentApprovalSheet.swift:283` 的 `L(.agentApprovalTierScopeHint, scopeLabel)` —— `scopeLabel` 是同文件 `private var scopeLabel: String`（`AgentApprovalCancellation…scope` 的人话），模板中英两槽都是 `%@` ⇒ kind = text（进判据 A/A′ 槽位交叉检查，不是放行）。此前该形状一直没入台账，判据 [C] 一直在红。"
+    },
+    {
+      "shape": "<tunnel>",
+      "kind": "text",
+      "maxSites": 1,
+      "reason": "隧道失败句的隧道名（`SSHTunnelConfig.displayName`，String）。2026-12-13 连接族搬进 `DoyahConnectionCore` 后这句话由宿主 `reportTunnelFailure(tunnel:error:)` 拼，实参形状是裸标识符 `tunnel`，类型明确（String），所以按 text 登记而不是 unverified。"
     }
   ],
   "exceptions": []

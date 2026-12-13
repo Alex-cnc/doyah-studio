@@ -6,10 +6,10 @@ import Foundation
 /// **为什么在 App 而不是 Core**：Core 不许 `import Darwin`（平台中立性闸门）——
 /// 隧道逻辑在 Core，而"端口通不通 / 哪个端口空着"这两件必须用 socket 的事由调用方注入。
 /// 命令行侧有一份等价实现（`CLI/main.swift`），因为它不依赖 App target。
-enum LocalPort {
+public enum LocalPort {
 
     /// 127.0.0.1 的这个端口上有没有人在监听。
-    static func isOpen(host: String, port: Int, timeoutMicroseconds: Int32 = 200_000) -> Bool {
+    public static func isOpen(host: String, port: Int, timeoutMicroseconds: Int32 = 200_000) -> Bool {
         let descriptor = socket(AF_INET, SOCK_STREAM, 0)
         guard descriptor >= 0 else { return false }
         defer { close(descriptor) }
@@ -35,7 +35,7 @@ enum LocalPort {
     ///
     /// 说明：从"释放"到 `ssh` 真正绑定之间有极小的竞态窗口；隧道侧用
     /// `-o ExitOnForwardFailure=yes` 保证"绑不上就退出"，于是失败会**显式**报出来，而不是静默假成功。
-    static func free() -> Int? {
+    public static func free() -> Int? {
         let descriptor = socket(AF_INET, SOCK_STREAM, 0)
         guard descriptor >= 0 else { return nil }
         defer { close(descriptor) }

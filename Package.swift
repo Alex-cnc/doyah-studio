@@ -64,6 +64,12 @@ let package = Package(
             dependencies: ["DoyahCore"],
             path: "Platform/macOS"
         ),
+        // 连接族（第一批真分层样板）：状态与操作都在插件里，宿主只留引用 + `ConnectionHost`。
+        .target(
+            name: "DoyahConnectionCore",
+            dependencies: ["DoyahCore", "DoyahPlatform"],
+            path: "Plugins/Connection/Sources"
+        ),
         .executableTarget(
             name: "DoyahCLI",
             // 为什么 CLI 也要平台模块：`agent im` 的 Secret 必须写进**和 App 同一条**
@@ -88,6 +94,8 @@ let package = Package(
             dependencies: [
                 "DoyahCore",
                 "DoyahPlatform",
+                // 连接族插件（第一批真分层）：宿主只通过 `ConnectionFeature` 取状态。
+                "DoyahConnectionCore",
                 // 周报阅读器（片 `M7-HOST`，装配面自 2026-11-03 起）：同一包内的 target，
                 // 不再是跨包 product ⇒ 模块名 `DoyahRetroUI` 不变，外部 import 一个字不用改。
                 "DoyahRetroUI"
@@ -105,6 +113,9 @@ let package = Package(
             name: "DoyahCoreTests",
             dependencies: [
                 "DoyahCore",
+                // 连接族已出宿主：判据要能直接构造 `ConnectionFeature`（假宿主 + 真状态机），
+                // 而不是隔着 App 的 250 处调用点去看。
+                "DoyahConnectionCore",
                 // 账号与同步界面（片 `云F`）：本目标里那一条判据要打在**真界面模型**上
                 // （`App/Auth/AccountFlowModel.swift`），而不是在测试里另写一份规则 ——
                 // 所以这里多一条到 App 可执行目标的依赖。SwiftPM 本来就会为

@@ -28,6 +28,7 @@ final class LocalizationCopyGateTests: XCTestCase {
             "App", "CLI", "Core", "Platform",
             "Plugins/Notes/Sources", "Plugins/Notes/Views",
             "Plugins/Retro/Sources", "Plugins/Retro/Views", "Plugins/Retro/CLI",
+            "Plugins/Connection/Sources",
             "Tools/LicenseTool",
         ]
         static let tableFile = "Core/Localization.swift"

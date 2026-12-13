@@ -1,5 +1,6 @@
 import SwiftUI
 import DoyahCore
+import DoyahPlatform
 
 struct ConnectionFormView: View {
     @Environment(\.dismiss) private var dismiss

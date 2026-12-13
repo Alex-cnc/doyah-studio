@@ -21,6 +21,9 @@ enum StateSourceScope {
         "App/Features/Metadata/AppState+Metadata.swift",
         "App/Features/Export/AppState+Export.swift",
         "App/Features/Workspace/AppState+Workspace.swift",
+        // 连接族已搬进独立 target（`DoyahConnectionCore`）：连它的源码一起进扫描面，
+        // 否则「隧道诊断」「保活」这类判据读不到搬家后的代码，会静默判绿。
+        "Plugins/Connection/Sources/ConnectionFeature.swift"
     ]
 
     /// 仓根（`Tests/` 的上一级）。

@@ -4,6 +4,7 @@ import AppKit
 import UniformTypeIdentifiers
 import DoyahCore
 import DoyahPlatform
+import DoyahConnectionCore
 
 /// **笔记编辑器的模式**（片 `N2-3a`「单击预览」· 人类主人令 `T-20261007-004` 第三节第 3 条）。
 ///
@@ -242,11 +243,11 @@ struct TodoRescheduleDraft: Identifiable, Equatable {
 
 @MainActor
 final class AppState: ObservableObject {
-    @Published var connections: [ConnectionConfig] = []
-
-    /// 启动时凭据条目核对的一行读数（★00；不上面板，只供诊断与日志 —— 用户能感知的结果是
-    /// 「不再弹密码」本身，多造一个面板格反而要多一条只有我们自己看得懂的数字）。
-    internal(set) var keychainReconcileSummary: String?
+    /// **连接族**（`DoyahConnectionCore`）：8 个状态与 17 个操作都在插件里，宿主只留一个引用。
+    /// 转发属性在 `App/Features/Connection/AppState+Connection.swift`（下一批删）。
+    let connectionFeature: ConnectionFeature
+    /// 插件的 `objectWillChange` 要转发给宿主：视图观察的是 `AppState`，不转发则状态变了界面不刷新。
+    var connectionForwarding: AnyCancellable?
 
     /// 侧边栏里**被折叠**的连接分组（FR-CONN-15）。
     ///
@@ -257,31 +258,15 @@ final class AppState: ObservableObject {
     ///
     /// 只存**被折叠的**那些组（默认全部展开）：一进来就把组都收起来，会让人以为连接没了。
     /// 未分组那一段不参与（它是兜底容器，设计上不给折叠 —— 见 `ConnectionListView.sectionView`）。
-    @Published internal(set) var collapsedConnectionGroups: Set<String> = []
 
 
 
-    @Published var selectedConnectionID: ConnectionConfig.ID? {
-        didSet {
-            // 换连接 = 离开旧连接：旧连接上未提交的手工事务必须先结算（回滚并说明），
-            // 否则它会一直挂在那个连接上（连接还活着，事务也还开着），用户却再也看不到它。
-            if oldValue != selectedConnectionID {
-                settleTransactions(leaving: selectedConnectionID)
-            }
-            rememberSelectedConnection()
-            // 换连接后建库权限结论作废，等对象树加载时重新探测（FR-META-11）。
-            setIfChanged(\.canCreateDatabase, nil)
-        }
-    }
     /// 查询历史（`DR-02` 持久化：**本机数据库 / 本地 only / 上限 500 条或 90 天 · 可清空 + 单条删**）。
     ///
     /// 内存这一份是门面 `QueryHistoryStore` 的**回读镜像**：写入 / 清空 / 启动加载都走它，
     /// 上限也在它那一处裁 —— 这里不再自己 `removeLast`（两处各裁一次就会各说各话）。
     @Published var queryHistory: [QueryHistory] = []
 
-    /// 当前登录用户能否创建数据库（FR-META-11）。
-    /// `nil` = 未知 / 该方言不支持探测 —— 此时不呈现「新建数据库」入口。
-    @Published var canCreateDatabase: Bool?
 
     /// 对象树刷新令牌：新建数据库等操作后自增，驱动的视图重新加载根节点。
     @Published var metadataRevision = 0
@@ -1241,14 +1226,9 @@ final class AppState: ObservableObject {
     /// 每条连接的最后一次**真实活动**时间（心跳成功也会刷新它）。
     var serviceLastActivity: [ServiceKey: Date] = [:]
 
-    /// 心跳结果（界面可显示"连接已不通"）。
-    @Published internal(set) var keepAliveRecord = KeepAliveRecord()
 
     var keepAliveTask: Task<Void, Never>?
 
-    var keepAlivePolicy: KeepAlivePolicy {
-        KeepAlivePolicy(isEnabled: isKeepAliveEnabled, intervalSeconds: keepAliveIntervalSeconds)
-    }
 
     /// 启动心跳循环。**每 15 秒看一次**（比最小间隔还密），
     /// 只有"确实空闲够久"的连接才会收到心跳 —— 见 `KeepAliveScheduler`。
@@ -1569,7 +1549,6 @@ final class AppState: ObservableObject {
     var serviceOverride: (any DatabaseService)?
     /// SSH 隧道（FR-CONN-18）：按连接缓存 —— 一条隧道可以被该连接的多个库共用，
     /// 断开连接时统一收掉（见 `invalidateService`）。
-    var sshTunnels: [UUID: SSHTunnelProcess] = [:]
     var serverInfos: [UUID: ServerInfo] = [:]
     var connectTasks: [ServiceKey: Task<(any DatabaseService, ServerInfo), Error>] = [:]
     var executionTasks: [UUID: Task<Void, Never>] = [:]
@@ -1614,6 +1593,13 @@ final class AppState: ObservableObject {
         self.secretStore = secretStore
         self.agentKeyStore = agentKeyStore
         self.agentIMCredentialStore = agentIMCredentialStore
+        // 连接族：状态与操作都在插件里（`DoyahConnectionCore`）。必须在**所有 `let` 就位之后**建，
+        // 因为它要拿 `store` / `secretStore` / `agentKeyStore`。
+        connectionFeature = ConnectionFeature(
+            store: store,
+            secretStore: secretStore,
+            agentKeyStore: agentKeyStore
+        )
         // **冷启动落页**（`FR-NTS-ALL-HOME-001` · 概设 §15.17）：偏好读一次，笔记区首屏由它派生。
         // 未设置 / 坏值 ⇒ 待办（`NoteLandingPage.defaultPage`）；磁盘上怎么写都不许落第三处。
         let landing = NoteLandingPage.load()
@@ -1655,6 +1641,12 @@ final class AppState: ObservableObject {
         // 拿 `self` 会被编译器拒（"used before being initialized"）。
         noteTrash.attach(host: self)
         trashForwarding = noteTrash.objectWillChange.sink { [weak self] in
+            self?.objectWillChange.send()
+        }
+        // 连接插件挂宿主 + 转发它的变化。同样必须在 init 末尾：`connectionFeature` 之外
+        // 还有一圈 `let` 没就位时，传 `self` 会被编译器拒。
+        connectionFeature.host = self
+        connectionForwarding = connectionFeature.objectWillChange.sink { [weak self] in
             self?.objectWillChange.send()
         }
     }
@@ -2171,7 +2163,6 @@ final class AppState: ObservableObject {
 
     /// 连接状态机（概设 §6.1 闭集 · 详设 §4.4）。界面只读该值呈现「加载中 / 错误」两态；
     /// 流转必须走 `applyConnectionState`，非法流转记日志并按现状保持（不静默「修好」）。
-    @Published internal(set) var objectTreeConnectionState: ConnectionState = .idle
 
     /// 上一次**在预览里被用户看过**的结构脚本（详设 `DDL_PREVIEW_REQUIRED` 的唯一依据）。
     @Published internal(set) var previewedDDLScript: String?
