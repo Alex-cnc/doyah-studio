@@ -1126,14 +1126,18 @@ final class NotesEditorSaveProbeTests: XCTestCase {
             "`NotesPanel.swift` 里找不到 `NoteAutosave.statusIdentifier` —— 状态那一格没有可读名字"
         )
         let appState = try StateSourceScope.text()
-        for anchor in ["flushNoteAutosave()", "awaitPendingNoteAutosave()", "NoteAutosave.pauseWindow", "@Published private(set) var noteSaveState"] {
-            XCTAssertTrue(appState.contains(anchor), "`AppState.swift` 里找不到「\(anchor)」—— 自动保存的接线掉了")
+        // **2026-12-14 跟版**：笔记族出 target 之后，这几条接线的实现搬进
+        // `Plugins/NotesFeature/Sources`（`StateSourceScope` 已把插件五份纳入扫描面）——
+        // 状态声明那一格从宿主的 `private(set)` 变成插件里的 `public`（宿主只留转发）。
+        for anchor in ["flushNoteAutosave()", "awaitPendingNoteAutosave()", "NoteAutosave.pauseWindow", "@Published public var noteSaveState"] {
+            XCTAssertTrue(appState.contains(anchor), "`NotesFeature` 里找不到「\(anchor)」—— 自动保存的接线掉了")
         }
         // 判据④的另一半（源码级）：自动保存这条路上**不许**出现弹框入口。
+        // 段落边界跟着搬家后的文件走（编辑器那一份的 `MARK` 起点 → 检索那一份的 `deleteNote`）。
         let autosaveRegion = Self.sourceRegion(
             in: appState,
-            from: "// MARK: - 自动保存（片 `N2-4` · 停顿即存 + 切走即存）",
-            to: "func deleteNote(id: UUID) async"
+            from: "// MARK: - 编辑器（片 `N2-4` · 人类主人令 `T-20261007-006` 第二节第六条）",
+            to: "public func deleteNote(id: UUID) async"
         )
         XCTAssertFalse(autosaveRegion.isEmpty, "截不出自动保存那一段源码 —— 锚点被改了（判据自己失效）")
         for forbidden in [".alert(", "confirmationDialog(", "NSAlert"] {

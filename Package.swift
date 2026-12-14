@@ -99,6 +99,15 @@ let package = Package(
             dependencies: ["DoyahCore"],
             path: "Plugins/Query/Sources"
         ),
+        // 笔记族（第七批真分层）：抓取 / 编辑与草稿链 / 搜索 / 组织与拖拽 / 回收站入口 / 隐私 /
+        // 版本 / 附件 / 导入导出。**与其它六族不同**：笔记的存储 / 索引 / 服务本来就在 `DoyahCore` 里
+        // （`Plugins/Notes/Sources/` 是 `DoyahCore` 的一部分）—— 这一族搬的是**界面状态与界面操作**，
+        // 所以只依赖 `DoyahCore`，一个库都不借宿主转手。
+        .target(
+            name: "DoyahNotesFeatureCore",
+            dependencies: ["DoyahCore"],
+            path: "Plugins/NotesFeature/Sources"
+        ),
         .executableTarget(
             name: "DoyahCLI",
             // 为什么 CLI 也要平台模块：`agent im` 的 Secret 必须写进**和 App 同一条**
@@ -133,6 +142,9 @@ let package = Package(
                 // 查询族插件（第六批真分层）：执行 / 取消 / 历史 / 参数绑定的状态与操作都在插件里
                 // （`PendingExecution` / `PendingQueryParameters` 这类入参也在那个 target）。
                 "DoyahQueryCore",
+                // 笔记族插件（第七批真分层）：笔记界面独占的状态与操作都在插件里
+                // （库本身仍在 `DoyahCore`；这一族只把界面那一半搬出去）。
+                "DoyahNotesFeatureCore",
                 // 周报阅读器（片 `M7-HOST`，装配面自 2026-11-03 起）：同一包内的 target，
                 // 不再是跨包 product ⇒ 模块名 `DoyahRetroUI` 不变，外部 import 一个字不用改。
                 "DoyahRetroUI"
@@ -160,6 +172,8 @@ let package = Package(
                 "DoyahMetadataCore",
                 // 查询族已出宿主：同理（`QueryFeature` 的历史 / 参数 / 执行路径可单独构造与判）。
                 "DoyahQueryCore",
+                // 笔记族已出宿主：同理（`NotesFeature` 的编辑器 / 检索 / 组织状态可单独构造与判）。
+                "DoyahNotesFeatureCore",
                 // 账号与同步界面（片 `云F`）：本目标里那一条判据要打在**真界面模型**上
                 // （`App/Auth/AccountFlowModel.swift`），而不是在测试里另写一份规则 ——
                 // 所以这里多一条到 App 可执行目标的依赖。SwiftPM 本来就会为
@@ -187,7 +201,9 @@ let package = Package(
                 "DoyahRetroUI",
                 // 元数据族已出宿主：导入 / 服务端对象那几条探针要用 `TableImportRequest` /
                 // `TableImportStart` / `ServerObjectSection` —— 传递依赖不导出名字，这里显式声明。
-                "DoyahMetadataCore"
+                "DoyahMetadataCore",
+                // 笔记族已出宿主：探针按源树 / 状态读，跨 target 的名字要显式声明。
+                "DoyahNotesFeatureCore"
             ],
             path: "TestsUISnapshot"
         ),

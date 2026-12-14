@@ -54,7 +54,17 @@ enum StateSourceScope {
         "Plugins/Query/Sources/QueryFeature+Statements.swift",
         "Plugins/Query/Sources/QueryTypes.swift",
         "Plugins/Query/Sources/QueryTaskTypes.swift",
-        "Plugins/Query/Sources/QueryOutcomeTypes.swift"
+        "Plugins/Query/Sources/QueryOutcomeTypes.swift",
+        // 笔记族已搬进独立 target（`DoyahNotesFeatureCore`）：同理 —— 检索的三段一条链
+        // （`searchNotes` → `runSearch` → `settleNoteSearch`）、自动保存的三条守卫、删除确认的
+        // 「先问再落库」、多选与拖拽的唯一生产点这些判据读的都是源树；不放进来就会对着
+        // 搬空后的宿主文件**静默判绿**。
+        "Plugins/NotesFeature/Sources/NotesFeature.swift",
+        "Plugins/NotesFeature/Sources/NotesFeature+Editor.swift",
+        "Plugins/NotesFeature/Sources/NotesFeature+Search.swift",
+        "Plugins/NotesFeature/Sources/NotesFeature+Organize.swift",
+        "Plugins/NotesFeature/Sources/NotesFeatureTypes.swift",
+        "Plugins/NotesFeature/Sources/NotesFeatureSearchTypes.swift"
     ]
 
     /// 仓根（`Tests/` 的上一级）。

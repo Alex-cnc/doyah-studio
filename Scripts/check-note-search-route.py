@@ -76,11 +76,19 @@ UI_FACE_LABEL = "App/AppState.swift + App/Features/*/AppState+*.swift"
 
 
 def ui_state_files(root: Path) -> list[str]:
-    """界面状态面：宿主那一份 + 各族状态文件。缺的不算（夹具只有宿主那一份也照跑）。"""
+    """界面状态面：宿主那一份 + 各族状态文件 + 已出 target 的笔记族插件。
+
+    缺的不算（夹具只有宿主那一份也照跑）。笔记族 2026-12-14 出 target 之后，
+    「入口 `searchNotes` / 唯一落地出口 `settleNoteSearch`」两环搬进
+    `Plugins/NotesFeature/Sources`（宿主那一份只剩 `runSearch`）—— 面不跟过去，
+    这条判据就会对着搬空的宿主判「出口没了」。
+    """
     files: list[str] = []
     if (root / UI_STATE_FILE).is_file():
         files.append(UI_STATE_FILE)
     for path in sorted((root / "App/Features").glob("*/AppState+*.swift")):
+        files.append(path.relative_to(root).as_posix())
+    for path in sorted((root / "Plugins/NotesFeature/Sources").glob("*.swift")):
         files.append(path.relative_to(root).as_posix())
     return files
 
@@ -286,16 +294,19 @@ def code_only(text: str) -> str:
     return blank_strings(strip_comments(text))
 
 
-def function_body(text: str, name: str) -> str | None:
+def function_body(text: str, name: str, access: str = "") -> str | None:
     """取 `func <name>…` 的函数体（按花括号配平，含最外层那对）。
 
     为什么不用正则：`func` 后面可能跟泛型 / 默认值 / `async throws`，而体内又有嵌套闭包 ——
     配平比正则稳。已知局限：字符串字面量里的花括号会被当成真括号（本文件找的两个函数体内
     没有这种字面量；真出现了会当场判红而不是静默通过）。
+
+    `access` 用来区分**声明档位**（`"public "` / `"private "` …）：插件出的族里宿主与插件
+    各有一份同名函数（宿主转发 / 插件实现），只看名字会先命中转发壳。
     """
     if not name:
         return None
-    match = re.search(rf"func\s+{re.escape(name)}\s*[(<]", text)
+    match = re.search(rf"{access}func\s+{re.escape(name)}\s*[(<]", text)
     if not match:
         return None
     start = text.find("{", match.end())
@@ -319,7 +330,7 @@ def function_body(text: str, name: str) -> str | None:
 # 周报 macOS 代码随本仓走时进来的）。
 # 2026-11-10：原值 7 是 Retro 迁入前的读数，没跟版 ⇒ 自检「删掉一个生产 target ⇒ 判红」变成
 # 删到 9 个仍 ≥ 7 而判绿（面被缩小却没人喊）。按实测量到 10，任何一格消失都低于下限。
-PRODUCTION_FACE_FLOOR = 15   # 2026-12-14 实测 15 个生产 root（查询族出 target 后 `Plugins/Query/Sources` 再进一格）
+PRODUCTION_FACE_FLOOR = 16   # 2026-12-14 实测 16 个生产 root（笔记族出 target 后 `Plugins/NotesFeature/Sources` 再进一格）
 
 # 登记的面外根（含 `.swift` 但不是生产 target 源码目录）：逐条给理由。登记根不存在 /
 # 理由为空 / 其实是生产目录 ⇒ 判红（死登记不许留）。列在这里的根**也进判定面**。
@@ -572,7 +583,8 @@ def check(root: Path, ledger_path: Path | None) -> tuple[list[str], list[str]]:
         problems.append("台账 `searchLanding` 缺了一节（结果落地的唯一出口没人管）")
     else:
         ui_source = code_only(read_ui_sources(root))
-        exit_body = function_body(ui_source, landing.get("exit", ""))
+        exit_body = function_body(ui_source, landing.get("exit", ""), access="public ") \
+            or function_body(ui_source, landing.get("exit", ""))
         if exit_body is None:
             problems.append(
                 f"{UI_FACE_LABEL}：找不到落地出口 `{landing.get('exit')}` —— 0 处说明这条口径没有出口，"
@@ -651,7 +663,9 @@ def check(root: Path, ledger_path: Path | None) -> tuple[list[str], list[str]]:
                         notes.append(f"查库那一步 `{searcher}()` 不读搜索框（词是参数）")
 
             entry = landing.get("entry") or ""
-            entry_body = function_body(ui_source, entry)
+            # 实现那份在插件里（`public func`），宿主同名那一份只是转发 —— 见 `function_body` 的 `access`。
+            entry_body = function_body(ui_source, entry, access="public ") \
+                or function_body(ui_source, entry)
             if not entry or entry_body is None:
                 problems.append(f"{UI_STATE_FILE}：找不到入口 `{entry}`（空跑不许通过）")
             elif f"{searcher}(" not in entry_body:

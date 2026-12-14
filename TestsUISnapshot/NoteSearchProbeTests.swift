@@ -324,7 +324,7 @@ final class NoteSearchProbeTests: XCTestCase {
         // 每一次**落地**都记下来（取闭包参数那个**新值** —— `@Published` 是 willSet 语义），
         // 连同落地那一刻搜索框里的词。
         var landings: [(box: String, titles: [String])] = []
-        let watcher = state.$noteSearchState.dropFirst().sink { landed in
+        let watcher = state.noteSearchStatePublisher.dropFirst().sink { landed in
             MainActor.assumeIsolated {
                 landings.append((box: state.notesQuery, titles: self.landedTitles(landed)))
             }

@@ -181,7 +181,10 @@ final class NoteLandingPageTests: XCTestCase {
     /// 真通知是否照常弹、同步是否照常跑属人工点验（`swift test` 宿主里没有真通知中心）。
     func testChangingThePreferenceTouchesNoOtherChain() throws {
         let appState = try StateSourceScope.text()
-        let start = try XCTUnwrap(appState.range(of: "func setNoteLandingPage"))
+        // **2026-12-14 跟版**：笔记族出 target 之后，写入口的实现搬进 `Plugins/NotesFeature/Sources`，
+        // 宿主只剩一个同名转发。判据钉的是**实现那一份**（`public func` 只出现在插件里）——
+        // 转发壳里没有 `NoteLandingPage.store`，只按 `func` 找会先撞上它并误判「写入口没了」。
+        let start = try XCTUnwrap(appState.range(of: "public func setNoteLandingPage"))
         let tail = appState[start.lowerBound...]
         let end = try XCTUnwrap(tail.range(of: "\n    }"), "找不到 `setNoteLandingPage` 的函数体边界")
         let body = String(tail[..<end.upperBound])

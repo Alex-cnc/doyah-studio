@@ -31,6 +31,9 @@ GATE = "Scripts/check-note-search-route.py"
 LEDGER = "Scripts/note-search-route.json"
 # 链上的两环（入口 / 出口）住在这个族文件里（宿主那一份只剩 `runSearch`）。
 UI_NOTES = "App/Features/Notes/AppState+Notes.swift"
+# 2026-12-14 跟版：笔记族出 target（`DoyahNotesFeatureCore`）之后，入口 `searchNotes` 与出口
+# `settleNoteSearch` 的**实现**在插件里（宿主同名那两份只是转发）—— 负例要改实现那一份。
+UI_NOTES_IMPL = "Plugins/NotesFeature/Sources/NotesFeature+Search.swift"
 
 # 副本需要的最小文件集（门禁会读：路线枚举 / 映射 / 语言表 / 界面状态 / 视图目录 / 台账 /
 # `Package.swift` —— 判据的生产面靠它现读）
@@ -40,8 +43,12 @@ TREE_FILES = [
     "Core/Localization.swift",
     "App/AppState.swift",
     # 2026-12-14 跟版：分层（`ec966a31`）把 `searchNotes()` 与唯一落地出口 `settleNoteSearch()`
-    # 搬进 `App/Features/Notes/AppState+Notes.swift` ⇒ 夹具只铺宿主那一份就找不到链上的两环。
+    # 搬进 `App/Features/Notes/AppState+Notes.swift`；同一天笔记族再出 target（`DoyahNotesFeatureCore`），
+    # 两环又跟着搬进 `Plugins/NotesFeature/Sources/` ⇒ 夹具要把插件那两份也铺上，
+    # 只铺宿主那一份就找不到链上的入口与出口。
     "App/Features/Notes/AppState+Notes.swift",
+    "Plugins/NotesFeature/Sources/NotesFeature.swift",
+    "Plugins/NotesFeature/Sources/NotesFeature+Search.swift",
     "Plugins/Notes/Views/NotesPanel.swift",
     "Tests/NoteTests.swift",
     "Package.swift",
@@ -72,6 +79,7 @@ PRODUCTION_STUBS = {
     "Plugins/Export/Sources": "夹具：生产面占位（导入导出族）",
     "Plugins/Metadata/Sources": "夹具：生产面占位（元数据族）",
     "Plugins/Query/Sources": "夹具：生产面占位（查询族）",
+    "Plugins/NotesFeature/Sources": "夹具：生产面占位（笔记族；判定面里的入口 / 出口就在这一格）",
 }
 # 登记的面外根（判据要求它存在、且不是生产目录）
 OUTSIDE_STUBS = {"Vendor": "夹具：登记的面外根占位"}
@@ -227,10 +235,11 @@ def main() -> int:
     record(code != 0 and "空跑不许通过" in output, "台账 `routes` 清空 ⇒ 判红（空跑不许通过）", output.strip()[-300:])
 
     # 10) 唯一落地出口里的词比对被删掉（迟到结果会覆盖新的 —— 「键盘快打」那一行）
+    #     2026-12-14 跟版：出口实现搬进 `DoyahNotesFeatureCore`（宿主只剩转发）。
     tree = make_tree()
     edit(
         tree,
-        UI_NOTES,
+        UI_NOTES_IMPL,
         "        guard query == notesQuery else { return false }",
         "        _ = query   // 夹具：判断不在了",
     )
@@ -260,11 +269,11 @@ def main() -> int:
     tree = make_tree()
     edit(
         tree,
-        UI_NOTES,
-        "    func searchNotes() async {",
+        UI_NOTES_IMPL,
+        "    public func searchNotes() async {",
         "    func searchShortcut() async {\n"
         "        noteSearchState = .library(route: .substring, notes: [])\n"
-        "    }\n\n    func searchNotes() async {",
+        "    }\n\n    public func searchNotes() async {",
     )
     code, output = run(tree)
     record(
@@ -280,12 +289,12 @@ def main() -> int:
         "App/AppState.swift",
         "    func runSearch(_ trimmed: String, for query: String) async {",
         "    func runSearch(_ trimmed: String, for query: String) async {\n"
-        "        let query = notesQuery   // 夹具：又去读搜索框",
+        "        let box = notesSortOrder   // 夹具：又去读本类属性（搜索框那一格已搬进插件）",
     )
     code, output = run(tree)
     record(
         code != 0 and "读了本类属性" in output,
-        "查库那一步又读搜索框 ⇒ 判红",
+        "查库那一步又读本类属性 ⇒ 判红",
         output.strip()[-300:],
     )
 
@@ -296,8 +305,15 @@ def main() -> int:
     record(code != 0 and "fuzzy" in output, "新路线写在 `case a, b` 逗号列表里 ⇒ 判红并点名 `fuzzy`", output.strip()[-300:])
 
     # 16) 搜索框**改名**后仍被查库那一步读（样本 60 ㈡：早先写死 `notesQuery` ⇒ 改名即失明）
+    #     2026-12-14 跟版：`notesQuery` 已搬进 `DoyahNotesFeatureCore`（宿主只剩转发），
+    #     夹具改成在宿主新加一格属性 —— 判据读的是「AppState.swift 里的类属性集合」，名字不写死。
     tree = make_tree()
-    edit(tree, "App/AppState.swift", '@Published var notesQuery = ""', '@Published var notesQuery = ""\n    @Published var notesSearchText = ""')
+    edit(
+        tree,
+        "App/AppState.swift",
+        "@Published var notesSortOrder: NotesSortOrder = .updatedDesc",
+        "@Published var notesSortOrder: NotesSortOrder = .updatedDesc\n    @Published var notesSearchText = \"\"",
+    )
     edit(tree, "App/AppState.swift", "    func runSearch(_ trimmed: String, for query: String) async {", "    func runSearch(_ trimmed: String, for query: String) async {\n        let box = notesSearchText   // 夹具：改名后的搜索框")
     code, output = run(tree)
     record(code != 0 and "notesSearchText" in output, "查库那一步读了改名后的搜索框属性 ⇒ 判红（与界面属性机械对账）", output.strip()[-300:])

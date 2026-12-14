@@ -60,6 +60,12 @@ final class EmptyActionButtonGateTests: XCTestCase {
             "Plugins/Query/Sources/QueryFeature+History.swift",
             "Plugins/Query/Sources/QueryFeature+Library.swift",
             "Plugins/Query/Sources/QueryFeature+Statements.swift",
+            // 笔记族已搬进独立 target：空守卫（「没有选中任何一条」/「编辑器里没有可保存的内容」/
+            // 「附件清单为空」）跟着文件走 —— 不进来就成「台账陈旧」。
+            "Plugins/NotesFeature/Sources/NotesFeature.swift",
+            "Plugins/NotesFeature/Sources/NotesFeature+Editor.swift",
+            "Plugins/NotesFeature/Sources/NotesFeature+Search.swift",
+            "Plugins/NotesFeature/Sources/NotesFeature+Organize.swift",
         ]
         static var stateFiles: [String] { [stateFile] + featureStateFiles }
         static let viewDirs = ["App/Views", "Plugins/Notes/Views"]

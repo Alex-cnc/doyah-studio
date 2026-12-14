@@ -126,6 +126,17 @@ DECL_KINDS = ("target", "executableTarget", "testTarget", "library", "executable
 DECL_PATTERN = re.compile(r"\.(" + "|".join(DECL_KINDS) + r")\s*\(")
 PLUGIN_NAME = re.compile(r"note|plugin|notebook", re.I)
 
+# 同进程**特性状态模块**（不是「笔记插件」）：名字里带 `Notes` / `Plugin` 只说明归属，
+# 不代表它是独立插件 target —— 它没有 IPC 面、没有独立产物、与 App 编进同一个进程。
+# 逐条登记；这一条只放行「名字像插件」的误判，别的一概照判（负例里那个专用夹具仍会判红）。
+SAME_PROCESS_FEATURE_TARGETS = {
+    "DoyahNotesFeatureCore": (
+        "笔记族的**界面状态**模块（`Plugins/NotesFeature/Sources`，2026-12-14 出 target）："
+        "同进程、无 IPC、非 product；FR-STD-ALL-PLUG-001 判的是「没有独立插件 target」，"
+        "不是「名字里不许有 Note」。笔记的存储 / 索引 / 服务仍在 `DoyahCore`（`Plugins/Notes/Sources`）。"
+    ),
+}
+
 
 def manifest_code(manifest: str) -> str:
     """剥掉**整行注释**后的清单正文（与 `code_lines()` 同口径：注释里提的不算出现）。
@@ -304,6 +315,8 @@ def check_01_single_process() -> list[str]:
     readings.append(f"Package.swift：target/product 声明星 {len(blocks)} 条（{kinds}）")
     for kind, block in blocks:
         name = top_level_argument(block, "name")
+        if name and name in SAME_PROCESS_FEATURE_TARGETS:
+            continue
         if name and PLUGIN_NAME.search(name):
             role = "product" if kind == "library" else "target"
             found.append(

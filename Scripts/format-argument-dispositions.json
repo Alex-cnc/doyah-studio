@@ -750,8 +750,8 @@
     {
       "shape": "host?.errorText(for: error) ?? e",
       "kind": "text",
-      "maxSites": 1,
-      "reason": "2026-12-14 元数据族搬进 `DoyahMetadataCore`：`reloadDataTaskRuns` 的 catch 分支改读宿主 seam（插件里不许 import `ErrorPresenter`，那是平台层）。同一句话的等价形状在 Export/Connection 插件里已在面内，这里按新形状登记，`unknownBudget` 保持 128 不动。"
+      "maxSites": 3,
+      "reason": "2026-12-14 元数据族搬进 `DoyahMetadataCore`：`reloadDataTaskRuns` 的 catch 分支改读宿主 seam（插件里不许 import `ErrorPresenter`，那是平台层）。同一句话的等价形状在 Export/Connection 插件里已在面内，这里按新形状登记，`unknownBudget` 保持 128 不动。2026-12-14 笔记族再出 target（`DoyahNotesFeatureCore`）：`exportNotes(_:to:)` 与 `importNotes(from:)` 两处 catch 里 `L(.notesExportFailed, …)` / `L(.notesImportFailed, …)` 的实参同一形状（`host?.errorText(for: error) ?? error.localizedDescription`）⇒ 处数 1 → 3（本族新增 2 处，同一形状不新建条目）。"
     }
   ],
   "exceptions": []

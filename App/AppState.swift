@@ -9,25 +9,16 @@ import DoyahTodoCore
 import DoyahExportCore
 import DoyahMetadataCore
 import DoyahQueryCore
+import DoyahNotesFeatureCore
 
 /// **笔记编辑器的模式**（片 `N2-3a`「单击预览」· 人类主人令 `T-20261007-004` 第三节第 3 条）。
 ///
+/// **已随笔记族搬进 `DoyahNotesFeatureCore`**（`Plugins/NotesFeature/Sources/NotesFeatureTypes.swift`）——
+/// 状态归插件，枚举跟着状态走。宿主这一行只是**名字对齐**：视图与判据里 `NoteEditorMode` 这个读法
+/// 一字未改，`AppState.NoteEditorMode` 那套老写法也仍成立。
 /// · `.preview` —— 在列表里**单击**一条 ⇒ 右栏打开这一条**看内容**，**正文只读**；
-/// · `.edit` —— 「新建」/「改」，以及**双击进编辑**（片 `N2-3b`）⇒ 正文可编辑
-///   （「新建」/「改」的语义与本片之前一字未改）。
-///
-/// **只此一处**判「正文那一块可不可编辑」：视图（`Plugins/Notes/Views/NotesPanel.swift` 的
-/// `NotesEditorView`）与判据（`TestsUISnapshot/NotesLayoutProbeTests.swift`）读的是同一个值。
-///
-/// **`N2-3a` 只改了一半**（单击 ⇒ 预览）；**双击进编辑**是片 `N2-3b` 补上的那另一半
-/// （人类主人令 `T-20261007-004` 第 4 条：「双击编辑 + 顶部编辑工具条」）。
-/// 两个双击入口共用同一件事、**不是两套判断**：内容区双击走 `beginEditingCurrentNote()`
-/// （内容已经从预览装好了 ⇒ 只翻模式），列表行双击走既有的 `edit(_:)`（那一刻手上有一条笔记
-/// ⇒ 内容与模式一起给）。
-enum NoteEditorMode: Equatable {
-    case preview
-    case edit
-}
+/// · `.edit` —— 「新建」/「改」，以及**双击进编辑**（片 `N2-3b`）⇒ 正文可编辑。
+typealias NoteEditorMode = DoyahNotesFeatureCore.NoteEditorMode
 
 // `QueryTab` 已随查询族搬进 `Core/QueryTab.swift`（纯值类型：视图与插件两侧都要看见）——
 // 字段、两个 `didSet`、`init` 与 `result` 一字未改，只是补了 `public`。
@@ -94,12 +85,20 @@ final class AppState: ObservableObject {
     /// 这一族原先状态散在宿主类体六处（历史 / 保存的查询 / 归档开关 / 记忆索引 / 三张待确认请求 /
     /// 两个执行句柄表）。搬完之后「一次执行到底动了哪些状态」在本文件里写得下。
     let queryFeature = QueryFeature()
+    /// **笔记族**（`DoyahNotesFeatureCore`）：笔记界面独占的状态与 71 个操作都在插件里，宿主只留
+    /// 一个引用 + 一组转发（`App/Features/Notes/AppState+Notes.swift`）。
+    ///
+    /// 与其它六族不同：笔记的**存储 / 索引 / 服务本来就在 `DoyahCore` 里**（`Plugins/Notes/Sources/`
+    /// 编进 `DoyahCore`）—— 这一族搬的只有界面那一半（列表 / 导航 / 检索 / 编辑器 / 附件 /
+    /// 历史版本 / 私密 / 浏览与组织）。
+    let notesFeature = NotesFeature()
     /// 插件的 `objectWillChange` 要转发给宿主：视图观察的是 `AppState`，不转发则状态变了界面不刷新。
     var todosForwarding: AnyCancellable?
     var connectionForwarding: AnyCancellable?
     var exportForwarding: AnyCancellable?
     var metadataForwarding: AnyCancellable?
     var queryForwarding: AnyCancellable?
+    var notesForwarding: AnyCancellable?
 
     /// 侧边栏里**被折叠**的连接分组（FR-CONN-15）。
     ///
@@ -455,24 +454,19 @@ final class AppState: ObservableObject {
     // 笔记（DOYAH-01/03）：面板状态。判据（检索/来源/安全边界）都在 Core，这里只做搬运。
     // 注意：**不再有 `isNotesPresented`** —— 笔记是活动栏上的一栏（`ActivityBarItem.notes`），
     // 不是浮在上面的弹窗；两个入口并存会让人不确定"关掉这个窗口笔记还在不在"。
-    @Published var notes: [Note] = []
-    @Published var notesQuery = ""
-    /// **「查」那一格的展开态**（`FR-NOTEUI-04` · 人类主人 2026-10-10 原话见
-    /// `App/Views/SearchPresentation.swift`）：**默认收起** —— 左区顶部那一行上不再有一格
-    /// 常驻的搜索框，只有一枚放大镜图标，点它才把框子浮出来。
-    ///
-    /// 状态住在这里（不是视图里的 `@State`）的口径与其它面板一致：**探针要能驱动它**
-    /// —— `TestsUISnapshot/NotesSearchRevealProbeTests.swift` 的「点图标前 / 后」两态读数
-    /// 就是它；视图里的 `@State` 外面读不到、也写不进。
-    @Published var noteSearchRevealed = false
+    //
+    // **`notes` / `notesQuery` / `noteSearchRevealed` 已搬进 `DoyahNotesFeatureCore.NotesFeature`**
+    // （`Plugins/NotesFeature/Sources`）：状态归插件，宿主只留转发
+    // （`App/Features/Notes/AppState+Notes.swift`）。三个 `$` 投影的反投影（`bindingNotesQuery` 等）
+    // 也长在那个文件里 —— SwiftUI 的 `$appState.xxx` 搬不走。
     /// **两级导航的树与归属**（队列 `L-97` 界面半第一片）：架 / 笔记本 + 每条笔记挂在谁名下。
-    /// 纯逻辑在 `Plugins/Notes/Sources/NoteNavigation.swift`（判据 `Tests/NoteNavigationTests.swift`），这里只做搬运 ——
-    /// 宿主层不自己写过滤（「按笔记本筛笔记」只许经 `NotesNavigation.filter`）。
-    @Published var notesNavigation = NotesNavigation(directory: NotebookDirectory(shelves: [], notebooks: []), placements: [])
-    /// 界面上「正在看哪一块」：全部 / 某个架 / 某个笔记本 / 某个标签 / 最近。认不出的目标由 Core 归一成 `.all`。
-    @Published var notesScope: NotesScope = .all
+    /// **已搬进 `NotesFeature`**，宿主只留转发。
+    /// 界面上「正在看哪一块」：全部 / 某个架 / 某个笔记本 / 某个标签 / 最近。
+    /// **已搬进 `NotesFeature`**，宿主只留转发。
     /// **中栏列表的排序**（队列 `L-184` 第二片）：默认「最近更新在前」（三栏重排之前就是这个口径）。
     /// 总序与第二关键字在 Core（`NotesSortOrder.comparator`）—— 视图只画一个选择器。
+    /// **仍住宿主**：它不在本片搬走的清单里（排序条是视图层的读面，搬它要连带改排序条那几处
+    /// `@State` 的落点），且 `visibleNotes` 仍在宿主合成——两处各搬一半就会「排了序、列表不动」。
     @Published var notesSortOrder: NotesSortOrder = .updatedDesc
     /// 搜索范围那枚开关（当前范围 / 全部笔记本）—— 只影响搜索结果的筛选。
     @Published var notesSearchScope: NotesSearchScope = .current
@@ -483,8 +477,8 @@ final class AppState: ObservableObject {
     /// （`sheet(isPresented:)` 拿的是宿主这一层的公开面），不转发则状态变了界面不刷新。
     var trashForwarding: AnyCancellable?
     /// **上一次整理动作的撤销快照**（契约 §15.5「一步可撤销」）：批量删除 / 删笔记本之后挂在这里，
-    /// 列表栏头那一条「撤销」按它退回去。`nil` = 没有可撤销的（界面上不出现那一条）。
-    @Published var lastNoteOrganizeUndo: NoteOrganizeUndo?
+    /// 列表栏头那一条「撤销」按它退回去（`nil` = 没有可撤销的）。
+    /// **已搬进 `NotesFeature`**，宿主只留转发。
     /// **浮动式书架的两态**（`FR-NOTEUI-02`/`-03` · 派单 `T-20261010-166` §三.2 · 人类主人
     /// 2026-10-10 原话②：「**笔记本管理栏可以节约空间改成浮动式的，把笔记管理左栏放到目前的
     /// 笔记本管理导航栏去。**」）。
@@ -503,7 +497,9 @@ final class AppState: ObservableObject {
     /// （`.onHover`），这里只留两态。所以探针可以**直接把它摆到「悬停后」那一档**再量几何
     /// —— 离屏宿主里合成悬停不响应（见 `NotesLayoutProbeTests` 头注释那三条硬边界），
     /// 「鼠标真悬停」那一下仍归实跑的人眼证据。
-    @Published internal(set) var notesShelfRevealed = false
+    ///
+    /// **状态本身已搬进 `NotesFeature`**（`DoyahNotesFeatureCore`），宿主只留转发 —— 上面这一整段
+    /// 「为什么它不能是视图局部 `@State`」的理由逐字仍然成立（只是主人从宿主换成了插件的状态主）。
     /// **删除确认框**（队列 `L-97` 界面半第二片）：挂在界面上的那一个删除请求。
     /// 计划从库里**现算**（`NoteLibrary.removalPlan`）——界面算不出来，也不该自己算一遍。
     @Published var pendingContainerRemoval: ContainerRemovalRequest?
@@ -520,70 +516,26 @@ final class AppState: ObservableObject {
     /// **多选集合**（队列 `L-97` 界面半第五片）：行上 ⌘ / ⇧ 点选出来的那一批。
     /// 规则在 Core `NoteSelectionRule`（判据 `Tests/NoteSelectionPromptTests.swift`）——
     /// 视图只把**当前事件的修饰键**交进来，本文件不自己判修饰键。
-    @Published var selectedNoteIDs: Set<UUID> = []
-    /// 范围选择的锚点（⇧ 点从哪儿起算）。**不进界面**：它只影响下一次 ⇧ 点。
-    var noteSelectionAnchor: UUID?
+    /// **已搬进 `NotesFeature`**（含 ⇧ 的锚点 `noteSelectionAnchor`），宿主只留转发。
     /// **检索状态**（队列 L-44，2026-09-28）：界面检索改走库以后，「这一屏的结果是怎么来的」
     /// 就成了必须有出处的一件事 —— 三种态各自对应一句如实话（见 `noteSearchHint`）。
-    @Published internal(set) var noteSearchState: NoteSearchState = .idle
+    /// **已搬进 `NotesFeature`**（类型 `NoteSearchState` 跟着搬，宿主留 `typealias`）。
     /// 三个编辑框（标题 / 正文 / 标签）：**任何一个变了都算「编辑器有改动」**（片 `N2-4`）。
-    /// `didSet` 里只做两件事（见 `noteEditorTextChanged`）：标脏 + 重排**停顿计时**——
-    /// 计时不是「每键入一次写一次库」，而是「停手 `NoteAutosave.pauseWindow` 之后写一次」。
-    @Published var noteEditorTitle = "" {
-        didSet { noteEditorTextChanged() }
-    }
-    @Published var noteEditorBody = "" {
-        didSet { noteEditorTextChanged() }
-    }
-    /// **编辑器里那一份正文的权威源**（片 `WY-2a`）：编辑面（`NotesRichTextEditor`）每敲一次就把
-    /// 整棵 span 树回推到这里，`writeNoteEditor` 用它经 `setNoteSpans` 落库。
-    ///
-    /// 与 `noteEditorBody` 的关系是**单向投影**：spans 是源，`body` = `NoteBodyProjection.markdown(from:)`。
-    /// 为什么它**没有** `didSet`：它从不单独变 —— 每一次都由编辑面同一批回调（`textDidChange` /
-    /// `install`）与 `noteEditorBody` **一起**推上来，脏标记由 `noteEditorBody` 那一处记（一处记两次
-    /// 就会多出一串重复的停顿计时，`L-172` 同一课）。
-    @Published var noteEditorSpans: [NoteSpan] = []
-    @Published var noteEditorTags = "" {
-        didSet { noteEditorTextChanged() }
-    }
-    /// **当前这条笔记挂着的附件索引**（`FR-NTS-NOTE-ATTACH-001`）：界面只画这份读数。
-    /// 库里的 `note_attachment` 只存路径，二进制在文件系统（`NoteAttachmentStore`）。
-    @Published internal(set) var noteAttachments: [NoteAttachment] = []
-    /// 其中**文件已经不在了**的那些（判据②「附件缺失时明确提示」的读数面 —— 界面按它画缺失态）。
-    @Published internal(set) var missingNoteAttachments: [NoteAttachment] = []
-    /// 删笔记之后**还留在盘上的附件清单**（判据③：另行确认才删文件）。
-    /// 非空 ⇒ 界面弹一次「文件要一起删吗」，两个出口都是人按的。
-    @Published var pendingAttachmentCleanup: [NoteAttachment] = []
-    @Published var isAttachmentCleanupPresented = false
+    /// `didSet` 里只做两件事（见 `noteEditorTextChanged`）：标脏 + 重排**停顿计时**。
+    /// **已搬进 `NotesFeature`**（`didSet` 跟着搬过去 —— 脏标记与停顿计时只在插件里记一次）。
     /// **当前是「预览」还是「改」**（片 `N2-3a`「单击预览」；枚举见文件头的 `NoteEditorMode`）。
     ///
     /// 默认 `.edit` —— 与 `N2-3a` 之前一致（没点过任何行时编辑器就是可编辑的）。
-    /// **四个入口**改它：`handleNoteRowClick`（单击 ⇒ `.preview`）、`beginEditingCurrentNote`
-    /// （双击**内容区** ⇒ `.edit`；片 `N2-3b`）、`edit(_:)` 与 `beginNewNote()`
-    /// （既有的「改」/「新建」，以及列表行**双击** ⇒ `.edit`）。
-    @Published var editorMode: NoteEditorMode = .edit
-    var noteBeingEdited: UUID?
+    /// **已搬进 `NotesFeature`**（含「正在编辑的那一条」`noteBeingEdited`），宿主只留转发。
 
     // MARK: - 自动保存（片 `N2-4` · 人类主人令 `T-20261007-006` 第二节第六条）
 
     /// 编辑器现在这一份的**保存状态**（工具条画它、状态栏说它、机器判据也读它 —— 唯一出处）。
     /// 口径与停顿窗口在 `Plugins/Notes/Sources/NoteStorage/NoteAutosave.swift`。
-    @Published internal(set) var noteSaveState: NoteSaveState = .idle
-    /// 编辑器里有没有**还没落库**的改动（`noteSaveState == .idle` ⇔ 没有）。
-    var noteEditorDirty = false
-    /// 正在跑的计时 / 写库那一发（**唯一一处**：新一轮改动与「切走即存」都会把上一发收掉重排）。
-    var noteAutoSaveTask: Task<Void, Never>?
-    /// 正在跑的「从库里读回正文权威源 spans」那一发（片 `WY-2a`；见 `loadEditorSpans`）。
-    /// 换一条笔记就把它收掉重排 —— 迟到的读数属于上一条，装到当前这一条上就是串内容。
-    var noteSpansLoadTask: Task<Void, Never>?
-    /// 正在跑的「读这条笔记的附件索引 + 文件在不在」那一发（`FR-NTS-NOTE-ATTACH-001`）。
-    /// 与 spans 那一发同一条口径：换一条笔记就收掉重排，迟到的读数不许装到当前这一条上。
-    var noteAttachmentLoadTask: Task<Void, Never>?
-    /// 装内容进编辑器期间置真 —— 那三个 `didSet` 据此**不把「装进来的」当成「用户改的」**。
-    var isLoadingNoteEditor = false
-    /// 刚落库、还没被 `reloadNotes()` 反映到 `notes` 里的那一份（**读旧列表的窗口期**）。
-    /// 回到同一条笔记时优先用它，否则用户会看到「自己刚写的字不在了」（见 `loadEditorContent`）。
-    var pendingNoteSnapshot: NoteEditorSnapshot?
+    ///
+    /// **这一整块（保存状态 / 脏标记 / 三只 Task / 装载闸 / 落库前快照）已随笔记族搬进
+    /// `NotesFeature`**（`Plugins/NotesFeature/Sources/NotesFeature.swift`）：它们是编辑器的
+    /// 状态，宿主只看转发。`NoteEditorSnapshot` 类型也跟着搬（宿主留 `typealias`）。
 
     /// **编辑器里的一份内容快照**：写库与「切走即存」都以它为据。
     ///
@@ -593,45 +545,26 @@ final class AppState: ObservableObject {
     /// **片 `WY-2a`**：多带一棵 `spans`（正文权威源）。`body` 是它的**单向投影**
     /// （构造时由 `NoteBodyProjection.markdown(from:)` 派生，与 `NoteBody.body` 同一个函数）——
     /// 快照里不保留「另一个源的正文」，落库的两列（`spans` / `body`）因此恒为同一棵树的两个形态。
-    struct NoteEditorSnapshot {
-        let id: UUID?
-        let title: String
-        let spans: [NoteSpan]
-        let body: String
-        let tags: String
-
-        /// 按「正文那一份 span 树」造一个快照（`body` 由 spans 派生 —— 单向）。
-        init(id: UUID?, title: String, spans: [NoteSpan], tags: String) {
-            self.id = id
-            self.title = title
-            self.spans = spans
-            self.body = NoteBodyProjection.markdown(from: spans)
-            self.tags = tags
-        }
-
-        /// 转成落库用的草稿（空标题落 `无标题`，与手动「保存」同一口径）。
-        func draft(untitled: String) -> NoteDraft {
-            let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-            return NoteDraft(
-                title: trimmed.isEmpty ? untitled : trimmed,
-                body: body,
-                tags: tags.split(whereSeparator: { $0 == " " || $0 == "," || $0 == "，" }).map(String.init),
-                source: NoteSource(kind: .manual)
-            )
-        }
-    }
+    ///
+    /// **类型已随笔记族搬进 `DoyahNotesFeatureCore`**（`NotesFeatureTypes.swift`）——
+    /// 宿主这一行只是名字对齐（`NoteEditorSnapshot` 这个读法一字未改）。
+    typealias NoteEditorSnapshot = DoyahNotesFeatureCore.NoteEditorSnapshot
 
     // MARK: - 待办（队列 `L-100` 界面半第一片 · 清单屏）
     /// **冷启动落页偏好**（`FR-NTS-ALL-HOME-001` · 概设 §15.17【契约】）。
     ///
-    /// 值是**用户偏好**，不是端内常量：构造 `AppState` 时读一次盘（= 一次冷启动），
+    /// 值是**用户偏好**，不是端内常量：插件构造时读一次盘（= 一次冷启动），
     /// 之后只由设置面板那一个写入口 `setNoteLandingPage` 改。
-    @Published internal(set) var noteLandingPage: NoteLandingPage
-    /// 笔记区里当前看哪一屏（笔记 / 待办）—— `FR-NOTE-36` 的「各自入口与列表，不塞进笔记列表」。
+    /// **已搬进 `NotesFeature`**（`DoyahNotesFeatureCore`），宿主只留转发。
+    ///
+    /// **笔记区里当前看哪一屏**（笔记 / 待办）—— `FR-NOTE-36` 的「各自入口与列表，不塞进笔记列表」。
     ///
     /// **首屏由偏好派生**（`FR-NTS-ALL-HOME-001`）：初值在 `init` 里落成 `noteLandingPage.module`
     /// （未设置 ⇒ 待办，见 `NoteLandingPage.defaultPage`）。页内切换（`setNotesModule`）
     /// **不回写**偏好 —— 需求 §3.5.18「不做」那一条：不是「记住上次所在页」。
+    ///
+    /// **仍住宿主**：待办屏住在笔记区里（`Plugins/Todos/Sources/TodosFeature.swift` 也读写它），
+    /// 不是笔记界面独占 ⇒ 按「共享状态留宿主」处置，插件按 `NotesHost` 借读写。
     @Published internal(set) var notesModule: NotesModule
     /// 「笔记」菜单那四条导出 / 导入命令的**请求位**（`FR-NTS-NOTE-EXPORT-001`）。
     ///
@@ -665,10 +598,9 @@ final class AppState: ObservableObject {
     @Published var diagnosisReport: DiagnosisAdviceReport?
     @Published var diagnosisIsGathering = false
     @Published var diagnosisMessage: String?
-    /// 上一次「存进笔记」**没有重复存**、而是指回的那条已有笔记（队列 `L-134`）。
-    /// 界面据此给一个「打开那条」的入口 —— 只有真的发生了「同指纹已存在」才有值。
-    @Published var reusedCapturedNote: Note?
-
+    // 上一次「存进笔记」**没有重复存**、而是指回的那条已有笔记（队列 `L-134`）。
+    // 界面据此给一个「打开那条」的入口 —— 只有真的发生了「同指纹已存在」才有值。
+    // **已搬进 `NotesFeature`**（写它的两条路都在插件里），宿主只留转发。
     /// 「Schema 对比与同步」面板（FR-DDL-04）。
     @Published var isSchemaDiffPresented = false
     /// ER 图面板（FR-DDL-05）：由外键元数据画的图。
@@ -1339,8 +1271,8 @@ final class AppState: ObservableObject {
         )
         // **冷启动落页**（`FR-NTS-ALL-HOME-001` · 概设 §15.17）：偏好读一次，笔记区首屏由它派生。
         // 未设置 / 坏值 ⇒ 待办（`NoteLandingPage.defaultPage`）；磁盘上怎么写都不许落第三处。
-        let landing = NoteLandingPage.load()
-        noteLandingPage = landing
+        // 偏好那一格已随笔记族搬进 `NotesFeature`（插件构造时自己读过一次盘），这里只取它派生首屏。
+        let landing = notesFeature.noteLandingPage
         notesModule = landing.module
         let firstTab = QueryTab(title: L(.workspaceTabTitle, tabNumbers.next()))
         tabs = [firstTab]
@@ -1412,6 +1344,13 @@ final class AppState: ObservableObject {
         queryFeature.host = self
         queryFeature.textProvider = textResolver
         queryForwarding = queryFeature.objectWillChange.sink { [weak self] in
+            self?.objectWillChange.send()
+        }
+        // 笔记插件同理：不转发 ⇒ 列表 / 检索状态 / 编辑器三格 / 附件清单 / 历史版本 / 多选
+        // 变了，笔记面一个都不刷新（编译过、界面就是不动 —— 比编译错难查）。
+        notesFeature.host = self
+        notesFeature.textProvider = textResolver
+        notesForwarding = notesFeature.objectWillChange.sink { [weak self] in
             self?.objectWillChange.send()
         }
     }
@@ -4679,27 +4618,17 @@ final class AppState: ObservableObject {
     /// 「有结果 / 没结果」只有两种可能；改走库之后**走的是哪条路**本身成了用户该知道的事实
     /// （全文检索 / 子串兜底），而「库读不出来」也必须与「没找到」分开 —— 后者是结论，
     /// 前者是失败，混成一个空列表就等于把失败说成了结论。
-    enum NoteSearchState: Equatable {
-        /// **没有一次库检索发生**：搜索框是空的（显示已加载的列表），或库还不存在（检索不该顺手建库）。
-        case idle
-        /// 走库的结果 + 这条结果**走的是哪条路**（由 Core 给：全文检索 / 子串兜底）。
-        case library(route: NoteDatabase.SearchResult.Route, notes: [Note])
-        /// 库读不出来（打开 / 查询失败）：**不假装「没找到」** —— 如实说清原因，列表退回全部笔记。
-        case unavailable(failure: String)
-    }
+    ///
+    /// **类型已随笔记族搬进 `DoyahNotesFeatureCore`**（`NotesFeatureTypes.swift`）：
+    /// `AppState.NoteSearchState` 这个读法仍成立（`TestsUISnapshot/NoteSearchProbeTests.swift` 在用）。
+    typealias NoteSearchState = DoyahNotesFeatureCore.NoteSearchState
 
     /// 一次库检索的**结果**（成功 / 失败两档）—— 队列 `L-89` ㈡ 第 8 条（键盘快打竞态）。
     ///
     /// 为什么要有这个类型：落地这一步从前写在 `searchNotes()` 的 `do` / `catch` 两处，
-    /// **同一个口径抄了两遍**（「结果对应的还是不是搜索框里的词」），改一处漏一处；
-    /// 而且「判断到底在不在」这件事**没有任何东西看得见**。收成一个出入参之后，
-    /// 落地只有一个出口（`settleNoteSearch(_:for:)`），判断只有一份。
-    enum NoteSearchOutcome: Equatable {
-        /// 库给了结果（含它走的哪条路）。
-        case results(NoteDatabase.SearchResult)
-        /// 库没读出来（原因照原样留着，界面上如实说）。
-        case failure(String)
-    }
+    /// **同一个口径抄了两遍**；收成一个出入参之后，落地只有一个出口（`settleNoteSearch(_:for:)`），
+    /// 判断只有一份。**类型已搬进 `DoyahNotesFeatureCore`**，宿主留名字对齐。
+    typealias NoteSearchOutcome = DoyahNotesFeatureCore.NoteSearchOutcome
 
 
 
@@ -4886,20 +4815,13 @@ final class AppState: ObservableObject {
 
     // MARK: - 笔记历史版本 / 私密（v0.4.0 · `FR-NTS-NOTE-VERSION-001` / `FR-NTS-NOTE-PRIVACY-001`）
 
-    /// 当前编辑面那一条的历史版本（**最新在前**；每版带时间与摘要）。
-    @Published var noteVersions: [NoteVersionEntry] = []
+    // 当前编辑面那一条的历史版本（`noteVersions`）与「私密」那一栏的门牌（`notePrivateSummaries`）
+    // **已搬进 `NotesFeature`**（`DoyahNotesFeatureCore`）：读库那两步也在插件里，宿主只留转发。
+    // 编辑面上「有没有一条真笔记」（`noteEditorHasNote`）与「这一条现在是不是私密」
+    // （`noteEditorIsPrivate`）同样搬过去了；撤私密那一下的二次确认（`isUnprivateConfirmPresented`）
+    // 也在那边 —— 它的 `$appState` 投影由宿主 `bindingIsUnprivateConfirmPresented` 补。
+    /// 「历史版本」面板的呈现开关（视图层的事，仍住宿主）。
     @Published var isNoteVersionsPresented = false
-    /// 「私密」那一栏的门牌（**无正文**）：列表里只显示标题，点开要二次验证。
-    @Published var notePrivateSummaries: [NoteDatabase.PrivateNoteSummary] = []
-    /// 撤私密的二次确认（判据③：**不是默认动作**，要人按一次）。
-    @Published var isUnprivateConfirmPresented = false
-    /// 编辑面上有没有一条真笔记（工具条那两枚入口的灰亮判据；`noteBeingEdited` 本身是私有的，
-    /// 视图不许伸手进去读它 —— 一处判断出了两层就迟早分家）。
-    var noteEditorHasNote: Bool { noteBeingEdited != nil }
-
-    /// 编辑面上这一条**现在是不是私密**（工具条那枚锁的形态读它；列表里看不到私密条目，
-    /// 所以不能拿 `notes` 数组反推）。
-    @Published internal(set) var noteEditorIsPrivate = false
 
     // MARK: - 快速捕获（v0.4.0 · `FR-NTS-NOTE-CAPTURE-001`）
 
@@ -5133,7 +5055,7 @@ final class AppState: ObservableObject {
 
     /// 确认框挂出来之前先读各条的附件条数（`requestNoteRemoval` 里同步填不了 —— 库是 actor）。
     /// 只存条数，不存内容：这一格只用来拼那句话。
-    @Published var noteAttachmentsForDeletion: [UUID: [NoteAttachment]] = [:]
+    /// **已搬进 `NotesFeature`**（这一族的附件状态）,宿主只留转发。
 
     func loadAttachmentsForPendingRemoval() async {
         guard let request = pendingNoteRemoval, case .notes(let ids) = request.target else {
@@ -5171,17 +5093,17 @@ final class AppState: ObservableObject {
     /// span 树 → 落库那份 JSON（`NoteBody` 的编解码面 = 交换面，**不另起一套序列化**）。
     ///
     /// **canonical（片 `云-编码canonical`）**：编码配置由 `NoteBodyCanonical.encoder()` **一处**给出
-    /// （键按字典序 / 紧凑 / `/` 不转义）—— 修掉 `云E` 实测的「跨进程字节不稳」（默认 `JSONEncoder()`
-    /// 的键序不保序：同一份正文两次运行给出不同字节）。**为什么不在这一行就地 `JSONEncoder()`**：
-    /// 那样写入口、单测、探针就是三份配置，同一件事三套口径 —— 与「不另起一套序列化」相反。
+    /// （键按字典序 / 紧凑 / `/` 不转义）—— 修掉 `云E` 实测的「跨进程字节不稳」。
+    ///
+    /// **实现随笔记族搬进 `NotesFeature`**，宿主这一行只把老读法（`AppState.encodedSpans`）留住。
     static func encodedSpans(_ spans: [NoteSpan]) throws -> String {
-        try NoteBodyCanonical.json(NoteBody(spans: spans))
+        try NotesFeature.encodedSpans(spans)
     }
 
     /// 落库那份 JSON → span 树（读不回来 ⇒ `nil`：不猜、也不静默当成空树）。
+    /// **实现随笔记族搬进 `NotesFeature`**，宿主这一行只把老读法留住。
     static func decodedSpans(_ json: String) -> [NoteSpan]? {
-        guard let body = try? JSONDecoder().decode(NoteBody.self, from: Data(json.utf8)) else { return nil }
-        return body.spans
+        NotesFeature.decodedSpans(json)
     }
 
 
@@ -5208,9 +5130,7 @@ final class AppState: ObservableObject {
     /// ② 外发日志的「清空」也是灰着（`.disabled(appState.egressEntries.isEmpty)`）；
     /// ③ 而「导出」的「可点 + 给一句理由」（`egressExportEmpty`）是**有意为之的例外**，不是缺陷。
     /// 判据逐条对账见 `Scripts/check-empty-action-buttons.py`（改口径要同时动台账与视图，不许半改）。
-    var noteEditorHasContent: Bool {
-        !noteEditorTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !noteEditorBody.isEmpty
-    }
+    var noteEditorHasContent: Bool { notesFeature.noteEditorHasContent }
 
 
     // MARK: - 导出与迁移（`FR-NTS-NOTE-EXPORT-001`）
