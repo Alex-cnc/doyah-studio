@@ -53,7 +53,7 @@ struct MainWindow: View {
     /// 成立的判据一起作废（那是**另一件事**，不是本条要做的）。本条只做「那一格不再固定占位」，
     /// 三栏骨架与它上面所有既有读数一字未动。
     ///
-    /// 其余活动项（数据库 / 工作区 / 周报）的侧栏是它们自己的导航，照旧 `.all`。
+    /// 其余活动项（数据库 / 工作区）的侧栏是它们自己的导航，照旧 `.all`。
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     /// 侧栏宽度（自绘分栏；单点仍是 `Metrics.sidebarWidth`，拖拽后写回偏好）。
     @State private var sidebarWidth: CGFloat = Metrics.sidebarWidth
@@ -66,7 +66,7 @@ struct MainWindow: View {
         // 拆掉 `NavigationSplitView` 后要自己收）：笔记本架已经由笔记区内的**浮动覆盖层**
         // 承担（`FR-NOTEUI-02`），这里再画一份就成了「同一棵树画两遍」—— 2026-10-25 实机
         // 表现为「笔记本浮动侧栏挤在活动栏和导航栏中间」。其余活动项照常给侧栏。
-        isSidebarVisible = item != .notes && item != .retro
+        isSidebarVisible = item != .notes
     }
 
     /// 侧栏内容由活动栏决定（「看哪个视图」与「视图里看什么」分开）。
@@ -99,17 +99,13 @@ struct MainWindow: View {
                 } else {
                     NotesContainerTreeView()
                 }
-            case .retro:
-                // **周报（Retro · 片 `M7-HOST`）**：阅读器自带期次列表（左）与正文（右）两块，
-                // 所以 Studio 左栏这里不再放第二份导航 —— 只留一句占位说明（空栏看着像坏了）。
-                RetroSidebarPlaceholderView()
             }
         }
     }
 
     /// **窗口标题**（FR-EDIT-37）：`Doyah Studio - 数据库 / - 工作区 / - 笔记`。
     ///
-    /// 由**活动栏项**派生（`ActivityBarItem.titleKey`）—— 以后 Retro 模块进活动栏，标题自动跟上；
+    /// 由**活动栏项**派生（`ActivityBarItem.titleKey`）；
     /// 品牌段与视图名都从语言表取（`appBrand` / 视图名），所以中英界面各出各的形状。
     private var windowTitle: String {
         WindowTitle.text(
@@ -159,10 +155,6 @@ struct MainWindow: View {
                 // **三栏**（队列 `L-184`）：左栏 = 侧栏里的两级树（可折叠），中栏 = 列表、
                 // 右栏 = 正文/编辑器、顶栏 = 搜索 + 新建 —— 都在 `NotesAreaView` 里一处装配。
                 NotesAreaView()
-            case .retro:
-                // **周报（Retro · 片 `M7-HOST` · 派单 `T-20261009-080`）**：右边这一整块交给
-                // 本仓 `Plugins/Retro/Views`（模块 `DoyahRetroUI`）—— 本仓只负责装配，视图代码一个字都不复制（`FR-R-13`）。
-                RetroHostView()
             }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

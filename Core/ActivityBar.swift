@@ -14,13 +14,6 @@ public enum ActivityBarItem: String, CaseIterable, Sendable, Identifiable {
     case database
     /// 笔记（DOYAH-01）：**Standard 版只有它**（许可证决定显示哪几项）。
     case notes
-    /// 周报（Retro）：**不挂授权 ⇒ 全档可见**（片 `M7-HOST` · 派单 `T-20261009-080`）。
-    ///
-    /// 为什么不给它能力位：`M7` 判据 ① 要的是「**活动栏 Retro 入口可见**」，
-    /// 而 Retro 是「报告阅读器」，不是按档位卖的区（三档里卖的是workspace / database / notes）。
-    /// 于是它的可见性判据 = 「恒真」这一条（见 `LicensePresentation.activityItems`），
-    /// `LicenseCapabilities` 的能力位**一个都不加**（加一个就等于改了卖点矩阵）。
-    case retro
 
     public var id: String { rawValue }
 
@@ -30,7 +23,6 @@ public enum ActivityBarItem: String, CaseIterable, Sendable, Identifiable {
         case .database: return "cylinder.split.1x2"
         case .workspace: return "folder"
         case .notes: return "note.text"
-        case .retro: return "newspaper"
         }
     }
 
@@ -40,7 +32,6 @@ public enum ActivityBarItem: String, CaseIterable, Sendable, Identifiable {
         case .database: return .activityDatabase
         case .workspace: return .activityWorkspace
         case .notes: return .activityNotes
-        case .retro: return .activityRetro
         }
     }
 
@@ -50,7 +41,6 @@ public enum ActivityBarItem: String, CaseIterable, Sendable, Identifiable {
         case .database: return .menuViewDatabase
         case .workspace: return .menuViewWorkspace
         case .notes: return .menuViewNotes
-        case .retro: return .menuViewRetro
         }
     }
 
@@ -61,7 +51,7 @@ public enum ActivityBarItem: String, CaseIterable, Sendable, Identifiable {
     /// （配置被手改、或将来删掉某个视图时，界面都必须照常起来）。
     public static func resolve(id: String?) -> ActivityBarItem {
         // **没有记录时落在「工作区」，不是「数据库」**（人类主人 2026-11-06 真机报：
-        // 「这个版本怎么只有 Notes 和 Retro 了」「一个 beta1 几乎无法使用」）。
+        // 「一个 beta1 几乎无法使用」）。
         // 全新安装 / 换 bundle id 的 rc 包都没有 UserDefaults 记录，走的就是这一支；
         // 默认落到 `.database` 会让首屏显示数据库空态（连不上库时更是一片空），
         // 用户第一眼看到的就是「功能没了」。工作区是本产品的入口，必须是默认。
@@ -90,14 +80,13 @@ public enum ActivityBarItem: String, CaseIterable, Sendable, Identifiable {
 /// **窗口标题**（FR-EDIT-37，2026-09-30 需求提出者）。
 ///
 /// 需求原话：「软件主界面的标题就是一个 Doyah Studio 太浪费了，应该在活动栏来回切换时标题要跟着变
-/// 成 Doyah Studio - Workspace，Doyah Studio - Database，Doyah Studio - Notes，Doyah Studio - Retro
+/// 成 Doyah Studio - Workspace，Doyah Studio - Database，Doyah Studio - Notes
 /// 这种，标题后面居中可以放一个长长的搜索栏」。
 ///
 /// 三条口径：
 ///  ① **品牌段不翻译**（产品名），**视图名走语言表** ⇒ 中文界面出「Doyah Studio - 数据库」、
 ///     英文界面出「Doyah Studio - Database」（他给的那组英文正是英文界面的形状）；
-///  ② **标题由活动栏项派生**（`ActivityBarItem.titleKey`），这里不另存一份视图名 ——
-///     将来 Retro 模块进活动栏那天，标题自动跟上，不需要再改这个文件；
+///  ② **标题由活动栏项派生**（`ActivityBarItem.titleKey`），这里不另存一份视图名；
 ///  ③ 拼装在 Core 而**文案不在 Core**：两段都由调用方从语言表取（R-45 的棘轮压着 Core 里的中文字面量）。
 ///
 /// 品牌名与视图名之间的分隔符也收在这里：两处各写一遍「 - 」迟早会漂。

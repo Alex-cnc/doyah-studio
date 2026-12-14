@@ -16,7 +16,7 @@
 
 判据（任一不满足即 exit 1）：
     R1 Core/** 不许 import SwiftUI / AppKit                        （领域层不碰 UI）
-    R2 Platform/** 不许 import DoyahStudioApp / DoyahRetroUI       （平台层不依赖宿主）
+    R2 Platform/** 不许 import DoyahStudioApp                     （平台层不依赖宿主）
     R3 CLI/** 不许 import DoyahStudioApp                           （命令行不依赖 App）
     R4 App/Views/** 与 Plugins/**/Views/** 不许 import 数据库驱动  （界面不碰驱动）
     R5 Plugins/**/Sources/** 不许 import DoyahStudioApp            （插件逻辑不依赖宿主）
@@ -46,7 +46,7 @@ LIMIT_MEMBERS = 300
 LIMIT_TYPES_PER_FILE = 2
 
 DRIVERS = ("PostgresNIO", "MySQLNIO", "CSQLite3", "NIOCore", "NIOPosix")
-HOST_MODULES = ("DoyahStudioApp", "DoyahRetroUI")
+HOST_MODULES = ("DoyahStudioApp",)
 
 IMPORT_RE = re.compile(r"^\s*(?:@testable\s+)?import\s+([A-Za-z_][\w.]*)", re.M)
 TYPE_RE = re.compile(

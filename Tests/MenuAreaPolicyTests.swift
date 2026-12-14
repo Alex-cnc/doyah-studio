@@ -45,11 +45,10 @@ final class MenuAreaPolicyTests: XCTestCase {
 
     /// 每个区至少有一条登记项 —— 否则「联动」在某一个区是空转（改了看不出来）。
     ///
-    /// **登记在案的豁免**（片 `M7-HOST` · 派单 `T-20261009-080`）：周报（Retro）区本片只落
-    /// 「活动栏入口 + 只读阅读器」，**还没有自己的区专属菜单命令** ⇒ 这里对它是空集。
-    /// 豁免**必须登记在案**，两个方向都判：新加的区忘了给菜单命令 ⇒ 红；
-    /// 已经给了菜单命令却忘了销豁免 ⇒ 也红（陈旧）。
-    private static let areasWithoutMenuCommands: Set<ActivityBarItem> = [.retro]
+    /// **登记在案的豁免**：还没有区专属菜单命令的区可以在这里豁免，两个方向都判：
+    /// 新加的区忘了给菜单命令 ⇒ 红；已经给了菜单命令却忘了销豁免 ⇒ 也红（陈旧）。
+    /// 目前没有豁免区。
+    private static let areasWithoutMenuCommands: Set<ActivityBarItem> = []
 
     func testEveryAreaHasAtLeastOneBoundItem() {
         for area in ActivityBarItem.allCases {

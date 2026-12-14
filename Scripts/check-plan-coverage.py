@@ -261,8 +261,11 @@ def self_test() -> int:
     orphan_row = "| FR-ZZZ-GATE-001 | 判据 E 的负例：一条没归任何里程碑的未闭行 | 9.9 测试 | — | — | ⬜ | ⬜ | v1.0 | 测试 |"
     lines = text.split("\n")
     for i, line in enumerate(lines):
-        if line.startswith("| FR-RTR-"):
-            lines.insert(i, orphan_row)
+        if line.startswith("## 3 需求状态"):
+            for j in range(i + 1, len(lines)):
+                if lines[j].startswith("| FR-") or lines[j].startswith("| NFR-"):
+                    lines.insert(j + 1, orphan_row)
+                    break
             break
     else:
         lines.append(orphan_row)

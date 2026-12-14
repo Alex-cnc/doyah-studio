@@ -29,7 +29,7 @@ import DoyahCore
 ///
 /// · 默认 `XCTSkip`（要 `DOYAH_UI_SNAPSHOT=1`）：它起**离屏活体宿主**，是取证工具、不进每轮门禁；
 /// · **不落快照**（`UISnapshot.write` 一次都不调）：判的是几何读数不是像素，出图只会搅乱
-///   「张数 / 组数」那类派生计数（与 `RetroHostProbeTests` / `NotesEditorFormatProbeTests` 同款理由）；
+///   「张数 / 组数」那类派生计数（与 `NotesEditorFormatProbeTests` 同款理由）；
 /// · 插入点放在**可见范围内**再量：`allowsNonContiguousLayout` 下文档中部的 `firstRect`
 ///   会返回零矩形（离屏量不到），所以夹具用 60 行（连续布局）、插入点取可见的那几行；
 /// · **量不到时交矩阵不交结论**：读数退化成零矩形时，这条用例只打印矩阵、不把几何那一格判绿。

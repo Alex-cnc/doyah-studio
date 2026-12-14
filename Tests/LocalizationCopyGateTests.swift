@@ -22,12 +22,10 @@ import XCTest
 final class LocalizationCopyGateTests: XCTestCase {
 
     enum Gate {
-        /// 判据 B 的面。**2026-11-09 搬进 swift test 时按 `Package.swift` 的实测补了 Retro 三根**
-        /// （`Plugins/Retro/{Sources,Views,CLI}`）—— 原脚本的 F 判据当时是红的（面与生产 target 脱钩）。
+        /// 判据 B 的面（与 `Package.swift` 的生产 target 同源）。
         static let faceDirs = [
             "App", "CLI", "Core", "Platform",
             "Plugins/Notes/Sources", "Plugins/Notes/Views",
-            "Plugins/Retro/Sources", "Plugins/Retro/Views", "Plugins/Retro/CLI",
             "Plugins/Connection/Sources",
             "Plugins/Todos/Sources",
             // 导入导出族（2026-12-14 出 target）：面与生产 target 同源 —— `Package.swift` 里

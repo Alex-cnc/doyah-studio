@@ -46,7 +46,8 @@ ALPHA = "v0.1.0-alpha"
 STATUSES = "✅🟡⬜➖"
 DASH = "—"
 
-FLOOR_ROWS = 400       # 2026-10-20 实测 425
+# 2026-12-14：Doyah Retro 退场（删 82 条 `FR-RTR` 台账行），实测 393 行 ⇒ 下限收到 350。
+FLOOR_ROWS = 350
 FLOOR_ALPHA = 250      # 2026-10-20 实测 346（alpha 仍是主体；低于这个数多半是版本列被整体改坏）
 
 IDENT = re.compile(r"(?:FR|NFR|AC)(?:-[A-Z0-9]{2,8}){1,3}-\d{2,3}")

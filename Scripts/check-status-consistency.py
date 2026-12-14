@@ -55,7 +55,8 @@ PLAN_REL = "Docs/Doyah产品开发计划任务清单-macOS.md"      # 状态的�
 LEGACY_SRS_REL = "Docs/Doyah产品需求规格说明书.md"  # 只给「旧码对照臂」用
 LEDGER_START = "## 3 需求状态（唯一源）"
 LEDGER_STOP = "## 4 "
-LEDGER_FLOOR = 400   # 2026-10-20 实测 425 条 ⇒ 下限留余量（防台账被删 / 解析面被削窄）
+# 2026-12-14：Doyah Retro 退场（删 82 条 `FR-RTR` 台账行），实测 393 条 ⇒ 下限收到 350（留余量）。
+LEDGER_FLOOR = 350
 STATUSES = "✅🟡⬜➖"
 # 其它文档里「FR-XXX-01（🟡）」这种状态括注，与 §10.1 索引比对（见 cross_document_problems）
 CROSS_DOC_PATTERN = re.compile(r"((?:FR|NFR)-(?:AGT|STD|NTS|RTR|ALL)-[A-Z]{2,6}-[A-Z]{2,8}-\d{2,3})[（(]([✅🟡⬜➖])[）)]")

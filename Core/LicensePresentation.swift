@@ -22,11 +22,6 @@ public enum LicensePresentation {
             case .workspace: return capabilities.contains(.workspaces)
             case .database: return capabilities.contains(.database)
             case .notes: return capabilities.contains(.notes)
-            // 周报（Retro · 片 `M7-HOST`）：**不挂授权 ⇒ 全档可见**（恒真）。
-            // 这是刻意的：`M7` 判据 ① 要「入口可见」，而它不在三档卖点矩阵里
-            // —— 所以**不新增能力位**（新增一个就等于改了卖点，见 `ActivityBarItem.retro` 的注释）。
-            // 这一支**不是** `default`：将来再加一个区时，这里必须显式表态（漏了编译期就红）。
-            case .retro: return true
             }
         }
         // 挂点过滤 = 对**已许可的项**再筛一次；判据本体（谁许可）仍在上面那一处。

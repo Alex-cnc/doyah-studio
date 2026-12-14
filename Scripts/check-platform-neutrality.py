@@ -103,7 +103,8 @@ STRICT_BUCKETS = tuple(name for name, (_, strict) in BUCKETS.items() if strict)
 # 校准到现行文档形状；若哪天真砍到 500 行以下，说明砍过头了，这条会报红提醒）
 FLOOR_LINES = 1700
 FLOOR_TABLES = 40
-FLOOR_REQUIREMENT_ROWS = 490
+# 2026-12-14：Doyah Retro 退场（删 82 条 `FR-RTR` 需求行），实测 415 行 ⇒ 下限收到 390（留余量）。
+FLOOR_REQUIREMENT_ROWS = 390
 
 
 def clean_cell(cell: str) -> str:

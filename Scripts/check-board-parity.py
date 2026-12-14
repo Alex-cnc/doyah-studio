@@ -729,9 +729,9 @@ def build_cases() -> list[dict]:
             "steps": [([], 1, "条数")],
         },
         {
-            "name": f"⑨ §3 macOS ⬜ 的编号被删掉一个（`{first_id}`）",
-            "setup": edit_board(f"`{first_id}`、", ""),
-            "steps": [([], 1, "编号集合")],
+            "name": f"⑨ §3 macOS ⬜ 的首个域分组被删（`{first_id}`）",
+            "setup": edit_board(group_line.group(0) + "\n", ""),
+            "steps": [([], 1, "少一域")],
         },
         {
             "name": f"⑩ §3 macOS ⬜ 的声明条数写错（{MAC['blank']} → {MAC['blank'] - 1}）",

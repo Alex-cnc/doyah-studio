@@ -25,8 +25,6 @@ final class LicensePresentationScopeTests: XCTestCase {
         XCTAssertTrue(items.contains(.notes))
         XCTAssertFalse(items.contains(.workspace), "未授权的工作区必须不出现")
         XCTAssertFalse(items.contains(.database), "未授权的数据库必须不出现")
-        // 周报（Retro）不挂授权 ⇒ 全档可见（`M7` 判据 ①），所以它在结果里是**对的**
-        XCTAssertTrue(items.contains(.retro))
     }
 
     func testUltraShowsAllAreas() {

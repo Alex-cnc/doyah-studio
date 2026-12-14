@@ -654,10 +654,12 @@ final class DesignTokenRatchetTests: XCTestCase {
     ///    （7 个方法 + 4 个 `@Published` 属性 + 合成处）。净读数：代码行 46714 → **46719**（+5），
     ///    扫描面文件数 188 → **189**。涨的是「协议 + 挂接」这层骨架，**裸样式令牌 0 处**（合计四档不变）；
     ///    功能一个没少、判据一条没删。
+    /// ｜ 2026-12-14 Doyah Retro 退场：删掉 `App/Views/RetroHostView.swift` ⇒ 扫描面文件数 195 → **194**。
+    ///    这是删减不是放宽：面里少的文件是退场产品的宿主装配，裸样式令牌 0 处，功能一个没少。
     /// 这一条是「搬过来没换口径」的证据 —— 计数超预算就红（2026-11-22 起改成预算口径）。
     func testMeasuredReadingMatchesTheOldGatesNumbers() throws {
         let face = try repoScan()
-        XCTAssertEqual(face.files, 195, "扫描面的文件数与老脚本不一致")
+        XCTAssertEqual(face.files, 194, "扫描面的文件数与老脚本不一致")
         // **2026-11-22 改形态**：原来是 `XCTAssertEqual(codeLines, 46525)` —— 改一行代码就红，
         // 只能人工改常量（今天半天内响了 46421 → 46520 → 46525 两次）。那种写法把「一次性搬迁核对」
         // 做成了永久断言，判据从守不变量退化成记流水（第八十条：该是**预算 + 读数**）。

@@ -5,19 +5,18 @@
 >
 > **用途**：`babyhippo`（Windows / Harmony 侧）对齐 macOS 版 Doyah Studio 开发进度时的**逐条索引** —— 每行 = 一条需求 → 所属域 → 层次 → macOS 状态 → **macOS 落点（去这里读实现）** → Windows 现状。
 >
-> **统计**：需求 **412** 条 · 有落点 **0** 条 · 追溯表有行未标路径 **0** 条 · 无追溯行（落点列 `—`）**412** 条 · 台账 Windows `overrides` **159 条**（缺失一律按 `⬜` 记 —— 整列 `⬜` = Windows Studio 未开工）。
-> 本表只列 **`FR` 类**（412 条 = 平台差异的判定面）；需求索引里另有 **NFR 51** 条 / **AC 12** 条不进本表 —— 它们不分平台，也不在平台等价矩阵里，进表只会在 `Windows` 列造出一片假 `⬜`。
+> **统计**：需求 **330** 条 · 有落点 **0** 条 · 追溯表有行未标路径 **0** 条 · 无追溯行（落点列 `—`）**330** 条 · 台账 Windows `overrides` **159 条**（缺失一律按 `⬜` 记 —— 整列 `⬜` = Windows Studio 未开工）。
+> 本表只列 **`FR` 类**（330 条 = 平台差异的判定面）；需求索引里另有 **NFR 51** 条 / **AC 12** 条不进本表 —— 它们不分平台，也不在平台等价矩阵里，进表只会在 `Windows` 列造出一片假 `⬜`。
 > 追溯表里另有 **0** 行不是需求编号（分组行 / 决定行，如 `NFR-PERF / COMP`），以及 **0** 行指向索引外的编号（范围行外沿 / 按 SRS 分工不进索引的 `FR-STD-ALL-DATA-*`（§5）与 `FR-STD-ALL-IFACE-*`（§6））—— 都不对应本索引里的单条需求 ⇒ 不进本表、不编落点。
 >
 > **口径**：`macOS` 列 = 一单 §3 台账状态格的**第一个取值**；`macOS 落点` = 追溯表该条所在行的**反引号片段**（前 3 个 + 「等 N 处」；同一编号出现在多行时取**最后一行**；范围行展开到每一条）。**无追溯行写 `—`、有行未标路径写「（追溯表有行、未标路径）」—— 两种都不编落点**。
 > `Windows` 列 = 台账**原值**（不带矩阵里的 ⚠️ 差异标记：等价判定在矩阵，本件只给落点索引）。
 > **不适用 / 挂起（逐条点名，不当逃生门）**：一单 §3 台账标 `➖` / `—` 的 **6** 条 —— `FR-AGT-TOOL-MEDIA-001`、`FR-STD-DB-META-002`、`FR-STD-ALL-PLUG-005`、`NFR-ALL-GATE-COMP-002`、`NFR-NTS-ALL-DIST-001`、`NFR-NTS-ALL-PARITY-001`；其中进本表（`FR` 类）的 **3** 条，`Windows` 列同记 `➖`（GBase 8a 挂起令覆盖全平台、不按 `overrides` / `default` 记），`NFR` 那条本就不进表。
 >
-> **与派单仓一次性快照的差异（1 行，如实登记）**：`DoyahDispatch` 的 `docs/平台对齐-Studio-Windows对macOS.md`（2026-10-14 前门一次性快照）把 `FR-STD-ALL-PLUG-004` 记成 `—` —— 该条的追溯格内有**转义竖线**（`CLI/main.swift`（`notes path\|legacy-path\|migrate`）），快照按裸 `|` 切格 ⇒ 整行错位、落点读不出来。本脚本按字面处理转义竖线 ⇒ 该条落点读得出来，故两处数目不同（快照 173 / 17 / **72**，本件 0 / 0 / **412**；合计均 412）。**以本件为准**（它可复跑）。
+> **与派单仓一次性快照的差异（1 行，如实登记）**：`DoyahDispatch` 的 `docs/平台对齐-Studio-Windows对macOS.md`（2026-10-14 前门一次性快照）把 `FR-STD-ALL-PLUG-004` 记成 `—` —— 该条的追溯格内有**转义竖线**（`CLI/main.swift`（`notes path\|legacy-path\|migrate`）），快照按裸 `|` 切格 ⇒ 整行错位、落点读不出来。本脚本按字面处理转义竖线 ⇒ 该条落点读得出来，故两处数目不同（快照 173 / 17 / **72**，本件 0 / 0 / **330**；合计均 330）。**以本件为准**（它可复跑）。
 
 | 编号 | 域 | 类别 | macOS | macOS 落点 | Windows |
 |---|---|---|---|---|---|
-| FR-RTR-REV-AI-001 | AI 复盘 | 常用增强 | ⬜ | — | ⬜ |
 | FR-STD-WS-VCS-001 | Git 状态 | 常用增强 | ✅ | — | ⬜ |
 | FR-STD-WS-FS-001 | Home 页 | 常用增强 | ✅ | — | ✅ |
 | FR-AGT-LINK-CHAN-003 | IM 通道 | 常用增强 | ✅ | — | ⬜ |
@@ -31,19 +30,10 @@
 | FR-STD-DB-CONN-016 | 上下文栏 | 常用增强 | ✅ | — | ✅ |
 | FR-AGT-QUAL-VERIFY-003 | 不确定性表达 | 基线必备 | ✅ | — | ⬜ |
 | FR-NTS-TODO-LINK-001 | 与笔记互转 | 常用增强 | ✅ | — | ⬜ |
-| FR-RTR-RSR-PROFILE-001 | 个股档案 | 基线必备 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-PROFILE-002 | 个股档案 | 基线必备 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-PROFILE-003 | 个股档案 | 基线必备 | ⬜ | — | ⬜ |
 | FR-STD-DB-EXEC-018 | 中断 | 常用增强 | ✅ | — | ✅ |
 | FR-AGT-UX-CONV-007 | 中途干预 | 常用增强 | ✅ | — | ⬜ |
 | FR-AGT-PLAN-CLAR-001 | 主动澄清 | 常用增强 | ✅ | — | ⬜ |
 | FR-AGT-UX-CONV-008 | 主动通知 | 常用增强 | ✅ | — | ⬜ |
-| FR-RTR-REV-TRADE-001 | 交易记录 | 基线必备 | ⬜ | — | ⬜ |
-| FR-RTR-REV-TRADE-002 | 交易记录 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-REV-TRADE-003 | 交易记录 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-REV-TRADE-004 | 交易记录 | 基线必备 | ⬜ | — | ⬜ |
-| FR-RTR-REV-TRADE-005 | 交易记录 | 基线必备 | ⬜ | — | ⬜ |
-| FR-RTR-REV-TRADE-006 | 交易记录 | 基线必备 | ⬜ | — | ⬜ |
 | FR-STD-WS-EDIT-017 | 代码折叠 | 常用增强 | ✅ | — | ⬜ |
 | FR-AGT-PLAN-PLAN-001 | 任务分解 | 常用增强 | ✅ | — | ⬜ |
 | FR-AGT-PLAN-PLAN-002 | 任务分解 | 基线必备 | ✅ | — | ⬜ |
@@ -79,12 +69,6 @@
 | FR-STD-DB-EXEC-006 | 单次执行 | 基线必备 | ✅ | — | ✅ |
 | FR-STD-DB-EXEC-007 | 单次执行 | 常用增强 | ✅ | — | ✅ |
 | FR-STD-DB-EXEC-008 | 单次执行 | 常用增强 | ✅ | — | ✅ |
-| FR-RTR-RSR-SCENARIO-001 | 历史情形 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-SCENARIO-002 | 历史情形 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-SCENARIO-003 | 历史情形 | 基线必备 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-SCENARIO-004 | 历史情形 | 基线必备 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-SCENARIO-005 | 历史情形 | 基线必备 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-SCENARIO-006 | 历史情形 | 常用增强 | ⬜ | — | ⬜ |
 | FR-NTS-NOTE-VERSION-001 | 历史版本 | 常用增强 | ✅ | — | ⬜ |
 | FR-AGT-CORE-LOOP-007 | 及时刹停 | 基线必备 | ✅ | — | ⬜ |
 | FR-AGT-OPS-OBS-001 | 可观测 | 常用增强 | ✅ | — | ⬜ |
@@ -98,27 +82,9 @@
 | FR-STD-ALL-CLI-005 | 命令行出口 | 常用增强 | ✅ | — | ✅ |
 | FR-STD-WS-UI-005 | 命令面板 | 常用增强 | ✅ | — | ✅ |
 | FR-STD-WS-UI-006 | 命令面板 | 常用增强 | ✅ | — | ✅ |
-| FR-RTR-RSR-BACKTEST-001 | 回测引擎 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-BACKTEST-002 | 回测引擎 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-BACKTEST-003 | 回测引擎 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-BACKTEST-004 | 回测引擎 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-BACKTEST-005 | 回测引擎 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-BACKTEST-006 | 回测引擎 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-BACKTEST-007 | 回测引擎 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-BACKTEST-008 | 回测引擎 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-BACKTEST-009 | 回测引擎 | 常用增强 | ⬜ | — | ⬜ |
 | FR-AGT-UX-CONV-004 | 回边 | 常用增强 | ✅ | — | ⬜ |
 | FR-AGT-UX-CONV-005 | 回边 | 常用增强 | ✅ | — | ⬜ |
 | FR-AGT-TOOL-INGEST-003 | 图像理解 | 进阶可选 | ✅ | — | ⬜ |
-| FR-RTR-REV-QUERY-001 | 复盘查询 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-REV-QUERY-002 | 复盘查询 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-REV-QUERY-003 | 复盘查询 | 基线必备 | ⬜ | — | ⬜ |
-| FR-RTR-REV-QUERY-004 | 复盘查询 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-REV-QUERY-005 | 复盘查询 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-REV-QUERY-006 | 复盘查询 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-REV-QUERY-007 | 复盘查询 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-REV-QUERY-008 | 复盘查询 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-REV-QUERY-009 | 复盘查询 | 常用增强 | ⬜ | — | ⬜ |
 | FR-STD-WS-UI-008 | 外观与主题 | 进阶可选 | ✅ | — | ⬜ |
 | FR-STD-WS-UI-009 | 外观与主题 | 常用增强 | ✅ | — | ✅ |
 | FR-STD-WS-UI-011 | 外观与主题 | 常用增强 | ✅ | — | ⬜ |
@@ -146,10 +112,6 @@
 | FR-AGT-PLAN-PLAN-005 | 完成判据 | 基线必备 | ✅ | — | ⬜ |
 | FR-AGT-TOOL-SCHED-001 | 定时与后台 | 基线必备 | ✅ | — | ⬜ |
 | FR-AGT-TOOL-SCHED-002 | 定时与后台 | 常用增强 | ✅ | — | ⬜ |
-| FR-RTR-FLOW-CRON-001 | 定时与提醒 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-FLOW-CRON-002 | 定时与提醒 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-FLOW-CRON-003 | 定时与提醒 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-FLOW-CRON-004 | 定时与提醒 | 常用增强 | ⬜ | — | ⬜ |
 | FR-STD-DB-TASK-002 | 审批 | 基线必备 | ✅ | — | ⬜ |
 | FR-AGT-UX-CONV-001 | 对话 | 常用增强 | ✅ | — | ⬜ |
 | FR-AGT-UX-CONV-002 | 对话 | 常用增强 | ✅ | — | ⬜ |
@@ -171,7 +133,6 @@
 | FR-STD-DB-RES-005 | 展示 | 常用增强 | ✅ | — | ✅ |
 | FR-STD-DB-RES-006 | 展示 | 常用增强 | ✅ | — | ✅ |
 | FR-STD-WS-FS-010 | 工作区切换 | 常用增强 | ✅ | — | ⬜ |
-| FR-RTR-FLOW-ORCH-001 | 工作流编排 | 常用增强 | ⬜ | — | ⬜ |
 | FR-STD-DB-EXEC-014 | 工具栏与事务 | 常用增强 | ✅ | — | ✅ |
 | FR-STD-DB-EXEC-015 | 工具栏与事务 | 进阶可选 | ✅ | — | ✅ |
 | FR-STD-DB-EXEC-016 | 工具栏与事务 | 基线必备 | ✅ | — | ✅ |
@@ -184,19 +145,9 @@
 | FR-STD-ALL-BLD-007 | 工程与工具链 | 常用增强 | ✅ | — | ✅ |
 | FR-STD-ALL-BLD-008 | 工程与工具链 | 进阶可选 | ✅ | — | ✅ |
 | FR-STD-ALL-BLD-009 | 工程与工具链 | 常用增强 | ✅ | — | ✅ |
-| FR-RTR-FLOW-MARKET-001 | 市场口径 | 常用增强 | ⬜ | — | ⬜ |
 | FR-STD-WS-HELP-001 | 帮助与关于 | 进阶可选 | ✅ | — | ✅ |
 | FR-STD-WS-HELP-002 | 帮助与关于 | 常用增强 | ✅ | — | ⬜ |
 | FR-STD-WS-HELP-003 | 帮助与关于 | 常用增强 | ✅ | — | ⬜ |
-| FR-RTR-REV-ATTR-001 | 归因分析 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-REV-ATTR-002 | 归因分析 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-REV-ATTR-003 | 归因分析 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-REV-ATTR-004 | 归因分析 | 基线必备 | ⬜ | — | ⬜ |
-| FR-RTR-REV-ATTR-005 | 归因分析 | 基线必备 | ⬜ | — | ⬜ |
-| FR-RTR-REV-ATTR-006 | 归因分析 | 基线必备 | ⬜ | — | ⬜ |
-| FR-RTR-REV-ATTR-007 | 归因分析 | 基线必备 | ⬜ | — | ⬜ |
-| FR-RTR-REV-ATTR-008 | 归因分析 | 基线必备 | ⬜ | — | ⬜ |
-| FR-RTR-REV-ATTR-009 | 归因分析 | 基线必备 | ⬜ | — | ⬜ |
 | FR-AGT-CORE-LOOP-001 | 循环与工具 | 基线必备 | ✅ | — | ⬜ |
 | FR-AGT-CORE-LOOP-002 | 循环与工具 | 常用增强 | ✅ | — | ⬜ |
 | FR-AGT-CORE-LOOP-003 | 循环与工具 | 基线必备 | ✅ | — | ⬜ |
@@ -240,13 +191,6 @@
 | FR-STD-WS-EDIT-013 | 搜索与定位 | 常用增强 | ✅ | — | ✅ |
 | FR-STD-WS-EDIT-014 | 撤回 | 常用增强 | ✅ | — | ⬜ |
 | FR-STD-WS-EDIT-015 | 撤回 | 常用增强 | ✅ | — | ⬜ |
-| FR-RTR-MKT-HEALTH-001 | 数据健康 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-MKT-HEALTH-002 | 数据健康 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-MKT-HEALTH-003 | 数据健康 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-MKT-STORE-001 | 数据落库 | 基线必备 | ⬜ | — | ⬜ |
-| FR-RTR-MKT-STORE-002 | 数据落库 | 基线必备 | ⬜ | — | ⬜ |
-| FR-RTR-MKT-STORE-003 | 数据落库 | 基线必备 | ⬜ | — | ⬜ |
-| FR-RTR-MKT-STORE-004 | 数据落库 | 基线必备 | ⬜ | — | ⬜ |
 | FR-AGT-GUARD-PERM-004 | 数据边界 | 基线必备 | ✅ | — | ⬜ |
 | FR-NTS-NOTE-ORG-001 | 整理 | 常用增强 | ✅ | — | ⬜ |
 | FR-NTS-NOTE-ORG-002 | 整理 | 基线必备 | ✅ | — | ⬜ |
@@ -293,7 +237,6 @@
 | FR-NTS-TODO-LIST-002 | 清单 | 基线必备 | ✅ | — | ⬜ |
 | FR-NTS-TODO-LIST-003 | 清单 | 常用增强 | ✅ | — | ⬜ |
 | FR-AGT-GUARD-SOUL-001 | 灵魂 | 基线必备 | ✅ | — | ⬜ |
-| FR-RTR-RSR-FEATURE-001 | 特征模型 | 常用增强 | ⬜ | — | ⬜ |
 | FR-AGT-TOOL-SYS-001 | 界面操作 | 进阶可选 | ✅ | — | ⬜ |
 | FR-AGT-TOOL-SYS-003 | 界面操作 | 基线必备 | ✅ | — | ⬜ |
 | FR-AGT-TOOL-SYS-004 | 界面操作 | 基线必备 | ✅ | — | ⬜ |
@@ -301,15 +244,6 @@
 | FR-AGT-TOOL-SYS-006 | 界面操作 | 常用增强 | ✅ | — | ⬜ |
 | FR-AGT-GUARD-SOUL-002 | 留痕 | 常用增强 | ✅ | — | ⬜ |
 | FR-STD-WS-VCS-002 | 看差异 | 常用增强 | ✅ | — | ⬜ |
-| FR-RTR-RSR-REPORT-001 | 研报生成 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-REPORT-002 | 研报生成 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-REPORT-003 | 研报生成 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-REPORT-004 | 研报生成 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-REPORT-005 | 研报生成 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-REPORT-006 | 研报生成 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-REPORT-007 | 研报生成 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-REPORT-008 | 研报生成 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-REPORT-009 | 研报生成 | 常用增强 | ⬜ | — | ⬜ |
 | FR-NTS-NOTE-PRIVACY-001 | 私密保护 | 常用增强 | ✅ | — | ⬜ |
 | FR-STD-WS-TOOL-001 | 终端 | 常用增强 | 🟡 | — | ✅ |
 | FR-STD-WS-TOOL-002 | 终端 | 常用增强 | ✅ | — | ✅ |
@@ -346,11 +280,6 @@
 | FR-STD-WS-NAV-003 | 自动补全 | 常用增强 | ✅ | — | ✅ |
 | FR-STD-WS-NAV-004 | 自动补全 | 常用增强 | ✅ | — | ⬜ |
 | FR-STD-WS-NAV-005 | 自动补全 | 进阶可选 | ✅ | — | ⬜ |
-| FR-RTR-MKT-FEED-001 | 行情接入 | 基线必备 | ⬜ | — | ⬜ |
-| FR-RTR-MKT-FEED-002 | 行情接入 | 基线必备 | ⬜ | — | ⬜ |
-| FR-RTR-MKT-FEED-003 | 行情接入 | 基线必备 | ⬜ | — | ⬜ |
-| FR-RTR-MKT-FEED-004 | 行情接入 | 基线必备 | ⬜ | — | ⬜ |
-| FR-RTR-MKT-FEED-005 | 行情接入 | 基线必备 | ⬜ | — | ⬜ |
 | FR-STD-DB-DATA-001 | 行编辑 | 基线必备 | ✅ | — | ✅ |
 | FR-STD-DB-DATA-002 | 行编辑 | 常用增强 | ✅ | — | ✅ |
 | FR-STD-DB-DATA-003 | 行编辑 | 常用增强 | ✅ | — | ✅ |
@@ -387,10 +316,6 @@
 | FR-AGT-TOOL-MEDIA-001 | 语音输入 | 进阶可选 | ➖ | — | ➖ |
 | FR-AGT-TOOL-MEDIA-002 | 语音输出 | 进阶可选 | ✅ | — | ⬜ |
 | FR-STD-WS-TOOL-003 | 调试器 | 进阶可选 | ✅ | — | ⬜ |
-| FR-RTR-MKT-FUND-001 | 财报与事件 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-MKT-FUND-002 | 财报与事件 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-MKT-FUND-003 | 财报与事件 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-MKT-FUND-004 | 财报与事件 | 常用增强 | ⬜ | — | ⬜ |
 | FR-STD-WS-NAV-006 | 跳转与大纲 | 进阶可选 | ✅ | — | ⬜ |
 | FR-AGT-UX-CONV-006 | 过程可见 | 基线必备 | ✅ | — | ⬜ |
 | FR-STD-DB-CONN-021 | 连接失败 | 基线必备 | ✅ | — | ✅ |
@@ -402,7 +327,6 @@
 | FR-STD-DB-CONN-012 | 连接组织 | 常用增强 | ✅ | — | ✅ |
 | FR-STD-DB-CONN-013 | 连接组织 | 常用增强 | ✅ | — | ✅ |
 | FR-STD-DB-CONN-014 | 连接组织 | 常用增强 | ✅ | — | ✅ |
-| FR-RTR-RSR-SCREEN-001 | 选股与筛选 | 常用增强 | ⬜ | — | ⬜ |
 | FR-STD-WS-FS-005 | 重命名 | 基线必备 | ✅ | — | ⬜ |
 | FR-STD-DB-DIAG-005 | 锁与等待 | 进阶可选 | ✅ | — | ✅ |
 | FR-AGT-QUAL-VERIFY-002 | 长任务一致性 | 常用增强 | ✅ | — | ⬜ |
@@ -422,10 +346,4 @@
 | FR-STD-DB-DRV-008 | 驱动接入 | 基线必备 | ✅ | — | ✅ |
 | FR-STD-DB-DRV-009 | 驱动接入 | 进阶可选 | ✅ | — | ✅ |
 | FR-STD-DB-DRV-010 | 驱动接入 | 常用增强 | ✅ | — | 🟡 |
-| FR-RTR-RSR-SAMPLE-001 | 验证与样本 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-SAMPLE-002 | 验证与样本 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-SAMPLE-003 | 验证与样本 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-SAMPLE-004 | 验证与样本 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-SAMPLE-005 | 验证与样本 | 常用增强 | ⬜ | — | ⬜ |
-| FR-RTR-RSR-SAMPLE-006 | 验证与样本 | 常用增强 | ⬜ | — | ⬜ |
 | FR-STD-DB-EXEC-017 | 高危确认 | 基线必备 | ✅ | — | ✅ |
