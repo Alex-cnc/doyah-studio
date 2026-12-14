@@ -4904,7 +4904,7 @@ public enum LocalizedStrings {
         .mcpApprovalHint: [.simplifiedChinese: "外部智能体每一次需要审批的调用都会出现在这里；批准只对这一次有效（不是给某个工具开总开关）。没人确认时默认不放行。", .english: "Every external call that needs approval shows up here; allowing covers this call only (it is not a blanket switch for the tool). With nobody confirming, nothing runs."],
         .mcpApprovalQueuePath: [.simplifiedChinese: "队列位置：%@", .english: "Queue location: %@"],
         .mcpApprovalDecided: [.simplifiedChinese: "已%@：%@", .english: "%@: %@"],
-        .mcpApprovalBadLines: [.simplifiedChinese: "队列里有 %@ 行读不出来（已跳过，不影响其余）", .english: "%@ unreadable lines in the queue (skipped; the rest still work)"],
+        .mcpApprovalBadLines: [.simplifiedChinese: "队列里有 %d 行读不出来（已跳过，不影响其余）", .english: "%d unreadable lines in the queue (skipped; the rest still work)"],
         .mcpApprovalDenied: [.simplifiedChinese: "外部调用被拒绝或等待审批超时：没有执行", .english: "The external call was denied or the approval timed out: nothing ran"],
         .agentMCPSection: [.simplifiedChinese: "MCP 服务器", .english: "MCP servers"],
         .agentMCPConfigure: [.simplifiedChinese: "配置 MCP 服务器…", .english: "Configure MCP servers…"],

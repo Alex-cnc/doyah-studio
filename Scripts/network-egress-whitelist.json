@@ -58,14 +58,16 @@
       "files": [
         "App/AppState.swift",
         "App/Features/Agent/AppState+Agent.swift",
-        "App/Auth/AccountFlowModel.swift"
+        "App/Auth/AccountFlowModel.swift",
+        "Plugins/Agent/Sources/AgentFeature+Chat.swift",
+        "Plugins/Agent/Sources/AgentFeature+Model.swift"
       ],
       "allowPatterns": [
         "URLSessionTransport\\(",
         "URLSessionCloudAuthTransport\\(",
         "URLSessionStreamingTransport\\("
       ],
-      "reason": "SRS §6.4 表第 4 行：这两处是**装配缝** —— 把出网传输（`URLSessionTransport` / `URLSessionCloudAuthTransport`）注入到 Core 的客户端上，**自己不直接出网**；除注入之外出现 `URLSession` / `URLRequest` ⇒ 判红（纪律③）。 **2026-11-02 补第 3 个模式** `URLSessionStreamingTransport(`：`NFR-ALL-GATE-SEC-008` 把流式出网也包上留痕装饰器后，装配缝里出现的就是「造流式 transport 再交给装饰器」——与本面第 1 个模式同一种形状（注入 transport，不直接出网），不是放宽判据。 **2026-12-14 补登第 2 个文件** `App/Features/Agent/AppState+Agent.swift`：分层改造（`ec966a31`）把 Agent 族的装配缝从 `App/AppState.swift` 搬进了这个族文件，而台账还只认老路径 ⇒ 门禁对着搬空后的宿主判红（本侧实测：清仓 HEAD 上就是红的）。搬过去的是同一批注入点（`URLSessionTransport(` 3 处 / `URLSessionStreamingTransport(` 2 处，全在既有 allowPatterns 里），仍是「注入 transport、自己不直接出网」。"
+      "reason": "SRS §6.4 表第 4 行：这两处是**装配缝** —— 把出网传输（`URLSessionTransport` / `URLSessionCloudAuthTransport`）注入到 Core 的客户端上，**自己不直接出网**；除注入之外出现 `URLSession` / `URLRequest` ⇒ 判红（纪律③）。 **2026-11-02 补第 3 个模式** `URLSessionStreamingTransport(`：`NFR-ALL-GATE-SEC-008` 把流式出网也包上留痕装饰器后，装配缝里出现的就是「造流式 transport 再交给装饰器」——与本面第 1 个模式同一种形状（注入 transport，不直接出网），不是放宽判据。 **2026-12-14 补登第 2 个文件** `App/Features/Agent/AppState+Agent.swift`：分层改造（`ec966a31`）把 Agent 族的装配缝从 `App/AppState.swift` 搬进了这个族文件，而台账还只认老路径 ⇒ 门禁对着搬空后的宿主判红（本侧实测：清仓 HEAD 上就是红的）。搬过去的是同一批注入点（`URLSessionTransport(` 3 处 / `URLSessionStreamingTransport(` 2 处，全在既有 allowPatterns 里），仍是「注入 transport、自己不直接出网」。 **2026-12-14 补登两件** `Plugins/Agent/Sources/AgentFeature+Chat.swift` 与 `AgentFeature+Model.swift`：Agent 族搬进 `DoyahAgentCore` 后，同一批 transport 注入点（`URLSessionStreamingTransport(` / `URLSessionTransport(`，都在既有 allowPatterns 里）随族落在这两个插件文件里 —— 仍是「注入 transport、自己不直接出网」，台账跟版。"
     }
   ],
   "scan": {

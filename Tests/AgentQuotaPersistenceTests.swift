@@ -217,12 +217,12 @@ final class AgentQuotaPersistenceTests: XCTestCase {
                       "这条路的调用也要记进账本")
 
         // 测试连接（`FR-AI-32` ④）按**档**发：量的是面板里那一档的草稿，闸门与记账一样不许少。
-        let connectionTest = try block("func testAgentProfileConnection", in: source)
+        let connectionTest = try block("public func testAgentProfileConnection", in: source)
         XCTAssertTrue(connectionTest.contains("guard quotaDecision.isAllowed else"),
                       "测试连接也是一次真调用：闸门同样要是真的")
         XCTAssertTrue(connectionTest.contains("recordAgentQuota("))
 
-        for signature in ["func generateAgentSQL", "func generateDataTaskSpec"] {
+        for signature in ["public func generateAgentSQL", "func generateDataTaskSpec"] {
             let body = try block(signature, in: source)
             XCTAssertTrue(body.contains("ledger: agentQuotaLedgerForNextCall()"),
                           "\(signature) 必须读共用账本")
@@ -251,7 +251,9 @@ final class AgentQuotaPersistenceTests: XCTestCase {
             throw NSError(domain: "quota", code: 1, userInfo: [NSLocalizedDescriptionKey: "找不到 \(signature)"])
         }
         let rest = source[start.upperBound...]
-        if let end = rest.range(of: "\n    func ") {
+        // 族搬进独立 target 之后，插件里的函数是 `public func` —— 两种缩进 4 空格的签名都认。
+        let stops = ["\n    func ", "\n    public func "].compactMap { rest.range(of: $0) }
+        if let end = stops.min(by: { $0.lowerBound < $1.lowerBound }) {
             return String(rest[..<end.lowerBound])
         }
         return String(rest)

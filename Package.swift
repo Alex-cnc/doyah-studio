@@ -112,6 +112,15 @@ let package = Package(
             dependencies: ["DoyahCore"],
             path: "Plugins/Workspace/Sources"
         ),
+        // Agent 族（第九批 / 最后一族真分层）：端点多档 / 审批与审计 / IM 通道 / MCP / 运行时配置 /
+        // 配额 / 插件目录 / 定时调度 / 对话记忆 / 整批撤回。这一族最大、最独立 —— 状态与 131 个操作
+        // 都在插件里，宿主只留引用 + 一组转发 + 一个 `AgentHost`。依赖 `DoyahQueryCore` 只为一个
+        // 共享类型：`PendingDataTaskRun`（审批通过之后数据任务那一侧的收尾按它交接）。
+        .target(
+            name: "DoyahAgentCore",
+            dependencies: ["DoyahCore", "DoyahPlatform", "DoyahQueryCore"],
+            path: "Plugins/Agent/Sources"
+        ),
         .executableTarget(
             name: "DoyahCLI",
             // 为什么 CLI 也要平台模块：`agent im` 的 Secret 必须写进**和 App 同一条**
@@ -151,7 +160,10 @@ let package = Package(
                 "DoyahNotesFeatureCore",
                 // 工作区族插件（第八批真分层）：页签 / 选中 / 事务 / 下方面板与面板开合开关
                 // 都在插件里（`WorkspaceFeature` + `WorkspaceHost`）。
-                "DoyahWorkspaceCore"
+                "DoyahWorkspaceCore",
+                // Agent 族插件（第九批真分层）：端点多档 / 审批审计 / IM 通道 / MCP / 配额 / 调度
+                // 都在插件里（`AgentFeature` + `AgentHost`）。
+                "DoyahAgentCore"
             ],
             path: ".",
             // Resources 由 Scripts/build-app.sh 装进 .app；SwiftPM 不处理 .icns/.png，
@@ -180,6 +192,8 @@ let package = Package(
                 "DoyahNotesFeatureCore",
                 // 工作区族已出宿主：同理（`WorkspaceFeature` 的页签 / 事务 / 面板开合可单独构造与判）。
                 "DoyahWorkspaceCore",
+                // Agent 族已出宿主：同理（`AgentFeature` 的配置 / 审批 / IM / 配额可单独构造与判）。
+                "DoyahAgentCore",
                 // 账号与同步界面（片 `云F`）：本目标里那一条判据要打在**真界面模型**上
                 // （`App/Auth/AccountFlowModel.swift`），而不是在测试里另写一份规则 ——
                 // 所以这里多一条到 App 可执行目标的依赖。SwiftPM 本来就会为
@@ -206,7 +220,9 @@ let package = Package(
                 // `TableImportStart` / `ServerObjectSection` —— 传递依赖不导出名字，这里显式声明。
                 "DoyahMetadataCore",
                 // 笔记族已出宿主：探针按源树 / 状态读，跨 target 的名字要显式声明。
-                "DoyahNotesFeatureCore"
+                "DoyahNotesFeatureCore",
+                // Agent 族已出宿主：同理（探针按源树 / 状态读的那几格）。
+                "DoyahAgentCore"
             ],
             path: "TestsUISnapshot"
         ),

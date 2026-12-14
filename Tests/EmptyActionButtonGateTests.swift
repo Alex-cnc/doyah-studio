@@ -73,6 +73,25 @@ final class EmptyActionButtonGateTests: XCTestCase {
             "Plugins/Workspace/Sources/WorkspaceFeature+Palette.swift",
             "Plugins/Workspace/Sources/WorkspaceFeature+Transactions.swift",
             "Plugins/Workspace/Sources/WorkspaceFeature+SQLTasks.swift",
+            // Agent 族已搬进独立 target：空守卫跟着文件走 —— 不进来就成「台账陈旧」。
+            "Plugins/Agent/Sources/AgentFallbackCommandRunner.swift",
+            "Plugins/Agent/Sources/AgentFeature+Approval.swift",
+            "Plugins/Agent/Sources/AgentFeature+Audit.swift",
+            "Plugins/Agent/Sources/AgentFeature+Chat.swift",
+            "Plugins/Agent/Sources/AgentFeature+Host.swift",
+            "Plugins/Agent/Sources/AgentFeature+IM.swift",
+            "Plugins/Agent/Sources/AgentFeature+Inbound.swift",
+            "Plugins/Agent/Sources/AgentFeature+Model.swift",
+            "Plugins/Agent/Sources/AgentFeature+Outbound.swift",
+            "Plugins/Agent/Sources/AgentFeatureTypes.swift",
+            "Plugins/Agent/Sources/AgentFeature+Profiles.swift",
+            "Plugins/Agent/Sources/AgentFeature+Quota.swift",
+            "Plugins/Agent/Sources/AgentFeature+Schedules.swift",
+            "Plugins/Agent/Sources/AgentFeature+StateHelpers.swift",
+            "Plugins/Agent/Sources/AgentFeature.swift",
+            "Plugins/Agent/Sources/AgentIMSelfCheckLive.swift",
+            "Plugins/Agent/Sources/AgentQueryExecutorBridge.swift",
+            "Plugins/Agent/Sources/MCPStdioTransport.swift",
         ]
         static var stateFiles: [String] { [stateFile] + featureStateFiles }
         static let viewDirs = ["App/Views", "Plugins/Notes/Views"]

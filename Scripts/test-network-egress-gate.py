@@ -41,6 +41,10 @@ TREE_FILES = [
     # 2026-12-14：装配缝的第 2 个文件（分层 `ec966a31` 把 Agent 族的注入点搬进族文件）——
     # 台账里有它 ⇒ 副本必须带上，否则「干净副本」按「面内文件磁盘上不存在」假红。
     "App/Features/Agent/AppState+Agent.swift",
+    # 2026-12-14：Agent 族出 target（`DoyahAgentCore`）后，同一批 transport 注入点随族落进
+    # 插件这两份 —— 台账登记了它们，夹具也要带上（否则干净副本按「面内文件不存在」假红）。
+    "Plugins/Agent/Sources/AgentFeature+Chat.swift",
+    "Plugins/Agent/Sources/AgentFeature+Model.swift",
     "App/Auth/AccountFlowModel.swift",
     # 只在**文档注释**里提到 URLSession 的文件（判据 3 的 grep 会数到它，但门禁判红集不含它）：
     # 带上它，才能证明「注释提及 ≠ 出现」这一条真的生效（组长第 371 轮 ④）。

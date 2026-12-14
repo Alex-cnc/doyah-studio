@@ -68,7 +68,27 @@ enum StateSourceScope {
         "Plugins/Workspace/Sources/WorkspaceFeature+Palette.swift",
         "Plugins/Workspace/Sources/WorkspaceFeature+Transactions.swift",
         "Plugins/Workspace/Sources/WorkspaceFeature+SQLTasks.swift",
-        "Plugins/Workspace/Sources/WorkspaceFeatureTypes.swift"
+        "Plugins/Workspace/Sources/WorkspaceFeatureTypes.swift",
+        // Agent 族已搬进独立 target（`DoyahAgentCore`，最后一族）：同理 —— 探针按源树读的审批 /
+        // IM / MCP / 配额 / 调度 / 撤回这些接线；不放进来会对着搬空的宿主**静默判绿**。
+        "Plugins/Agent/Sources/AgentFallbackCommandRunner.swift",
+        "Plugins/Agent/Sources/AgentFeature+Approval.swift",
+        "Plugins/Agent/Sources/AgentFeature+Audit.swift",
+        "Plugins/Agent/Sources/AgentFeature+Chat.swift",
+        "Plugins/Agent/Sources/AgentFeature+Host.swift",
+        "Plugins/Agent/Sources/AgentFeature+IM.swift",
+        "Plugins/Agent/Sources/AgentFeature+Inbound.swift",
+        "Plugins/Agent/Sources/AgentFeature+Model.swift",
+        "Plugins/Agent/Sources/AgentFeature+Outbound.swift",
+        "Plugins/Agent/Sources/AgentFeatureTypes.swift",
+        "Plugins/Agent/Sources/AgentFeature+Profiles.swift",
+        "Plugins/Agent/Sources/AgentFeature+Quota.swift",
+        "Plugins/Agent/Sources/AgentFeature+Schedules.swift",
+        "Plugins/Agent/Sources/AgentFeature+StateHelpers.swift",
+        "Plugins/Agent/Sources/AgentFeature.swift",
+        "Plugins/Agent/Sources/AgentIMSelfCheckLive.swift",
+        "Plugins/Agent/Sources/AgentQueryExecutorBridge.swift",
+        "Plugins/Agent/Sources/MCPStdioTransport.swift"
     ]
 
     /// 仓根（`Tests/` 的上一级）。

@@ -230,7 +230,7 @@ final class AgentMemoryDeskTests: XCTestCase {
         let root = repoRoot()
         let appState = try StateSourceScope.text()
 
-        let loop = try block("func makeAgentChatLoop", in: appState)
+        let loop = try block("public func makeAgentChatLoop", in: appState)
         XCTAssertTrue(loop.contains("rememberAgentMemoryFromPrompt(prompt, workspacePath: workspacePath)"),
                       "对话入口必须接写入 —— 否则写入又回到「除测试零调用点」")
         XCTAssertFalse(loop.contains("guard case .ready") &&
@@ -238,7 +238,7 @@ final class AgentMemoryDeskTests: XCTestCase {
                        loop.range(of: "guard case .ready")!.lowerBound,
                        "「记住」是人的指令，要排在端点判定之前")
 
-        let delete = try block("func deleteAgentMemory", in: appState)
+        let delete = try block("public func deleteAgentMemory", in: appState)
         XCTAssertTrue(delete.contains("desk.delete(id: id)"), "面板删除要落到工作面（真删）")
         XCTAssertTrue(delete.contains("refreshAgentMemory()"), "删完必须重读，屏幕上的那一行才跟着消失")
 
@@ -272,7 +272,9 @@ final class AgentMemoryDeskTests: XCTestCase {
                           userInfo: [NSLocalizedDescriptionKey: "找不到 \\(signature)"])
         }
         let rest = source[start.upperBound...]
-        if let end = rest.range(of: "\n    func ") {
+        // 族搬进独立 target 之后，插件里的函数是 `public func` —— 两种缩进 4 空格的签名都认。
+        let stops = ["\n    func ", "\n    public func "].compactMap { rest.range(of: $0) }
+        if let end = stops.min(by: { $0.lowerBound < $1.lowerBound }) {
             return String(rest[..<end.lowerBound])
         }
         return String(rest)

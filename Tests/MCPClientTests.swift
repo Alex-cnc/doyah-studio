@@ -1,5 +1,6 @@
 import XCTest
 @testable import DoyahCore
+import DoyahAgentCore
 @testable import DoyahStudioApp
 
 /// `FR-AI-21`（MCP client · 用户自配 server 面）的机械判据 —— 照 SRS 七条验收要点逐条落。

@@ -15,7 +15,7 @@ import DoyahCore
 /// · 改名 / 补参数 —— 谁也不做（需求 ①：原样透传）。
 ///
 /// 本件只做：把**已经决定要起**的 argv 起起来，按行收发，然后把「起不来 / 断了 / 超时」如实带回去。
-final class MCPStdioTransport: MCPClientTransport {
+public final class MCPStdioTransport: MCPClientTransport {
 
     private let plan: MCPStdioPlan
     private var process: Process?
@@ -28,11 +28,11 @@ final class MCPStdioTransport: MCPClientTransport {
     /// 子进程 stderr 的最后一段（连不上 / 崩了时把它带进原因里 —— 用户的"为什么"就在这里）。
     private var stderrText = ""
 
-    init(plan: MCPStdioPlan) {
+    public init(plan: MCPStdioPlan) {
         self.plan = plan
     }
 
-    func open() -> MCPTransportFailure? {
+    public func open() -> MCPTransportFailure? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: plan.executable)
         process.arguments = plan.arguments
@@ -95,7 +95,7 @@ final class MCPStdioTransport: MCPClientTransport {
         return nil
     }
 
-    func send(_ line: String) -> MCPTransportFailure? {
+    public func send(_ line: String) -> MCPTransportFailure? {
         guard let writeHandle else { return .writeFailed("noProcess") }
         var payload = Data(line.utf8)
         payload.append(0x0A)
@@ -107,7 +107,7 @@ final class MCPStdioTransport: MCPClientTransport {
         }
     }
 
-    func receive() -> Result<String, MCPTransportFailure> {
+    public func receive() -> Result<String, MCPTransportFailure> {
         condition.lock()
         defer { condition.unlock() }
         let deadline = Date().addingTimeInterval(plan.timeoutSeconds)
@@ -130,7 +130,7 @@ final class MCPStdioTransport: MCPClientTransport {
         }
     }
 
-    func close() {
+    public func close() {
         try? writeHandle?.close()
         process?.terminate()
         process = nil

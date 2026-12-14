@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 import DoyahCore
+import DoyahAgentCore
 
 /// 对话页签的状态壳（`FR-AI-25`）。
 ///
@@ -195,11 +196,9 @@ final class AgentChatModel: ObservableObject, AgentLoopObserver {
     ///
     /// 为什么要单开一条继电器：进度播报器只在 **IM 发起**的轮次里存在；
     /// 桌面发起的一轮一旦停在审批上，手机那头什么都收不到 —— 人不在电脑前就只能干等。
-    struct IMApprovalNotice: Equatable, Sendable {
-        public let code: String
-        public let tool: String
-        public let cardID: UUID
-    }
+    /// 形状随 Agent 族搬进 `DoyahAgentCore`（`AgentFeature.AgentIMApprovalNotice`，原来嵌在
+    /// AppState 那一侧能看见的口径）—— 这里只留名字对齐；宿主读法 `AgentChatModel.IMApprovalNotice` 仍成立。
+    typealias IMApprovalNotice = AgentFeature.AgentIMApprovalNotice
 
     /// 宿主接线（`AppState.pushAgentIMApprovalRequest`）：发不发得出、发到哪条聊天，都由宿主判。
     var imApprovalRelay: ((IMApprovalNotice) -> Void)?
@@ -1536,16 +1535,10 @@ final class AgentChatModel: ObservableObject, AgentLoopObserver {
     /// 撤销的结局。用结果类型而不是 `Bool`：撤销失败有两种**处置不同**的原因
     /// （`drifted` = 文件被又改过 ⇒ 人要先看清正文；`failed` = 写盘出错 ⇒ 可以原样重试），
     /// 一个 `false` 会把这两件事压成同一句「撤不了」。
-    enum UndoResult: Equatable {
-        case success
-        case failure(String)
-    }
+    typealias UndoResult = AgentUndoResult
 
     /// 兑现一次的结局（`FR-AI-31` ①）：成功 / 失败（**机器码**，人话在界面翻）。
-    enum ApplyResult: Equatable {
-        case success
-        case failure(String)
-    }
+    typealias ApplyResult = AgentApplyResult
 
     func toggle(_ cardID: UUID) {
         state.toggleExpanded(cardID: cardID)

@@ -187,7 +187,7 @@ final class AgentSessionDurabilityTests: XCTestCase {
     /// 循环的审计口必须走 `AppState` 那一处取用点；全 App 不许再出现 `AgentAuditLog.shared`。
     func testChatLoopUsesTheSingleAuditAccessor() throws {
         let app = try StateSourceScope.text()
-        let loopBody = try block("func makeAgentChatLoop", in: app)
+        let loopBody = try block("public func makeAgentChatLoop", in: app)
         XCTAssertTrue(loopBody.contains("audit: agentAuditLog"),
                       "循环的审计口要走本类唯一取用点（override ?? shared）")
         XCTAssertFalse(loopBody.contains("audit: AgentAuditLog.shared"),
@@ -216,7 +216,7 @@ final class AgentSessionDurabilityTests: XCTestCase {
     /// 长上下文的两条接线（压缩 / 检查点）都在同一个装配点上，且检查点按「哪一轮提问」分账。
     func testCompressionAndCheckpointAreWiredOnTheSameChatLoop() throws {
         let app = try StateSourceScope.text()
-        let loopBody = try block("func makeAgentChatLoop", in: app)
+        let loopBody = try block("public func makeAgentChatLoop", in: app)
         for needle in ["compressionBudget: AgentContextCompressionBudget()",
                        "checkpointStore: AgentCheckpointStore(directory: AgentCheckpointStore.defaultDirectory)",
                        "quotaLedger: agentQuotaLedgerForNextCall()"] {
@@ -247,7 +247,11 @@ final class AgentSessionDurabilityTests: XCTestCase {
                           userInfo: [NSLocalizedDescriptionKey: "找不到 \(signature)"])
         }
         let rest = source[start.upperBound...]
-        if let end = rest.range(of: "\n    func ") { return String(rest[..<end.lowerBound]) }
+        // 族搬进独立 target 之后，插件里的函数是 `public func` —— 两种缩进 4 空格的签名都认。
+        let stops = ["\n    func ", "\n    public func "].compactMap { rest.range(of: $0) }
+        if let end = stops.min(by: { $0.lowerBound < $1.lowerBound }) {
+            return String(rest[..<end.lowerBound])
+        }
         return String(rest)
     }
 

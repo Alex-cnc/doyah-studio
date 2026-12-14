@@ -1,5 +1,6 @@
 import XCTest
 @testable import DoyahCore
+import DoyahAgentCore
 @testable import DoyahStudioApp
 
 /// `FR-AGT-LINK-EXT-001` / `-002` 的**真对端**判据：拿一个**第三方** MCP server（真进程、不是本仓写的

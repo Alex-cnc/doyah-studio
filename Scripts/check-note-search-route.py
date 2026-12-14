@@ -330,7 +330,7 @@ def function_body(text: str, name: str, access: str = "") -> str | None:
 # Plugins/Export/Sources / Plugins/Metadata/Sources / Plugins/Query/Sources /
 # Plugins/NotesFeature/Sources / Plugins/Workspace/Sources）。
 # 2026-12-14：Retro 三格随产品退场删除，实测 17 → 14，按下限跟版。
-PRODUCTION_FACE_FLOOR = 14   # 2026-12-14 实测 14 个生产 root（Retro 退场后）
+PRODUCTION_FACE_FLOOR = 15   # 2026-12-14 实测 15 个生产 root（Agent 族出 target 后）
 
 # 登记的面外根（含 `.swift` 但不是生产 target 源码目录）：逐条给理由。登记根不存在 /
 # 理由为空 / 其实是生产目录 ⇒ 判红（死登记不许留）。列在这里的根**也进判定面**。
