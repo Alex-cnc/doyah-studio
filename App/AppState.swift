@@ -7,6 +7,7 @@ import DoyahPlatform
 import DoyahConnectionCore
 import DoyahTodoCore
 import DoyahExportCore
+import DoyahMetadataCore
 
 /// **笔记编辑器的模式**（片 `N2-3a`「单击预览」· 人类主人令 `T-20261007-004` 第三节第 3 条）。
 ///
@@ -203,29 +204,10 @@ struct ForeignKeyJumpRequest: Identifiable {
     var column: String
 }
 
-/// 一次导入请求（FR-IO-03）：界面选好的映射、数据与写入通道。
-///
-/// 全部是纯值：它要跨到 `Task` 里执行，也需要在"安全检查 → 二次确认 → 真执行"
-/// 之间保持同一份内容（否则用户确认的是 A、执行的是 B）。
-struct TableImportRequest {
-    var table: String
-    var schema: String?
-    var plan: TableImport.Plan
-    var rows: [[String?]]
-    var mode: ImportWriteMode
-    /// 已确认过（`needsConfirmation` 走过一次）时为 true，避免重复弹窗。
-    var bypassingSafetyCheck: Bool
-}
-
-/// `startTableImport` 的结论：起了 / 需要确认 / 被拒。
-///
-/// 把三种结果显式分开，是为了让界面**永远不会**在"被拒"之后还去执行 ——
-/// 只返回 `Bool` 时，"false 到底是需要确认还是被拒"就得靠调用方猜。
-enum TableImportStart {
-    case started
-    case needsConfirmation(ExecutionSafety.Decision)
-    case refused(String)
-}
+/// 一次导入请求（FR-IO-03）与 `startTableImport` 的结论（`TableImportRequest` / `TableImportStart`）
+/// **已经搬进 `DoyahMetadataCore`**（`Plugins/Metadata/Sources/MetadataImportTypes.swift`）——
+/// 导入的实现与它的入参现在住在同一个 target 里。视图与探针按同一个名字构造，调用点一字未改
+/// （`App` 侧多一条 `import DoyahMetadataCore`）。
 
 
 
@@ -241,10 +223,17 @@ final class AppState: ObservableObject {
     /// **导入导出族**（`DoyahExportCore`）：9 个状态与 16 个操作都在插件里，宿主只留一个引用
     /// + 一组转发（`App/Features/Export/AppState+Export.swift`，下一批删）。
     let exportFeature = ExportFeature()
+    /// **元数据族**（`DoyahMetadataCore`）：14 个状态与 42 个操作都在插件里，宿主只留一个引用
+    /// + 一组转发（`App/Features/Metadata/AppState+Metadata.swift`，下一批删）。
+    ///
+    /// 这一族原先**一个 `@Published` 都没有** —— 状态散在宿主类体五处（对象树刷新令牌 / 外键缓存 /
+    /// 数据任务执行历史 / 导入四格 / 页签脏标记）。搬完之后「元数据这一族有哪些状态」一眼可见。
+    let metadataFeature = MetadataFeature()
     /// 插件的 `objectWillChange` 要转发给宿主：视图观察的是 `AppState`，不转发则状态变了界面不刷新。
     var todosForwarding: AnyCancellable?
     var connectionForwarding: AnyCancellable?
     var exportForwarding: AnyCancellable?
+    var metadataForwarding: AnyCancellable?
 
     /// 侧边栏里**被折叠**的连接分组（FR-CONN-15）。
     ///
@@ -266,7 +255,9 @@ final class AppState: ObservableObject {
 
 
     /// 对象树刷新令牌：新建数据库等操作后自增，驱动的视图重新加载根节点。
-    @Published var metadataRevision = 0
+    ///
+    /// **已经搬进 `DoyahMetadataCore.MetadataFeature`**（`Plugins/Metadata/Sources`）——
+    /// 宿主只留转发（`App/Features/Metadata/AppState+Metadata.swift`）。
 
     /// 「同一次刷新只许有一次在途」（队列 `L-96`）—— 根节点刷新的闸门。
     ///
@@ -827,7 +818,7 @@ final class AppState: ObservableObject {
     /// 没有 key = **还没读到**（界面据此不露入口），有 key 但是空集 = 读到了、这张表没有外键。
     @Published internal(set) var foreignKeyColumns: [String: Set<String>] = [:]
     /// 正在读的表（避免同一张表被几次刷新同时查询）。
-    var loadingForeignKeyTables: Set<String> = []
+    /// **已搬进 `MetadataFeature`（`DoyahMetadataCore`）**，宿主只留转发。
     @Published var pendingForeignKeyJump: ForeignKeyJumpRequest?
 
     /// 活动栏当前选中的视图（FR-EDIT-32）。未知值回退到数据库视图，界面永远起得来。
@@ -915,12 +906,7 @@ final class AppState: ObservableObject {
     /// 而且已经漂了：界面这份把 `.unreadable` 的**原因丢掉了**（只显示「读不出来」，
     /// 不显示为什么），Core 那份（日志 / CLI）却说了原因。现在 Core 那份收 `language:`
     /// （语言由调用方给定），界面直接用它 —— **一句话只有一个出处**。
-    var licenseSummary: String {
-        LicenseLoader.summary(
-            for: licenseLoad,
-            language: LocalizationManager.shared.effectiveLanguage
-        )
-    }
+    var licenseSummary: String { metadataFeature.licenseSummary }
 
     // MARK: 设备配额与设备管理（FR-STD-ALL-LIC-005）
 
@@ -1073,7 +1059,7 @@ final class AppState: ObservableObject {
     /// 已保存的数据任务定义（`data-tasks.json`）。
     @Published var dataTasks: [DataTaskDefinition] = []
     /// 执行历史（`task-runs.jsonl`，追加式；状态 / 行数 / 耗时 / 消息都在记录里）。
-    @Published var dataTaskRuns: [TaskRunRecord] = []
+    /// **已搬进 `MetadataFeature`**（数据任务执行历史归元数据族），宿主只留转发。
     /// 每个任务当前的调度判定（App 侧 tick 更新，界面直接展示）。
     @Published var dataTaskDecisions: [UUID: ScheduleDecision] = [:]
     /// 已授权目录（`directory-bookmarks.json`），可在多个任务间复用（FR-AI-08）。
@@ -1083,9 +1069,8 @@ final class AppState: ObservableObject {
     /// 面板内的一行提示（保存成功 / 已提交审批 / 产物已导出…）。
     @Published var dataTaskMessage: String?
     /// 面板内的错误（读取 / 保存 / 导出 / 执行失败）。
-    @Published var dataTaskError: String?
+    /// **已搬进 `MetadataFeature`**，宿主只留转发。
 
-    let dataTaskStore = DataTaskStore.shared
     let directoryBookmarkStore = DirectoryBookmarkStore.shared
     /// 目录选择器：Core 只定义 `DirectoryPicker` 协议，真实实现用 `NSOpenPanel`（FR-AI-08）。
     let dataTaskDirectoryPicker: any DirectoryPicker = OpenPanelDirectoryPicker()
@@ -1212,7 +1197,7 @@ final class AppState: ObservableObject {
     /// 已尝试过的计划时刻：**同一个时间点不会被反复补跑**（错过窗口默认不自动补跑的落地）。
     var dataTaskLastAttempts: [UUID: Date] = [:]
     /// 上次成功执行时刻（调度器判重依据；从执行历史重建，不额外落盘）。
-    var dataTaskLastSuccessfulRuns: [UUID: Date] = [:]
+    /// **已搬进 `MetadataFeature`**（`DoyahMetadataCore`），宿主只留转发。
 
     /// 调度宽限：计划时间过去不超过 5 分钟算「到点」按计划执行；
     /// 超过 5 分钟的算「错过」——**只提示、不自动补跑**（客户端可能整天没打开，
@@ -1348,15 +1333,7 @@ final class AppState: ObservableObject {
     /// **生产标签会强制高危确认**（FR-CONN-16 与 FR-EXEC-16 的联动）：
     /// 用户把 Safe Mode 总开关关掉也照样提示 —— 总开关的语义是"别烦我"，
     /// 但生产库上误删的代价与该诉求不对称。
-    var executionSafetyPolicy: ExecutionSafetyPolicy {
-        ExecutionSafetyPolicy.policy(
-            for: selectedConnection?.appearance ?? ConnectionAppearance(),
-            isEnabled: isSafeModeEnabled,
-            confirmAllWrites: isConfirmAllWritesEnabled,
-            // 只读是连接的属性，不受 Safe Mode 开关影响（见 `ExecutionSafetyPolicy.isReadOnly`）
-            isReadOnly: selectedConnection?.isReadOnly ?? false
-        )
-    }
+    var executionSafetyPolicy: ExecutionSafetyPolicy { metadataFeature.executionSafetyPolicy }
 
     /// 用户点了「仍然执行」。
     ///
@@ -1518,6 +1495,11 @@ final class AppState: ObservableObject {
         // 「历史」，而 `ui.activityBarItem` 存的是工作区段 —— 那种组合下这一枚画不出来，
         // 面板会停在一个「选着但不显示」的页签上。判定与换段同一条（`syncLowerPaneTabWithSegment`）。
         syncLowerPaneTabWithSegment()
+        // 元数据插件先在**启动日志之前**挂宿主：`licenseSummary` 那一句已经从宿主搬进插件
+        // （`MetadataFeature.licenseSummary` 读 `licenseLoad` + 界面语言），下一行 StartupLog
+        // 就要读它 —— 挂晚了会往启动日志里写一句空串。
+        metadataFeature.host = self
+        metadataFeature.textProvider = textResolver
         // 启动时把"这一档能看到什么"记一行。理由很实际：用户来问「我的工作区 / 数据库不见了」
         // 时，看一眼 `startup.log` 就知道是哪一档、为什么（不用让他把许可证文件翻出来）。
         // 只记档位与来源，不记许可证内容。
@@ -1560,6 +1542,11 @@ final class AppState: ObservableObject {
         // 导入导出插件同理：不转发 ⇒ 备份日志 / 外发读数 / 合成数据错误变了，界面不刷新
         // （比编译错难查得多 —— 编译过、界面就是不动）。
         exportForwarding = exportFeature.objectWillChange.sink { [weak self] in
+            self?.objectWillChange.send()
+        }
+        // 元数据插件同理：不转发 ⇒ 对象树刷新令牌 / 导入进度 / 导出小结 / 页签脏标记变了，
+        // 界面一个都不刷新。宿主侧那 14 个成员全是转发（计算属性），变化只可能来自插件这一份。
+        metadataForwarding = metadataFeature.objectWillChange.sink { [weak self] in
             self?.objectWillChange.send()
         }
     }
@@ -1829,28 +1816,14 @@ final class AppState: ObservableObject {
         return last ?? QueryResult()
     }
 
-    /// 整表 / 整库导出的小结（sheet 的数据源）。
+    /// 整表 / 整库导出的小结（sheet 的数据源）与「空表」结局：**两个类型都随元数据族搬进了
+    /// `DoyahMetadataCore`**（`Plugins/Metadata/Sources/MetadataTypes.swift` / `MetadataValueTypes.swift`），
+    /// 状态本身由 `MetadataFeature` 持有。
     ///
-    /// 为什么要有它：验收要点 ④ 要求「完成后报告行数与文件路径」，而对象树上的动作**没有页签**
-    /// （`reportTabStatus` 得给 tabID，全局 `statusMessage` 的下读方又是页签的 outputLog）
-    /// ⇒ 这条路线的成果原来无处可看。小结单独成一块面板，整库导出（下一批）复用同一个。
-    struct TableExportSummary: Identifiable, Equatable {
-        enum Phase: Equatable { case running, done, failed }
-        let id = UUID()
-        var title: String
-        var phase: Phase
-        var text: String
-    }
-
-    @Published var tableExportSummary: TableExportSummary?
-
-    /// 整表 / 整库导出的空表结局：一页都取不到 ⇒ 连列定义都没有，生成不了只有表头的文件。
-    ///
-    /// 单独一个错误类型（而不是抛一句裸字符串）是为了让整库那条路能把它**按表**记进账：
-    /// 一张空表不该让整批停下，也不该被报成「导出成功」。
-    struct TableExportEmptyTable: LocalizedError {
-        var errorDescription: String? { L(.tableExportEmpty) }
-    }
+    /// 这里留的是**别名**：视图与探针那句 `AppState.TableExportSummary` 一个字都不用改 ——
+    /// 改名不是这一批的活（搬 = 只搬）。
+    typealias TableExportSummary = DoyahMetadataCore.TableExportSummary
+    typealias TableExportEmptyTable = DoyahMetadataCore.TableExportEmptyTable
 
 
 
@@ -3881,19 +3854,9 @@ final class AppState: ObservableObject {
     @Published internal(set) var importProgress: Double = 0
     /// 逐批日志（与备份 / 恢复面板同一做法：用户要能看到"跑到第几批、写了几行"）。
     @Published internal(set) var importLog: [String] = []
-    @Published var importError: String?
-    @Published var importMessage: String?
-    var importTask: Task<Void, Never>?
-
-    /// 导入往哪儿写（探针缝）：为 `nil` 时按连接真连（生产）；探针放进一个假 `DatabaseService`
-    /// 之后，`startTableImport` 走的仍是生产那条路 —— 安全检查 → 通道选择 → `SET search_path` →
-    /// COPY 负载 / 分批 INSERT → 进度与日志 —— 只有「数据落到哪」换成了假的。
-    ///
-    /// 为什么开这一处：`FR-STD-DB-IO-006` / `-007` 的台账备注是「界面点击待人工点验」，
-    /// 而「点执行之后到底发了哪些语句、负载里每个值有没有串列、NULL 与空串分不分得开」
-    /// 完全可以由探针从**假服务收到的字节**上判（`performTableImport` 原先把服务从私有
-    /// `ensureService` 里取，注不进去）。
-    var importServiceOverride: (any DatabaseService)?
+    /// 导入的错误 / 提示 / 句柄 / 探针缝（`importError` / `importMessage` / `importTask` /
+    /// `importServiceOverride`）**已经搬进 `MetadataFeature`**（`DoyahMetadataCore`），宿主只留转发。
+    /// 进度（`importProgress`）与逐批日志（`importLog`）仍归宿主 —— 面板与页签日志读的都是这一份。
 
 
 
@@ -4408,7 +4371,7 @@ final class AppState: ObservableObject {
     var watcherLogAt: Date?
     var watcherLogBatches = 0
     /// **磁盘已变、但页签里有未保存改动**的那些页签 —— 界面据此让人决定是否以磁盘为准（**不许悄悄覆盖**）。
-    @Published var diskChangedTabIDs: Set<UUID> = []
+    /// **已搬进 `MetadataFeature`**（`DoyahMetadataCore`），宿主只留转发。
 
 
     /// 监听是不是真的在跑（判据与「监听没起」这类故障的读数口）。

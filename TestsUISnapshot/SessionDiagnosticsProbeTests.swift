@@ -2,6 +2,7 @@ import AppKit
 import XCTest
 
 import DoyahCore
+import DoyahMetadataCore
 @testable import DoyahStudioApp
 
 /// 会话面（`FR-STD-DB-SESS-002` · `-003` · `-004`）与诊断面（`FR-STD-DB-DIAG-003` · `-004`）的

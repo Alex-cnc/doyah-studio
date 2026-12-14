@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import DoyahCore
+import DoyahMetadataCore
 
 /// 「导入数据」面板（FR-IO-03 的整套界面）。
 ///

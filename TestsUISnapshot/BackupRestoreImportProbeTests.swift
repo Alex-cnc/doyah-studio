@@ -2,6 +2,7 @@ import AppKit
 import XCTest
 
 import DoyahCore
+import DoyahMetadataCore
 @testable import DoyahStudioApp
 
 /// 「备份 / 恢复 / 导入」三条**界面链**的 App 侧探针（`FR-STD-DB-IO-003` · `-004` · `-006` · `-007`）

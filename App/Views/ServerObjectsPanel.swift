@@ -1,22 +1,6 @@
 import DoyahCore
+import DoyahMetadataCore
 import SwiftUI
-
-/// 一类服务器级对象在界面上的形态：**要么有对象，要么有一句可读的「不支持 / 近似」说明**。
-///
-/// 为什么不是直接给 `[ServerObject]`：空数组会被读成「这一类恰好一个都没有」，
-/// 而 GBase 的表空间是「根本没有这个概念」—— 两者在界面上必须长得不一样
-/// （需求原话：GBase 要显式说「该方言不支持」，不能给空列表）。
-struct ServerObjectSection: Identifiable, Equatable {
-    let kind: ServerObjectKind
-    var objects: [ServerObject] = []
-    /// 该方言不支持这一类对象时的可读理由（来自 Core 的方言能力开口）。
-    var unsupportedReason: String?
-    /// 「有近似物但不是一回事」时的说明（例如 GBase 用 `information_schema.PLUGINS` 近似扩展）。
-    var approximationNote: String?
-
-    var id: String { kind.rawValue }
-    var isSupported: Bool { unsupportedReason == nil }
-}
 
 /// 「服务器级对象」面板（FR-SESS-03）：角色 / 表空间 / 扩展的浏览与增删改。
 ///

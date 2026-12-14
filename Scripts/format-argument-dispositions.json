@@ -746,6 +746,12 @@
       "kind": "text",
       "maxSites": 1,
       "reason": "隧道失败句的隧道名（`SSHTunnelConfig.displayName`，String）。2026-12-13 连接族搬进 `DoyahConnectionCore` 后这句话由宿主 `reportTunnelFailure(tunnel:error:)` 拼，实参形状是裸标识符 `tunnel`，类型明确（String），所以按 text 登记而不是 unverified。"
+    },
+    {
+      "shape": "host?.errorText(for: error) ?? e",
+      "kind": "text",
+      "maxSites": 1,
+      "reason": "2026-12-14 元数据族搬进 `DoyahMetadataCore`：`reloadDataTaskRuns` 的 catch 分支改读宿主 seam（插件里不许 import `ErrorPresenter`，那是平台层）。同一句话的等价形状在 Export/Connection 插件里已在面内，这里按新形状登记，`unknownBudget` 保持 128 不动。"
     }
   ],
   "exceptions": []

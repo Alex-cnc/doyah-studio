@@ -47,6 +47,12 @@ final class EmptyActionButtonGateTests: XCTestCase {
             // 导入导出族（9 状态 / 16 操作）同样已搬走 —— 它的空守卫（导出外发日志那一处）
             // 现在长在操作那个文件里，不进来就成了一条「台账陈旧」。
             "Plugins/Export/Sources/ExportFeature+Operations.swift",
+            // 元数据族（14 状态 / 大半个族）已搬进独立 target：它的空守卫（导入预览那一处）
+            // 现在长在插件里，不进来就成「台账陈旧」。
+            "Plugins/Metadata/Sources/MetadataFeature.swift",
+            "Plugins/Metadata/Sources/MetadataFeature+Database.swift",
+            "Plugins/Metadata/Sources/MetadataFeature+Tables.swift",
+            "Plugins/Metadata/Sources/MetadataFeature+Import.swift",
         ]
         static var stateFiles: [String] { [stateFile] + featureStateFiles }
         static let viewDirs = ["App/Views", "Plugins/Notes/Views"]

@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 
 import DoyahCore
+import DoyahMetadataCore
 @testable import DoyahStudioApp
 
 /// **界面快照 · 第二批：侧栏与面板的空态**（队列 L-11）。

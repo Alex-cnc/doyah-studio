@@ -33,7 +33,17 @@ enum StateSourceScope {
         // 回执与导出这几条判据读的都是源树，不把插件源码放进来就会对着搬空后的宿主文件**静默判绿**。
         "Plugins/Export/Sources/ExportFeature.swift",
         "Plugins/Export/Sources/ExportFeature+Operations.swift",
-        "Plugins/Export/Sources/ExportTab.swift"
+        "Plugins/Export/Sources/ExportTab.swift",
+        // 元数据族已搬进独立 target（`DoyahMetadataCore`）：同理 —— 导入的取服务缝（`importServiceOverride`）、
+        // 表导出小结、数据任务错误、外部键边、许可证摘要这些判据读的都是源树；不放进来就会
+        // 对着搬空后的宿主文件**静默判绿**。
+        "Plugins/Metadata/Sources/MetadataFeature.swift",
+        "Plugins/Metadata/Sources/MetadataFeature+Database.swift",
+        "Plugins/Metadata/Sources/MetadataFeature+Tables.swift",
+        "Plugins/Metadata/Sources/MetadataFeature+Import.swift",
+        "Plugins/Metadata/Sources/MetadataTypes.swift",
+        "Plugins/Metadata/Sources/MetadataImportTypes.swift",
+        "Plugins/Metadata/Sources/MetadataValueTypes.swift"
     ]
 
     /// 仓根（`Tests/` 的上一级）。

@@ -19,7 +19,9 @@ final class TreeActionProvenanceConventionTests: XCTestCase {
     func testTreeBrowseActionCarriesSourceTable() throws {
         let text = try StateSourceScope.text()
 
-        guard let function = text.range(of: "func performTreeAction(") else {
+        // 锚点用插件里的**完整实现**（`public func`）：分层后宿主只剩一行转发，
+        // 旧锚点 `func performTreeAction(` 会先命中那行转发壳，8000 字符窗口里自然找不到 SQL 生成段。
+        guard let function = text.range(of: "public func performTreeAction(") else {
             return XCTFail("找不到 `performTreeAction` —— 判据锚点变了，请更新这条判据而不是删掉它")
         }
         let body = String(text[function.lowerBound...].prefix(8000))

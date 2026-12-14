@@ -82,6 +82,14 @@ let package = Package(
             dependencies: ["DoyahCore", "DoyahPlatform"],
             path: "Plugins/Export/Sources"
         ),
+        // 元数据族（第五批真分层）：对象树 / 表结构 / 导入 / 数据任务执行历史 / 整表整库导出 /
+        // 页签从磁盘重载，状态与操作都在插件里，宿主只留引用 + 一组转发 + 一个 `MetadataHost`。
+        // 这一族**原先一个 `@Published` 都没有**（状态散在宿主类体五处），搬完之后状态归属一眼可见。
+        .target(
+            name: "DoyahMetadataCore",
+            dependencies: ["DoyahCore"],
+            path: "Plugins/Metadata/Sources"
+        ),
         .executableTarget(
             name: "DoyahCLI",
             // 为什么 CLI 也要平台模块：`agent im` 的 Secret 必须写进**和 App 同一条**
@@ -111,6 +119,8 @@ let package = Package(
                 "DoyahTodoCore",
                 // 导入导出族插件（第四批真分层）：备份 / 导出 / 回执的状态与操作都在插件里。
                 "DoyahExportCore",
+                // 元数据族插件（第五批真分层）：对象树 / 表结构 / 导入 / 整表整库导出的状态与操作都在插件里。
+                "DoyahMetadataCore",
                 // 周报阅读器（片 `M7-HOST`，装配面自 2026-11-03 起）：同一包内的 target，
                 // 不再是跨包 product ⇒ 模块名 `DoyahRetroUI` 不变，外部 import 一个字不用改。
                 "DoyahRetroUI"
@@ -134,6 +144,8 @@ let package = Package(
                 "DoyahTodoCore",
                 // 导出族已出宿主：同理，判据直接构造 `ExportFeature`（假宿主 + 真状态）。
                 "DoyahExportCore",
+                // 元数据族已出宿主：同理（`MetadataFeature` 的状态与操作可单独构造与判）。
+                "DoyahMetadataCore",
                 // 账号与同步界面（片 `云F`）：本目标里那一条判据要打在**真界面模型**上
                 // （`App/Auth/AccountFlowModel.swift`），而不是在测试里另写一份规则 ——
                 // 所以这里多一条到 App 可执行目标的依赖。SwiftPM 本来就会为
@@ -158,7 +170,10 @@ let package = Package(
                 "DoyahPlatform",
                 // 宿主装配探针（片 `M7-HOST`）要**直接**读 Retro 侧的真值
                 // （`ReportListModel.fixed()` 的扫描读数，判据 ④）—— 不靠传递依赖转一手。
-                "DoyahRetroUI"
+                "DoyahRetroUI",
+                // 元数据族已出宿主：导入 / 服务端对象那几条探针要用 `TableImportRequest` /
+                // `TableImportStart` / `ServerObjectSection` —— 传递依赖不导出名字，这里显式声明。
+                "DoyahMetadataCore"
             ],
             path: "TestsUISnapshot"
         ),

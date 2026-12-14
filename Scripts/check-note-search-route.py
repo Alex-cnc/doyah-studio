@@ -319,7 +319,7 @@ def function_body(text: str, name: str) -> str | None:
 # 周报 macOS 代码随本仓走时进来的）。
 # 2026-11-10：原值 7 是 Retro 迁入前的读数，没跟版 ⇒ 自检「删掉一个生产 target ⇒ 判红」变成
 # 删到 9 个仍 ≥ 7 而判绿（面被缩小却没人喊）。按实测量到 10，任何一格消失都低于下限。
-PRODUCTION_FACE_FLOOR = 13   # 2026-12-14 实测 13 个生产 root（含连接 / 待办 / 导入导出三族出 target 后新增的两格）
+PRODUCTION_FACE_FLOOR = 14   # 2026-12-14 实测 14 个生产 root（元数据族出 target 后 `Plugins/Metadata/Sources` 再进一格）
 
 # 登记的面外根（含 `.swift` 但不是生产 target 源码目录）：逐条给理由。登记根不存在 /
 # 理由为空 / 其实是生产目录 ⇒ 判红（死登记不许留）。列在这里的根**也进判定面**。
