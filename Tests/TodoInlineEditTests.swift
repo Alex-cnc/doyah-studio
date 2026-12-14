@@ -182,8 +182,10 @@ final class TodoInlineEditTests: XCTestCase {
         XCTAssertTrue(row.contains("TodoInlinePresentation.text("), "① 五列的句子只从 Core 取")
         // ① 就地改的提交是**一次**写入：`commitTodoInlineEdit` 体内 `upsert` 只许出现一次。
         let state = try StateSourceScope.text()
+        // **取最后一份**：出 target 后同一个名字在扫描面里出现两次（宿主转发壳 + 插件实现），
+        // 判的是实现那一份的写库点数 —— 拿转发壳（体内只有一句 `todosFeature.…`）会数出 0。
         let commit = try XCTUnwrap(
-            state.range(of: "func commitTodoInlineEdit() async {"),
+            state.range(of: "func commitTodoInlineEdit() async {", options: .backwards),
             "锚点失效：`commitTodoInlineEdit` 改名了 —— 先修判据，别改断言"
         )
         let tail = state[commit.upperBound...]

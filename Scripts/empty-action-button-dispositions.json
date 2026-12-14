@@ -233,13 +233,13 @@
   },
   {
    "func": "copyReceipts",
-   "guard": "let tab = tabs.first(where: { $0.id == tabID }), !tab.receiptLog.isEmpty",
+   "guard": "let tab, !tab.receiptLog.isEmpty",
    "form": "explain",
    "reason": "执行回执的「复制全部」：没有回执时按钮仍可点，给 `receiptCopyEmpty`（一句话说清「执行一次之后这里会有一条」）—— 与外发日志那一档同一处置。「回执」页是本批（FR-STD-DB-TASK-003）新增的阅读面，藏按钮会让「为什么这里没有复制」多一次提问。"
   },
   {
    "func": "exportReceipts",
-   "guard": "let tab = tabs.first(where: { $0.id == tabID }), !tab.receiptLog.isEmpty",
+   "guard": "let tab, !tab.receiptLog.isEmpty",
    "form": "explain",
    "reason": "执行回执的「导出」：没有回执时给 `receiptExportEmpty`（同一句话），不写空文件、不弹保存面板。"
   },

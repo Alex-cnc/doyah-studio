@@ -1260,24 +1260,4 @@ extension AppState {
         reloadTab(at: index, force: true)
     }
 
-    /// 读提醒（`NoteLibrary.reminders()`：**库不存在 ⇒ 空表**，不顺手建库）。
-    ///
-    /// 一条任务上有多条提醒时取**最早建的那一条**：界面那一枚标记只回答「有没有」，
-    /// 多条并存是提醒编辑器（本片之外）的事。
-    func reloadReminders() async {
-        guard notesEnabled else {
-            todoReminders = [:]
-            return
-        }
-        do {
-            let all = try await NoteLibrary.defaultLibrary().reminders()
-            let byTodo = all.compactMap { reminder in
-                reminder.owner.todoID.map { ($0, reminder) }
-            }
-            todoReminders = Dictionary(byTodo, uniquingKeysWith: { $0.createdAt <= $1.createdAt ? $0 : $1 })
-        } catch {
-            todoReminders = [:]
-            errorMessage = ErrorPresenter.message(for: error)
-        }
-    }
 }

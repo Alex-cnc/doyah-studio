@@ -2433,9 +2433,9 @@ struct TodoEditorView: View {
             // 待办这一屏没有「预览态」，所以这一行**恒在**（笔记面那边只在 `.edit` 出现）。
             editorToolbar
             Divider()
-            TextField(L(.todoTitlePlaceholder), text: $appState.todoEditorTitle)
+            TextField(L(.todoTitlePlaceholder), text: appState.bindingTodoEditorTitle)
                 .textFieldStyle(.roundedBorder)
-            Toggle(isOn: $appState.todoEditorHasDue) {
+            Toggle(isOn: appState.bindingTodoEditorHasDue) {
                 Image(systemName: "calendar.badge.clock")
                     .font(Theme.font(.caption))
             }
@@ -2445,13 +2445,13 @@ struct TodoEditorView: View {
             if appState.todoEditorHasDue {
                 DatePicker(
                     L(.todoDueLabel),
-                    selection: $appState.todoEditorDueAt,
+                    selection: appState.bindingTodoEditorDueAt,
                     displayedComponents: [.date, .hourAndMinute]
                 )
                 .datePickerStyle(.compact)
                 .accessibilityIdentifier("todo-due-picker")
             }
-            Picker(L(.todoPriorityLabel), selection: $appState.todoEditorPriority) {
+            Picker(L(.todoPriorityLabel), selection: appState.bindingTodoEditorPriority) {
                 ForEach(TodoPriority.allCases, id: \.self) { priority in
                     Text(L(priority.key)).tag(priority)
                 }
@@ -2467,7 +2467,7 @@ struct TodoEditorView: View {
             .pickerStyle(.menu)
             .help(L(.todoPriorityLabel))
             .accessibilityIdentifier("todo-priority")
-            TextField(L(.notesTagsPlaceholder), text: $appState.todoEditorTags)
+            TextField(L(.notesTagsPlaceholder), text: appState.bindingTodoEditorTags)
                 .textFieldStyle(.roundedBorder)
                 .font(Theme.font(.caption))
             // 「备注」这一格（片 `TD-NOTE` · 派单 `T-20261009-042` ②）：契约把备注定为**纯文本、允换行**
@@ -2478,7 +2478,7 @@ struct TodoEditorView: View {
                 Text(L(.todoNoteLabel))
                     .font(Theme.font(.caption))
                     .foregroundStyle(Theme.text(.secondary))
-                TextEditor(text: $appState.todoEditorNote)
+                TextEditor(text: appState.bindingTodoEditorNote)
                     .font(Theme.font(.body))
                     .editorSurface()
                     .frame(height: 120)

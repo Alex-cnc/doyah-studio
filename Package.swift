@@ -70,6 +70,18 @@ let package = Package(
             dependencies: ["DoyahCore", "DoyahPlatform"],
             path: "Plugins/Connection/Sources"
         ),
+        .target(
+            name: "DoyahTodoCore",
+            dependencies: ["DoyahCore", "DoyahPlatform"],
+            path: "Plugins/Todos/Sources"
+        ),
+        // 导入导出族（第四批真分层）：状态与操作都在插件里，宿主只留引用 + 一组转发
+        // + 一个 `ExportHost`。与连接族 / 待办族同形。
+        .target(
+            name: "DoyahExportCore",
+            dependencies: ["DoyahCore", "DoyahPlatform"],
+            path: "Plugins/Export/Sources"
+        ),
         .executableTarget(
             name: "DoyahCLI",
             // 为什么 CLI 也要平台模块：`agent im` 的 Secret 必须写进**和 App 同一条**
@@ -96,6 +108,9 @@ let package = Package(
                 "DoyahPlatform",
                 // 连接族插件（第一批真分层）：宿主只通过 `ConnectionFeature` 取状态。
                 "DoyahConnectionCore",
+                "DoyahTodoCore",
+                // 导入导出族插件（第四批真分层）：备份 / 导出 / 回执的状态与操作都在插件里。
+                "DoyahExportCore",
                 // 周报阅读器（片 `M7-HOST`，装配面自 2026-11-03 起）：同一包内的 target，
                 // 不再是跨包 product ⇒ 模块名 `DoyahRetroUI` 不变，外部 import 一个字不用改。
                 "DoyahRetroUI"
@@ -116,6 +131,9 @@ let package = Package(
                 // 连接族已出宿主：判据要能直接构造 `ConnectionFeature`（假宿主 + 真状态机），
                 // 而不是隔着 App 的 250 处调用点去看。
                 "DoyahConnectionCore",
+                "DoyahTodoCore",
+                // 导出族已出宿主：同理，判据直接构造 `ExportFeature`（假宿主 + 真状态）。
+                "DoyahExportCore",
                 // 账号与同步界面（片 `云F`）：本目标里那一条判据要打在**真界面模型**上
                 // （`App/Auth/AccountFlowModel.swift`），而不是在测试里另写一份规则 ——
                 // 所以这里多一条到 App 可执行目标的依赖。SwiftPM 本来就会为

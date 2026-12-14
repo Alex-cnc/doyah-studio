@@ -78,7 +78,7 @@ def swift_files(root: Path) -> list[str]:
             capture_output=True, text=True, check=True,
         ).stdout.split()
     except subprocess.CalledProcessError:
-        listed = [str(p.relative_to(root)) for p in root.rglob("*.swift")]
+        listed = [p.relative_to(root).as_posix() for p in root.rglob("*.swift")]
     return [
         f for f in listed
         if f.split("/")[0] in SCAN_ROOTS and not f.startswith(SKIP_PREFIX)

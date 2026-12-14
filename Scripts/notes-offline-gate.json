@@ -202,6 +202,11 @@
       "role": "笔记面板（活动栏入口）"
     },
     {
+      "path": "App/Features/Notes/NoteTrashStore.swift",
+      "layer": "app",
+      "role": "笔记回收站的宿主侧存储（快照 / 墓碑 / 上限淘汰，`NoteTrashStore` + `NoteTrashHost`）—— 分层时从 `App/AppState.swift` 搬出来的笔记源文件；只碰本机数据家与 `NoteStore`，无网络无库直连。2026-12-14 补登：搬家后它既不在范围里也不在豁免名单里，门禁判「新的笔记源文件」—— 补登而不是豁免，理由同上（笔记源文件就该在零网络范围内）"
+    },
+    {
       "path": "Plugins/Notes/Views/NotePreviewBody.swift",
       "layer": "app",
       "role": "笔记正文的只读呈现（`NotePreviewBody`：预览态把 `NSTextView.isEditable` 置假，片 `N2-3a`）—— 纯呈现，无网络无库"

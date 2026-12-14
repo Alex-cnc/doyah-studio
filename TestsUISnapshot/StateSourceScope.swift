@@ -23,7 +23,17 @@ enum StateSourceScope {
         "App/Features/Workspace/AppState+Workspace.swift",
         // 连接族已搬进独立 target（`DoyahConnectionCore`）：连它的源码一起进扫描面，
         // 否则「隧道诊断」「保活」这类判据读不到搬家后的代码，会静默判绿。
-        "Plugins/Connection/Sources/ConnectionFeature.swift"
+        "Plugins/Connection/Sources/ConnectionFeature.swift",
+        // 待办族已搬进独立 target（`DoyahTodoCore`）：同理，源码要进扫描面 ——
+        // 否则「只有一份 todos」「就地改一次写入」「拖拽走同一条写路」这些判据读到的是
+        // 搬空后的宿主文件，会**静默判绿**。
+        "Plugins/Todos/Sources/TodosFeature.swift",
+        "Plugins/Todos/Sources/TodoRescheduleDraft.swift",
+        // 导出族已搬进独立 target（`DoyahExportCore`）：同理 —— 备份日志 / 外发读数 / 合成数据错误 /
+        // 回执与导出这几条判据读的都是源树，不把插件源码放进来就会对着搬空后的宿主文件**静默判绿**。
+        "Plugins/Export/Sources/ExportFeature.swift",
+        "Plugins/Export/Sources/ExportFeature+Operations.swift",
+        "Plugins/Export/Sources/ExportTab.swift"
     ]
 
     /// 仓根（`Tests/` 的上一级）。

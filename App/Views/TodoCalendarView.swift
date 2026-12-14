@@ -25,7 +25,7 @@ struct TodoPaneView: View {
             }
         }
         .accessibilityIdentifier("todo-pane")
-        .sheet(item: $appState.todoRescheduleDraft) { _ in
+        .sheet(item: appState.bindingTodoRescheduleDraft) { _ in
             TodoRescheduleSheet()
         }
     }
@@ -585,22 +585,22 @@ struct TodoRowView: View {
     private var inlineEditor: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             // ① 标题
-            TextField(L(.todoTitlePlaceholder), text: $appState.todoInlineTitle)
+            TextField(L(.todoTitlePlaceholder), text: appState.bindingTodoInlineTitle)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit { Task { await appState.commitTodoInlineEdit() } }
                 .accessibilityIdentifier("todo-inline-title")
             HStack(spacing: Spacing.xs) {
                 // ② 截止时间（关掉 = **显式清掉**，与编辑面那枚开关同口径）
-                Toggle(L(.todoDueLabel), isOn: $appState.todoInlineHasDue)
+                Toggle(L(.todoDueLabel), isOn: appState.bindingTodoInlineHasDue)
                     .toggleStyle(.checkbox)
                     .accessibilityIdentifier("todo-inline-due-toggle")
                 if appState.todoInlineHasDue {
-                    DatePicker("", selection: $appState.todoInlineDueAt, displayedComponents: [.date, .hourAndMinute])
+                    DatePicker("", selection: appState.bindingTodoInlineDueAt, displayedComponents: [.date, .hourAndMinute])
                         .labelsHidden()
                         .accessibilityIdentifier("todo-inline-due-picker")
                 }
                 // ④ 优先级
-                Picker(L(.todoPriorityLabel), selection: $appState.todoInlinePriority) {
+                Picker(L(.todoPriorityLabel), selection: appState.bindingTodoInlinePriority) {
                     ForEach(TodoPriority.allCases, id: \.self) { priority in
                         Text(L(priority.key)).tag(priority)
                     }
@@ -611,7 +611,7 @@ struct TodoRowView: View {
                 Spacer(minLength: 0)
             }
             // ⑤ 标签（空格 / 逗号分隔，切分在 Core）
-            TextField(L(.todoTagsNone), text: $appState.todoInlineTags)
+            TextField(L(.todoTagsNone), text: appState.bindingTodoInlineTags)
                 .textFieldStyle(.roundedBorder)
                 .accessibilityIdentifier("todo-inline-tags")
             HStack(spacing: Spacing.xs) {
@@ -790,7 +790,7 @@ struct TodoQueryBar: View {
                 Image(systemName: "magnifyingglass")
                     .font(Theme.font(.caption))
                     .foregroundStyle(Theme.text(.secondary))
-                TextField(L(.windowSearchPlaceholder), text: $appState.todoSearchText)
+                TextField(L(.windowSearchPlaceholder), text: appState.bindingTodoSearchText)
                     .textFieldStyle(.roundedBorder)
                     .accessibilityIdentifier("todo-search-field")
             }

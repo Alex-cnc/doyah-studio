@@ -29,6 +29,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 GATE = "Scripts/check-note-search-route.py"
 LEDGER = "Scripts/note-search-route.json"
+# 链上的两环（入口 / 出口）住在这个族文件里（宿主那一份只剩 `runSearch`）。
+UI_NOTES = "App/Features/Notes/AppState+Notes.swift"
 
 # 副本需要的最小文件集（门禁会读：路线枚举 / 映射 / 语言表 / 界面状态 / 视图目录 / 台账 /
 # `Package.swift` —— 判据的生产面靠它现读）
@@ -37,6 +39,9 @@ TREE_FILES = [
     "Plugins/Notes/Sources/NoteStorage/NoteSearchDisclosure.swift",
     "Core/Localization.swift",
     "App/AppState.swift",
+    # 2026-12-14 跟版：分层（`ec966a31`）把 `searchNotes()` 与唯一落地出口 `settleNoteSearch()`
+    # 搬进 `App/Features/Notes/AppState+Notes.swift` ⇒ 夹具只铺宿主那一份就找不到链上的两环。
+    "App/Features/Notes/AppState+Notes.swift",
     "Plugins/Notes/Views/NotesPanel.swift",
     "Tests/NoteTests.swift",
     "Package.swift",
@@ -60,6 +65,11 @@ PRODUCTION_STUBS = {
     "Plugins/Retro/Sources": "夹具：生产面占位（周报内核）",
     "Plugins/Retro/Views": "夹具：生产面占位（周报界面）",
     "Plugins/Retro/CLI": "夹具：生产面占位（周报命令入口）",
+    # 已搬成独立 target 的三族（连接 / 待办 / 导入导出）：`Package.swift` 里都是生产 root，
+    # 夹具不铺齐 ⇒ 判据点名「生产目录不存在」（本侧 2026-12-14 实测）。
+    "Plugins/Connection/Sources": "夹具：生产面占位（连接族）",
+    "Plugins/Todos/Sources": "夹具：生产面占位（待办族）",
+    "Plugins/Export/Sources": "夹具：生产面占位（导入导出族）",
 }
 # 登记的面外根（判据要求它存在、且不是生产目录）
 OUTSIDE_STUBS = {"Vendor": "夹具：登记的面外根占位"}
@@ -140,9 +150,12 @@ def main() -> int:
     tree = make_tree()
     edit(
         tree,
+        # 多出来的那条检索路插在**同一个文件**（宿主的 `runSearch` 就在这儿）：判据的「同一文件多一处」
+        # 那条分支就是为这个形状写的（别处那条由「面内别处再开一条路」另一条分支判）。
         "App/AppState.swift",
-        "func searchNotes() async {",
-        "func searchAgain() async { _ = try? await NoteLibrary.defaultLibrary().search(notesQuery) }\n\n    func searchNotes() async {",
+        "    func runSearch(_ trimmed: String, for query: String) async {",
+        "    func searchAgain() async { _ = try? await NoteLibrary.defaultLibrary().search(notesQuery) }\n\n"
+        "    func runSearch(_ trimmed: String, for query: String) async {",
     )
     code, output = run(tree)
     record(code != 0 and "命中" in output, "出现第二条《本书的结构、给谁看、谁能改》检索路 ⇒ 判红", output.strip()[-300:])
@@ -215,7 +228,7 @@ def main() -> int:
     tree = make_tree()
     edit(
         tree,
-        "App/AppState.swift",
+        UI_NOTES,
         "        guard query == notesQuery else { return false }",
         "        _ = query   // 夹具：判断不在了",
     )
@@ -245,7 +258,7 @@ def main() -> int:
     tree = make_tree()
     edit(
         tree,
-        "App/AppState.swift",
+        UI_NOTES,
         "    func searchNotes() async {",
         "    func searchShortcut() async {\n"
         "        noteSearchState = .library(route: .substring, notes: [])\n"

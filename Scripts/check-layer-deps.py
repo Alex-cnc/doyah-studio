@@ -67,7 +67,7 @@ def swift_files(root: Path) -> list[str]:
             capture_output=True, text=True, check=True,
         ).stdout.split()
     except subprocess.CalledProcessError:
-        return [str(p.relative_to(root)) for p in root.rglob("*.swift")]
+        return [p.relative_to(root).as_posix() for p in root.rglob("*.swift")]
 
 
 def rule_violations(rel: str, text: str) -> list[str]:

@@ -69,6 +69,24 @@ ROUTES_FILE = "Plugins/Notes/Sources/NoteStorage/NoteDatabase.swift"
 DISCLOSURE_FILE = "Plugins/Notes/Sources/NoteStorage/NoteSearchDisclosure.swift"
 LOCALIZATION_FILE = "Core/Localization.swift"
 UI_STATE_FILE = "App/AppState.swift"
+# 分层之后宿主状态按族拆在 `App/Features/<族>/AppState+<族>.swift`（`ec966a31` 起）：
+# 「searchNotes → runSearch → settleNoteSearch」这条链现在**跨两个文件** —— 面必须与产品同源，
+# 只读宿主那一个文件就会对着搬空后的宿主判「出口没了」（本侧实测：清仓 HEAD 上就是红的）。
+UI_FACE_LABEL = "App/AppState.swift + App/Features/*/AppState+*.swift"
+
+
+def ui_state_files(root: Path) -> list[str]:
+    """界面状态面：宿主那一份 + 各族状态文件。缺的不算（夹具只有宿主那一份也照跑）。"""
+    files: list[str] = []
+    if (root / UI_STATE_FILE).is_file():
+        files.append(UI_STATE_FILE)
+    for path in sorted((root / "App/Features").glob("*/AppState+*.swift")):
+        files.append(path.relative_to(root).as_posix())
+    return files
+
+
+def read_ui_sources(root: Path) -> str:
+    return "\n".join(read(root / rel) for rel in ui_state_files(root))
 VIEWS_DIR = "App/Views"
 # 扫描面（2026-10-13 · 概设 §7 P3 搬家）：笔记视图搬进插件目录后仍编进宿主模块。
 VIEWS_DIRS = (VIEWS_DIR, "Plugins/Notes/Views")
@@ -301,7 +319,7 @@ def function_body(text: str, name: str) -> str | None:
 # 周报 macOS 代码随本仓走时进来的）。
 # 2026-11-10：原值 7 是 Retro 迁入前的读数，没跟版 ⇒ 自检「删掉一个生产 target ⇒ 判红」变成
 # 删到 9 个仍 ≥ 7 而判绿（面被缩小却没人喊）。按实测量到 10，任何一格消失都低于下限。
-PRODUCTION_FACE_FLOOR = 10
+PRODUCTION_FACE_FLOOR = 13   # 2026-12-14 实测 13 个生产 root（含连接 / 待办 / 导入导出三族出 target 后新增的两格）
 
 # 登记的面外根（含 `.swift` 但不是生产 target 源码目录）：逐条给理由。登记根不存在 /
 # 理由为空 / 其实是生产目录 ⇒ 判红（死登记不许留）。列在这里的根**也进判定面**。
@@ -532,7 +550,7 @@ def check(root: Path, ledger_path: Path | None) -> tuple[list[str], list[str]]:
         keys.append((failure["key"], "检索失败那一句"))
 
     disclosure_code = code_only(read(root / DISCLOSURE_FILE))
-    ui_code = code_only(read(root / UI_STATE_FILE))
+    ui_code = code_only(read_ui_sources(root))
     for key, why in keys:
         if key not in lkey_cases:
             problems.append(f"{why}：`LKey` 里没有 `case {key}`")
@@ -553,11 +571,11 @@ def check(root: Path, ledger_path: Path | None) -> tuple[list[str], list[str]]:
     if not landing:
         problems.append("台账 `searchLanding` 缺了一节（结果落地的唯一出口没人管）")
     else:
-        ui_source = code_only(read(root / UI_STATE_FILE))
+        ui_source = code_only(read_ui_sources(root))
         exit_body = function_body(ui_source, landing.get("exit", ""))
         if exit_body is None:
             problems.append(
-                f"{UI_STATE_FILE}：找不到落地出口 `{landing.get('exit')}` —— 0 处说明这条口径没有出口，"
+                f"{UI_FACE_LABEL}：找不到落地出口 `{landing.get('exit')}` —— 0 处说明这条口径没有出口，"
                 "多出来一处说明落地又散开了"
             )
         else:
@@ -566,7 +584,7 @@ def check(root: Path, ledger_path: Path | None) -> tuple[list[str], list[str]]:
                 problems.append("台账 `searchLanding.guard` 为空（判据没得查）")
             elif guard_snippet not in exit_body:
                 problems.append(
-                    f"{UI_STATE_FILE}：落地出口里没有 `{guard_snippet}` —— "
+                    f"{UI_FACE_LABEL}：落地出口里没有 `{guard_snippet}` —— "
                     "判断不在，迟到的结果会覆盖新的（这就是「键盘快打」那一行要防的事）"
                 )
             else:
@@ -581,11 +599,11 @@ def check(root: Path, ledger_path: Path | None) -> tuple[list[str], list[str]]:
                 shapes.append(f"{snippet}×{total}")
                 if total == 0:
                     problems.append(
-                        f"{UI_STATE_FILE}：找不到落地形状 `{snippet}` —— 记法变了要同步台账"
+                        f"{UI_FACE_LABEL}：找不到落地形状 `{snippet}` —— 记法变了要同步台账"
                     )
                 elif total != inside:
                     problems.append(
-                        f"{UI_STATE_FILE}：落地形状 `{snippet}` 命中 {total} 处、其中 {inside} 处在出口体内 —— "
+                        f"{UI_FACE_LABEL}：落地形状 `{snippet}` 命中 {total} 处、其中 {inside} 处在出口体内 —— "
                         "多出来的那些绕开了判断（迟到的结果可以从那里落地）"
                     )
             if shapes:
@@ -593,18 +611,18 @@ def check(root: Path, ledger_path: Path | None) -> tuple[list[str], list[str]]:
             caller = landing.get("caller") or ""
             holder = function_body(ui_source, caller)
             if not caller or holder is None:
-                problems.append(f"{UI_STATE_FILE}：找不到调用方 `{caller}`（空跑不许通过）")
+                problems.append(f"{UI_FACE_LABEL}：找不到调用方 `{caller}`（空跑不许通过）")
             else:
                 for name in landing.get("branches") or []:
                     if name not in holder:
                         problems.append(
-                            f"{UI_STATE_FILE}：`{caller}()` 里没有 `{name}` —— "
+                            f"{UI_FACE_LABEL}：`{caller}()` 里没有 `{name}` —— "
                             "有一条分支绕过了唯一出口"
                         )
                 for snippet in landing.get("assignments") or []:
                     if snippet in holder:
                         problems.append(
-                            f"{UI_STATE_FILE}：`{caller}()` 里自己做了落地（`{snippet}`）—— "
+                            f"{UI_FACE_LABEL}：`{caller}()` 里自己做了落地（`{snippet}`）—— "
                             "判断与落地必须都只在出口那一个地方"
                         )
             searcher = landing.get("searcher") or ""

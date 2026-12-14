@@ -5,6 +5,8 @@ import UniformTypeIdentifiers
 import DoyahCore
 import DoyahPlatform
 import DoyahConnectionCore
+import DoyahTodoCore
+import DoyahExportCore
 
 /// **笔记编辑器的模式**（片 `N2-3a`「单击预览」· 人类主人令 `T-20261007-004` 第三节第 3 条）。
 ///
@@ -225,29 +227,24 @@ enum TableImportStart {
     case refused(String)
 }
 
-/// 「改期」弹框正在编的那一条（队列 `L-100` 界面半第二片）：视图与 `AppState` 之间的**草稿**，
-/// 不落库 —— 点「保存」才走 `upsert`。`id` 既是「改哪一条」也是弹框的身份（`sheet(item:)` 要 `Identifiable`）。
-struct TodoRescheduleDraft: Identifiable, Equatable {
-    /// 目标任务的 `id`（`Todo` 的 `id` 是 `UUID`）。
-    let id: UUID
-    /// 改到哪一刻。
-    var dueAt: Date
-    /// 从**哪一天那一回**进的改期框（日历上点的那个格子；从清单 / 行上进 ⇒ `nil`）。
-    ///
-    /// 只有它存在时「只改这一天」才成立 —— 没有具体哪一回，就没有「这一条」可改
-    /// （`TodoOccurrenceEditor.reschedule` 会如实退成整串，不猜一个日子）。
-    var day: Date?
-    /// 改的是「这一天」还是「整串」（`FR-NTS-TODO-CALENDAR-001` 判据④）。
-    var scope: TodoRepeatEditScope = .initial
-}
+
 
 @MainActor
 final class AppState: ObservableObject {
     /// **连接族**（`DoyahConnectionCore`）：8 个状态与 17 个操作都在插件里，宿主只留一个引用。
     /// 转发属性在 `App/Features/Connection/AppState+Connection.swift`（下一批删）。
     let connectionFeature: ConnectionFeature
+
+    /// 待办族（第二族真分层）：清单 / 编辑器 / 就地改 / 日历 / 提醒 / 笔记联动全在插件里，
+    /// 宿主只留这一个引用与后面那些转发。
+    let todosFeature = TodosFeature()
+    /// **导入导出族**（`DoyahExportCore`）：9 个状态与 16 个操作都在插件里，宿主只留一个引用
+    /// + 一组转发（`App/Features/Export/AppState+Export.swift`，下一批删）。
+    let exportFeature = ExportFeature()
     /// 插件的 `objectWillChange` 要转发给宿主：视图观察的是 `AppState`，不转发则状态变了界面不刷新。
+    var todosForwarding: AnyCancellable?
     var connectionForwarding: AnyCancellable?
+    var exportForwarding: AnyCancellable?
 
     /// 侧边栏里**被折叠**的连接分组（FR-CONN-15）。
     ///
@@ -785,75 +782,17 @@ final class AppState: ObservableObject {
     /// 笔记面视图读到请求就清位并调 `exportNotesPanel` / `importNotesPanel`。探针宿主里没有视图，
     /// 于是判据看到的是「请求已发出」这一档（`PaletteWiringProbeTests`）。
     @Published var notesArchiveRequest: NoteArchiveRequest?
-    /// 从库里读回来的任务（**创建时间正序**，与 `NoteLibrary.todos()` 同源）。
-    /// 分区只经 Core 的 `TodoPresentation.sections`（本文件不自己 `filter` 两遍 —— 那正是分家现场）。
-    @Published var todos: [Todo] = []
-    @Published var todoEditorTitle = ""
-    @Published var todoEditorHasDue = false
-    @Published var todoEditorDueAt = Date()
-    @Published var todoEditorPriority: TodoPriority = .normal
-    @Published var todoEditorTags = ""
-    /// 编辑面里那一格「重复」的草稿（`FR-NTS-TODO-LIST-001` 的第四个本体字段；`nil` = 不重复）。
-    /// 与标题 / 标签一样是**编辑器草稿**：进编辑态时从库里那一份灌进来（`edit(_:)`），
-    /// 新建态清空（`beginNewTodo`），保存时随 `saveTodoFromEditor()` 一起写回。
-    /// **归一不在这里**：`TodoRepeat.normalized()` 是唯一一处（界面只负责选，选完存的是归一后的值）。
-    @Published var todoEditorRepeat: TodoRepeat?
-    /// 编辑面里那一格「备注」的正文本（**纯文本、允换行**；契约 `Todo.note` · 片 `TD-NOTE`）。
-    /// 与标题 / 标签一样是**编辑器草稿**：进编辑态时从库里那一份灌进来（`edit(_:)`），
-    /// 新建态清空（`beginNewTodo`），保存时随 `saveTodoFromEditor()` 一起写回。
-    @Published var todoEditorNote = ""
-    /// **已完成分区默认折叠**（`FR-NOTE-36` 原文）—— 折叠状态是界面状态，默认值由 Core 给
-    /// （`TodoSectionKind.isCollapsedByDefault`），这里不写第二遍。
-    @Published var todoCompletedExpanded = !TodoSectionKind.completed.isCollapsedByDefault
     // MARK: - 待办：清单的「组织与检索」（队列 `L-100` 组织与检索界面半）
-    /// 清单按什么排（三档；默认档由 Core 给 —— `TodoSort.Order.defaultOrder`）。
-    /// 上屏的是**档位本身**，界面拿它去 `TodoQuery.board` 换一屏；本文件不自己排。
-    @Published var todoSortOrder: TodoSort.Order = .defaultOrder
-    /// 清单只留哪一档（五档；默认「全部」）。
-    @Published var todoFilter: TodoFilter = .defaultFilter
-    /// 清单怎么归堆（四档；默认「不分组」= 与界面半第一片同形）。
-    @Published var todoGroupBy: TodoGroupBy = .defaultGroupBy
-    /// 清单的**本地关键字检索词**（片 `TD-LIST-1` · 派单 `T-20261009-026` 的 B4）。
-    ///
-    /// 与 `todoFilter` / `todoSortOrder` / `todoGroupBy` **同类**（界面状态，住 `AppState`）：
-    /// 切一个字只重画这一屏（`todoBoard` 重算），**不重读库、不写库** —— 清单与日历仍看同一份
-    /// `todos`（`FR-NOTE-39`）。判定本身在 Core（`TodoSearch`），这里只存那个词。
-    @Published var todoSearchText = ""
-    /// **只读详情**看的是哪一条（片 `TD-LIST-1` 的 A6；`nil` = 没在看详情）。
-    ///
-    /// 与 `todoBeingEdited` 是**互斥的两态**：点清单里的一行 ⇒ 这一格被设上（只读详情）；
-    /// 显式「编辑」（行的右键 / 左区那枚「编辑」）⇒ 这一格清掉、进编辑器。两态同时只可能有一个非空
-    /// （`todoDetailTodo` 的口径），所以右栏不必自己判「谁优先」。
-    @Published var todoDetailID: UUID?
     // MARK: - 待办：清单 / 日历（队列 `L-100` 界面半第二片 · 日历屏）
-    /// 中栏看哪一档（清单 / 日历）—— `L-184` ⑤「`L-100` 待办沿用同一骨架（中栏在清单 / 日历间切）」。
-    @Published var todoPane: TodoPane = .defaultPane
-    /// 日历看月还是看周。
-    @Published var todoCalendarView: TodoCalendarView = .initial
-    /// 日历翻到的那一天（月视图看它所在的月、周视图看它所在的周）。
-    /// **参照时刻由界面给**：`TodoCalendar` 自己一律不读系统时钟（同一条纪律，见那份文件的四条口径）。
-    @Published var todoCalendarAnchor: Date = Date()
-    /// 点中的那一天（`nil` = 还没点过 —— 当天任务区如实显示空态，不替用户选一天）。
-    @Published var todoCalendarSelectedDay: Date?
-    /// 正在改期的那一条（`nil` = 没开改期框）。
-    @Published var todoRescheduleDraft: TodoRescheduleDraft?
 
     // MARK: 待办：提醒（队列 `L-100` 落法 ④ 的界面入口半）
 
-    /// 「提醒」区当前选中的档位（**界面状态**；默认档由 Core 给）。
-    @Published var todoReminderPreset: ReminderPreset = ReminderPreset.presetDefault
 
-    /// 系统通知权限那一档（端侧唯一的读数处写它；读不出来 ⇒ 未决）。
-    @Published var reminderPermission: ReminderPermission = .notDetermined
 
-    /// 库里所有提醒，按**所属任务 id** 索引（清单行那枚小铃铛与「提醒」区读同一份）。
-    @Published var todoReminders: [UUID: Reminder] = [:]
 
     /// 系统通知那一层的适配器（**界面只认协议** —— 谁碰 `UNUserNotificationCenter` 在源码上是一处）。
     let reminderDeliverer: ReminderDelivering = SystemReminderDeliverer()
 
-    /// 正在编辑的那一条（`nil` = 新建）。
-    var todoBeingEdited: UUID?
     @Published var mcpPendingApprovals: [MCPApprovalRequest] = []
     @Published var mcpApprovalMessage: String?
     @Published var mcpApprovalBadLines = 0
@@ -897,7 +836,7 @@ final class AppState: ObservableObject {
     /// 快捷键、命令面板、代码里的直接赋值都能改它，只要有一条绕过许可证分档，
     /// "Standard 下工作区与数据库不可达"就成了摆设。收成一个入口、在入口里过一遍
     /// `LicensePresentation.resolveSelection`，这条口径才是**结构性**的而不是靠自觉。
-    @Published internal(set) var selectedActivityItem: ActivityBarItem = ActivityBarItem.resolve(
+    @Published private(set) var selectedActivityItem: ActivityBarItem = ActivityBarItem.resolve(
         id: UserDefaults.standard.string(forKey: ActivityBarItem.storageKey)
     )
 
@@ -1106,9 +1045,9 @@ final class AppState: ObservableObject {
 
     /// 统一外发日志面板（NFR-SEC-08）。
     @Published var isEgressLogPresented = false
-    @Published var egressEntries: [EgressEntry] = []
-    @Published var egressMessage: String?
-    @Published var egressError: String?
+    // 面板的读数（`egressEntries` / `egressMessage` / `egressError`）与日志落点（`egressLog`）
+    // 已随导出族搬进 `DoyahExportCore.ExportFeature`（转发见 `App/Features/Export/AppState+Export.swift`）。
+    // 这里只剩呈现开关 —— 它属于界面，不归那一族。
     /// 审计记录（读自本地 JSONL，顺序 = 写入顺序 = 时间顺序）。
     @Published var agentAuditRecords: [AgentActionRecord] = []
     @Published var isAgentAuditLoading = false
@@ -1163,27 +1102,19 @@ final class AppState: ObservableObject {
 
     /// 面板是否呈现。
     @Published var isBackupRestorePresented = false
-    /// 执行日志（逐行追加；面板直接显示它 —— 与 CLI 是同一份输出）。
-    @Published internal(set) var backupRestoreLog: [String] = []
-    /// 正在执行。
-    @Published internal(set) var isBackupRunning = false
+    // 执行日志（`backupRestoreLog`）与「正在执行」（`isBackupRunning`）已随导出族搬进
+    // `DoyahExportCore.ExportFeature` —— 宿主只留转发（`App/Features/Export/AppState+Export.swift`）。
 
-    /// 备份 / 恢复**起子进程用的执行器**（探针缝）。
+    /// 备份 / 恢复**起子进程用的执行器**（探针缝）—— 已随导出族搬进
+    /// `DoyahExportCore.ExportFeature`（同一份默认值与留痕装饰器都在那边，宿主只留转发）。
     ///
-    /// 生产 = `FoundationProcessRunner`（真起 `pg_dump` / `pg_restore`）。探针换上假的之后，
-    /// `runBackupPlan` / `runRestoreSections` 走的仍是生产那条路 —— 计划 → argv → 环境变量 →
-    /// 日志逐行 → 退出码判读 —— 只有「谁去执行」换掉了。
-    ///
-    /// 为什么要开这一处：`FR-STD-DB-IO-003` / `-004` 的台账备注长期是「界面点击待人工点验」，
+    /// 为什么它还开着一处注入缝：`FR-STD-DB-IO-003` / `-004` 的台账备注长期是「界面点击待人工点验」，
     /// 而「点了执行到底跑了几条命令、argv 长什么样、失败后有没有说清从哪一段续跑」这些
     /// **都不是只有人眼能判** —— 卡住的是 `BackupExecutor()` 在方法体里直接 new，探针没处注入。
     /// 生产默认值外面再包一层**外发留痕**（`NFR-ALL-GATE-SEC-008`）：`pg_dump` / `pg_restore`
     /// 本身就是一次出网（数据发往 / 取自远端库），日志里必须有这一条 —— 否则「所有离开本机的
     /// 网络请求」这句承诺在备份这条路上直接不成立。只记程序名与退出码，**不记 argv**（口令与连接串不进日志）。
-    var backupRunner: any ExternalProcessRunner = EgressRecordingProcessRunner(
-        origin: "数据库 · 备份 / 恢复（外部程序）",
-        wrapped: FoundationProcessRunner()
-    )
+    // 实现：`ExportFeature.backupRunner`（`Plugins/Export/Sources/ExportFeature.swift`）。
 
 
     /// 跑一个外部程序并把输出**收集**回来（只用于 `--version` 这类只读探测）。
@@ -1377,38 +1308,8 @@ final class AppState: ObservableObject {
 
     // MARK: 执行回执（`FR-STD-DB-TASK-003`）
 
-    /// 回执渲染要用的文案 —— **唯一出处**（Core 里没有面向用户的字面量，这里把语言表搬过去）。
-    var receiptLabels: ExecutionReceipt.ReceiptLabels {
-        ExecutionReceipt.ReceiptLabels(
-            title: L(.receiptTitle),
-            executedAt: L(.receiptExecutedAt),
-            outcome: L(.receiptOutcome),
-            duration: L(.receiptDuration),
-            durationFormat: { L(.receiptSeconds, $0) },
-            affectedRows: L(.receiptAffectedRows),
-            affectedRowsUnmeasured: L(.receiptAffectedUnmeasured),
-            statements: L(.receiptStatements),
-            connection: L(.receiptConnection),
-            database: L(.receiptDatabase),
-            scope: L(.receiptScope),
-            results: L(.receiptResults),
-            resultsFormat: { L(.receiptResultsFormat, $0, $1, $2) },
-            resultsTruncated: { L(.receiptResultsTruncated, $0) },
-            error: L(.receiptError),
-            sql: L(.receiptSQL),
-            redaction: L(.receiptRedaction),
-            redactionFormat: { L(.receiptRedactionFormat, $0, $1, $2) },
-            outcomes: [
-                .succeeded: L(.receiptOutcomeSucceeded),
-                .failed: L(.receiptOutcomeFailed),
-                .cancelled: L(.receiptOutcomeCancelled),
-                .refused: L(.receiptOutcomeRefused)
-            ]
-        )
-    }
-
-
-
+    // 回执渲染要用的文案（`receiptLabels`）已随导出族搬进 `DoyahExportCore.ExportFeature` ——
+    // 它是「导出 / 复制」那条路的一部分，Core 里没有面向用户的字面量，语言表仍由宿主注入。
 
     /// 落盘那一半（**唯一**写盘出口，面板与探针共用）：成功返回真、并把「N 条 → 文件名」写进状态栏，
     /// 失败给可读原因并返回假（不写半截文件：`.atomic` 由这里统一给）。
@@ -1523,7 +1424,8 @@ final class AppState: ObservableObject {
     var agentAuditLogOverride: AgentAuditLog?
 
     var agentAuditLog: AgentAuditLog { agentAuditLogOverride ?? .shared }
-    let egressLog = EgressLog.shared
+    // 外发日志的落点（`egressLog`）随导出族搬进 `DoyahExportCore.ExportFeature`（只读转发在
+    // `App/Features/Export/AppState+Export.swift`）—— 它只被那一族读，宿主不再持有第二份引用。
 
 
     /// 连接缓存键：同一个「已保存连接」可以在多个数据库上各持有一条连接。
@@ -1645,8 +1547,19 @@ final class AppState: ObservableObject {
         }
         // 连接插件挂宿主 + 转发它的变化。同样必须在 init 末尾：`connectionFeature` 之外
         // 还有一圈 `let` 没就位时，传 `self` 会被编译器拒。
+        todosFeature.host = self
         connectionFeature.host = self
+        exportFeature.host = self
+        exportFeature.textProvider = textResolver
+        todosForwarding = todosFeature.objectWillChange.sink { [weak self] in
+            self?.objectWillChange.send()
+        }
         connectionForwarding = connectionFeature.objectWillChange.sink { [weak self] in
+            self?.objectWillChange.send()
+        }
+        // 导入导出插件同理：不转发 ⇒ 备份日志 / 外发读数 / 合成数据错误变了，界面不刷新
+        // （比编译错难查得多 —— 编译过、界面就是不动）。
+        exportForwarding = exportFeature.objectWillChange.sink { [weak self] in
             self?.objectWillChange.send()
         }
     }
@@ -1870,14 +1783,9 @@ final class AppState: ObservableObject {
 
     // MARK: - 结果导出（FR-RES-06）
 
-    /// 结果行数超过这个值才走流式（游标逐页）导出。
-    ///
-    /// 为什么要有阈值而不是"一律流式"：小结果集走游标要额外发 `BEGIN` / `DECLARE` / `CLOSE` / `COMMIT`
-    /// 四条语句，**日常导出反而变慢**；而流式的收益（峰值内存与行数无关）只在结果很大时才成立。
-    /// 5000 行是"人的日常"与"大结果集"之间的一条线：结果表自己的分页默认档也在同一量级。
-    static let streamingExportRowThreshold = 5_000
-    /// 游标每页取多少行（与 CLI 的默认档一致）。
-    static let streamingExportPageSize = CursorPaging.defaultPageSize
+    // 两个阈值（`streamingExportRowThreshold` / `streamingExportPageSize`）随导出族搬进
+    // `DoyahExportCore.ExportFeature`；宿主仍以 `AppState.streamingExport…` 这个读法转出
+    // （见 `App/Features/Export/AppState+Export.swift` 的静态转发）。
 
 
     /// 为什么这次**不能**走流式；能走时返回 nil。
@@ -1886,16 +1794,19 @@ final class AppState: ObservableObject {
     /// ① 页签里的 SQL 不是**单条查询**（游标只能 `DECLARE ... CURSOR FOR <一条查询>`）；
     /// ② 当前连接正处在**手工事务**里 —— 游标导出会自己 `BEGIN` / `COMMIT`，
     ///    那会把用户的手工事务一起提交掉（`CursorPaging` 的类型注释里写明了这条责任）。
-    func streamingExportRefusal(for tab: QueryTab) -> String? {
-        if let key = transactionKey(for: tab),
+    ///
+    /// 形参是「连接 + 库 + SQL」而不是 `QueryTab`：导出族已经搬进 `DoyahExportCore`，
+    /// 那边看不见 `QueryTab`（宿主概念）—— 判定留在宿主，插件只拿「能 / 不能 + 理由」。
+    func streamingExportRefusal(forConnectionID connectionID: UUID?, database: String?, sql: String) -> String? {
+        if let key = transactionKey(for: connectionID, database: database),
            let session = transactionSessions[key],
            session.phase.isOpen {
             return L(.exportStreamReasonManualTransaction)
         }
-        let databaseType = connections.first { $0.id == tab.connectionID }?.dbType ?? .postgresql
-        let statements = StatementSplitter(databaseType: databaseType).split(tab.sql)
+        let databaseType = connections.first { $0.id == connectionID }?.dbType ?? .postgresql
+        let statements = StatementSplitter(databaseType: databaseType).split(sql)
         if statements.count != 1 { return L(.exportStreamReasonMultiStatement) }
-        if case .failure = CursorPaging.plan(query: tab.sql, pageSize: Self.streamingExportPageSize) {
+        if case .failure = CursorPaging.plan(query: sql, pageSize: Self.streamingExportPageSize) {
             return L(.exportStreamReasonNotQuery)
         }
         return nil
@@ -3885,8 +3796,8 @@ final class AppState: ObservableObject {
 
     // MARK: - 合成数据（FR-AI-07）
 
-    /// 面板上的错误 / 提示（与其它面板一致：不弹窗打断，就地显示）。
-    @Published var syntheticDataError: String?
+    // 面板上的错误 / 提示里，`syntheticDataError` 随导出族搬进 `DoyahExportCore.ExportFeature`
+    // （「生成 INSERT 放到新页签」是那一族的一个操作）；`syntheticDataMessage` 仍归宿主。
     @Published var syntheticDataMessage: String?
 
     /// 按表结构推断一份合成数据规格（主键→序列、非空列不给 NULL）。
@@ -4645,9 +4556,15 @@ final class AppState: ObservableObject {
     var activeTransactionPhase: TransactionPhase { activeTransactionSession?.phase ?? .idle }
 
     func transactionKey(for tab: QueryTab) -> ServiceKey? {
-        guard let connectionID = tab.connectionID,
+        transactionKey(for: tab.connectionID, database: tab.database)
+    }
+
+    /// 同上，按「连接 + 库」直接取（导出族在插件里，只能交出这两样）。
+    /// `database` 为空时用连接配置里的库 —— 与 `transactionKey(for tab:)` 同一条口径。
+    func transactionKey(for connectionID: UUID?, database: String?) -> ServiceKey? {
+        guard let connectionID,
               let configuration = connections.first(where: { $0.id == connectionID }) else { return nil }
-        let database = tab.database?.isEmpty == false ? tab.database! : queryDatabase(for: configuration)
+        let database = database?.isEmpty == false ? database! : queryDatabase(for: configuration)
         return ServiceKey(connectionID: connectionID, database: database)
     }
 
@@ -5616,41 +5533,11 @@ final class AppState: ObservableObject {
 
 
 
-    /// 清单那一族共用的**参照窗口**（今天零点 / 明天零点 / 下周一零点）。
-    ///
-    /// 分工：**App 层可以读系统时钟**（它就是端侧），**边界换算仍只有 `TodoWindow.of` 一处**
-    /// （Core 里不读时钟，与提醒 / 日历同一条纪律）。端侧只提供「今天这个日历日 + 时区偏移」两样，
-    /// 与对侧 `NotesViewModel.todoWindow()` 同口径。
-    var todoWindow: TodoWindow {
-        let now = Date()
-        let offset = todoZoneOffsetMillis
-        let today = ReminderSchedule.dateOfEpoch(
-            epochMillis: Int(now.timeIntervalSince1970 * 1000),
-            zoneOffsetMillis: offset
-        )
-        return TodoWindow.of(today: today, zoneOffsetMillis: offset)
-    }
 
-    /// 端侧**唯一**的时区偏移读数处（清单窗口 / 提醒 / 日历都从它拿）。
-    ///
-    /// 为什么抽出来：提醒的「提前 1 小时」与清单的「今天」必须是**同一把尺** —— 两处各读一次
-    /// 系统时区，在换时区 / 夏令时那一会儿就会各自算出一个不同的日子，而两个功能各自的用例
-    /// 都会是绿的（这正是「同一个数在不同文件里各算一遍」那一族）。
-    var todoZoneOffsetMillis: Int {
-        TimeZone.current.secondsFromGMT(for: Date()) * 1000
-    }
 
 
     // MARK: - 五列就地改（`FR-NTS-TODO-LIST-002` 判据①：五列都显示且可改）
 
-    /// 正在就地改的那一行（`nil` = 没有一行在改）。
-    /// **一行只一个**：两行同时在改就有两份草稿、两条写路，判据①「同一次写入」在形状上就不成立。
-    @Published var todoInlineEditingID: UUID?
-    @Published var todoInlineTitle = ""
-    @Published var todoInlineHasDue = false
-    @Published var todoInlineDueAt = Date()
-    @Published var todoInlinePriority: TodoPriority = .normal
-    @Published var todoInlineTags = ""
 
 
 
@@ -5658,60 +5545,19 @@ final class AppState: ObservableObject {
 
     // MARK: - 删除可撤销（`FR-NTS-TODO-LIST-002` 判据③）
 
-    /// 删掉的那一条的完整快照（删前抓；撤销时原样写回）。
-    /// 只留**最近一次**：需求给的是「当场的那个撤销」，不是回收站（理由见 `TodoRemovalUndo`）。
-    @Published var todoUndoRemoval: TodoRemovalUndo?
 
 
     // MARK: - 待办「重复」那一格（`FR-NTS-TODO-LIST-001` 判据①的第四个字段）
 
-    /// 编辑器当前落在哪一档（回显用；`nil` 规则 ⇒ `.none`）。
-    var todoEditorRepeatMode: TodoRepeatMode { todoEditorRepeat?.mode ?? .none }
 
 
 
 
 
 
-    /// **右栏那一屏的只读详情**（`nil` = 不画详情 ⇒ 画编辑器）。
-    ///
-    /// 三件事一起回答，所以收在一处（散在视图里就会出现「编辑态与详情态同时成立」这种自相矛盾的屏）：
-    /// ① 在编辑 ⇒ 不给详情（编辑器优先，`edit(_:)` 已经把这一格清掉了）；
-    /// ② 那一格为空 ⇒ 不给详情；
-    /// ③ 详情那一条**必须还在库里**（被删掉的 id ⇒ 退回编辑器那一屏，而不是画一条已经不存在的任务）。
-    var todoDetailTodo: Todo? {
-        guard todoBeingEdited == nil, let id = todoDetailID else { return nil }
-        return todos.first { $0.id == id }
-    }
 
-    func edit(_ todo: Todo) {
-        // 进编辑器 = 与「只读详情」互斥（右栏只画得下一样）。
-        todoDetailID = nil
-        todoBeingEdited = todo.id
-        todoEditorTitle = todo.title
-        todoEditorHasDue = todo.dueAt != nil
-        todoEditorDueAt = todo.dueAt ?? Date()
-        todoEditorPriority = todo.priority
-        todoEditorTags = todo.tags.joined(separator: " ")
-        todoEditorRepeat = todo.repeatRule
-        todoEditorNote = todo.note
-        // 档位回显（界面入口半）：这条任务已经挂着提醒 ⇒ 档位选择器落在**它那一档**上
-        // （重算不出来 = 那条规则不是四个档位之一 ⇒ 回落默认档，但那条规则照样照实显示）。
-        let existing = todoReminders[todo.id]?.spec
-        todoReminderPreset = existing.flatMap {
-            ReminderPresentation.preset(of: $0, dueAt: todo.dueAt, zoneOffsetMillis: todoZoneOffsetMillis)
-        } ?? ReminderPreset.presetDefault
-    }
 
-    /// 正在编辑哪一条（`nil` = 新建）。视图据此决定「删除」这枚按钮画不画。
-    var todoEditingID: UUID? { todoBeingEdited }
 
-    /// 「编辑器里到底有没有可保存的内容」—— 与 `noteEditorHasContent` **同一条形状**（`L-50`）：
-    /// 视图那枚「保存」的灰着与 `saveTodoFromEditor()` 的第一句内容守卫读**同一句**
-    /// （两处各写一遍必然分家：一边灰着、一边还能点进去）。
-    var todoEditorHasContent: Bool {
-        !todoEditorTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
 
 
 
@@ -5719,9 +5565,6 @@ final class AppState: ObservableObject {
 
     // MARK: - 任务 ↔ 笔记的转化（`FR-NTS-TODO-LINK-001` · 概设 §15.14）
 
-    /// 库里的全部链接（界面一次读齐 —— 「对方还在不在」靠它与 `notes` / `todos` 现算）。
-    /// **判据⑤ 的前提**：链接行不随对象级联删，所以对象没了这一行还在，快照就还在。
-    @Published var todoNoteLinks: [TodoNoteLink] = []
 
 
     /// 正文区当前这一条（**没有 id 的草稿不算**：链接要给两端各一个 id）。
@@ -6009,15 +5852,14 @@ final class AppState: ObservableObject {
     // MARK: - 日历「选中日」那两枚入口（片 `TD-CAL-1` · 派单 `T-20261009-026`）
 
 
-    /// 「选中日直接新建」预填的**钟点**（唯一出处：口径要改只改这一处，别在两处各写一个 9）。
-    static let calendarNewTodoHour = 9
 
 
-    /// 打开「改期」框（`FR-NOTE-38` 的「日历上直接完成 / 改期」）。
-    /// 没有截止时间的任务也能改期 —— 那就是给它**挂上**一个截止时间。
+    /// 落改期：写新的 `dueAt` + 刷 `updatedAt`（改期属**内容类编辑**，见 `Todo.updatedAt` 的说明）。
+    /// 完成态**不在这里碰**（它只有 `setDone` 一条写路）—— 与编辑器保存同一条纪律。
     ///
-    /// `day` = 从日历的哪一格进的（那一回的发生日）；从清单 / 行上进 ⇒ `nil`
-    /// （没有具体哪一回，改期就只可能是「整串」）。
+    /// **重复任务**（`FR-NTS-TODO-CALENDAR-001` 判据④）：草稿带着「哪一天那一回」时，改的是**那一次** ——
+    /// 写什么由 `TodoOccurrenceEditor` 一处决定（那一串补一格跳过 + 新起一条独立记录），
+    /// 两笔由 `saveOccurrenceEdit` 在**同一个事务**里落（判据⑤的「同一次写入」）。
     func beginReschedule(_ todo: Todo, on day: Date? = nil) {
         let occurrence = day.flatMap { candidate in
             TodoOccurrence.occurs(todo, on: candidate, calendar: .current) ? candidate : nil
@@ -6035,13 +5877,6 @@ final class AppState: ObservableObject {
         )
     }
 
-
-    /// 落改期：写新的 `dueAt` + 刷 `updatedAt`（改期属**内容类编辑**，见 `Todo.updatedAt` 的说明）。
-    /// 完成态**不在这里碰**（它只有 `setDone` 一条写路）—— 与编辑器保存同一条纪律。
-    ///
-    /// **重复任务**（`FR-NTS-TODO-CALENDAR-001` 判据④）：草稿带着「哪一天那一回」时，改的是**那一次** ——
-    /// 写什么由 `TodoOccurrenceEditor` 一处决定（那一串补一格跳过 + 新起一条独立记录），
-    /// 两笔由 `saveOccurrenceEdit` 在**同一个事务**里落（判据⑤的「同一次写入」）。
     func applyReschedule() async {
         guard notesEnabled else {
             statusMessage = L(.licenseNotesNotIncluded)

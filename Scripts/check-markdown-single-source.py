@@ -86,7 +86,10 @@ FACE_ROOTS_REGISTERED = {
 }
 SCAN_DIRS = ("Core", "App", "Platform/macOS", "CLI",
              "Plugins/Notes/Sources", "Plugins/Notes/Views", "Tools/LicenseTool",
-             "Plugins/Retro/Sources", "Plugins/Retro/Views", "Plugins/Retro/CLI")
+             "Plugins/Retro/Sources", "Plugins/Retro/Views", "Plugins/Retro/CLI",
+             # 已搬成独立 target 的三族（连接 / 待办 / 导入导出）：面必须与 `Package.swift` 的生产
+             # target 同源 —— 漏一个根，那条「面外回流没人管」就一直红着，而搬进来的代码没人扫。
+             "Plugins/Connection/Sources", "Plugins/Todos/Sources", "Plugins/Export/Sources")
 DEPENDENCY_FILES = ("Package.swift", "project.yml")
 
 

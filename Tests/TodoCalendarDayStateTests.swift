@@ -216,11 +216,17 @@ final class TodoCalendarDayStateTests: XCTestCase {
         XCTAssertTrue(state.contains("TodoDragPayload.decode(payload)"), "落点先解载荷，不猜 id")
         XCTAssertTrue(state.contains("await rescheduleTodo(todo, to: day)"), "落点交给改期那一条路")
 
-        guard let body = state.range(of: "func rescheduleTodo(_ todo: Todo, to day: Date) async {") else {
+        // 取最后一份（插件实现）：宿主那份是转发壳，体内没有 `applyReschedule()`。
+        guard let body = state.range(
+            of: "func rescheduleTodo(_ todo: Todo, to day: Date) async {",
+            options: .backwards
+        ) else {
             return XCTFail("`rescheduleTodo` 不在 ⇒ 拖拽没有落点")
         }
         let tail = state[body.lowerBound...].prefix(900)
-        XCTAssertTrue(tail.contains("await applyReschedule()"),
+        // 出 target 后这一句变成 `await host?.applyReschedule()`：仍然只有一条写路，
+        // 判据认的是「走 applyReschedule」而不是「前面有没有 host?」。
+        XCTAssertTrue(tail.contains("applyReschedule()"),
                       "拖拽改期必须走 `applyReschedule()`（自己再 upsert 一次就是第二条写路）")
         XCTAssertFalse(tail.contains(".upsert("), "拖拽那条路上不许出现第二个写库点")
     }
@@ -292,8 +298,16 @@ final class TodoCalendarDayStateTests: XCTestCase {
 
     func testAppStateKeepsOneTodoArrayAndDerivesTheCalendarFromIt() throws {
         let state = try StateSourceScope.text()
-        XCTAssertEqual(state.components(separatedBy: "@Published var todos: [Todo]").count - 1, 1,
-                       "任务只有一份内存态（`todos`）")
+        // 2026-12-13：待办族出 target 后声明变成 `@Published public var todos: [Todo]`
+        // （跨模块要 `public`）。判的是「只有一份内存态」，不是修饰符写成什么样。
+        // 只数**存储声明**（带 `@Published` 的那一份）；转发壳 `var todos: [Todo] { get/set }`
+        // 是同一个存储的两扇门，不该算成第二份内存态。
+        let todoArrays = state
+            .components(separatedBy: "@Published")
+            .dropFirst()
+            .filter { $0.prefix(120).contains("var todos: [Todo]") }
+            .count
+        XCTAssertEqual(todoArrays, 1, "任务只有一份内存态（`todos`）")
         for forbidden in ["@Published var calendarTodos", "@Published var weekTodos", "@Published var dayTodos"] {
             XCTAssertFalse(state.contains(forbidden), "又冒出第二份任务数组：`\(forbidden)`")
         }

@@ -29,6 +29,10 @@ final class LocalizationCopyGateTests: XCTestCase {
             "Plugins/Notes/Sources", "Plugins/Notes/Views",
             "Plugins/Retro/Sources", "Plugins/Retro/Views", "Plugins/Retro/CLI",
             "Plugins/Connection/Sources",
+            "Plugins/Todos/Sources",
+            // 导入导出族（2026-12-14 出 target）：面与生产 target 同源 —— `Package.swift` 里
+            // 多了一个生产 root，这里不加就是判据 F 当场红（它是照着 `Package.swift` 现读的面）。
+            "Plugins/Export/Sources",
             "Tools/LicenseTool",
         ]
         static let tableFile = "Core/Localization.swift"

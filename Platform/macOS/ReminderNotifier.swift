@@ -22,7 +22,7 @@ import UserNotifications
 ///  ③ `UNUserNotificationCenter.current()` 在**没有 bundle 标识**的进程里会抛 ObjC 异常
 ///     （`swift test` 这类宿主）⇒ 本文件先判 `Bundle.main.bundleIdentifier`，
 ///     读不出就一路回「未决」，**不让测试宿主崩**。
-protocol ReminderDelivering: Sendable {
+public protocol ReminderDelivering: Sendable {
 
     /// 现在的权限那一档（读不出来 ⇒ 未决）。
     func permission() async -> ReminderPermission
@@ -43,15 +43,17 @@ protocol ReminderDelivering: Sendable {
 /// （`provisional` 是「静默投递」那一档 —— 通知真的会到，只是不打扰；把它判成「未决」会让
 /// 已经同意过的用户被反复问）；`.denied` ⇒ 被拒；`.notDetermined` 与任何将来新增的档 ⇒ **未决**
 /// （与 `ReminderPermission.normalized` 同一条兜底纪律：排在安全侧）。
-struct SystemReminderDeliverer: ReminderDelivering {
+public struct SystemReminderDeliverer: ReminderDelivering {
 
-    func permission() async -> ReminderPermission {
+    public init() {}
+
+    public func permission() async -> ReminderPermission {
         guard let center = Self.center else { return .notDetermined }
         let settings = await center.notificationSettings()
         return Self.permission(from: settings.authorizationStatus)
     }
 
-    func requestPermission() async -> ReminderPermission {
+    public func requestPermission() async -> ReminderPermission {
         guard let center = Self.center else { return .notDetermined }
         let settings = await center.notificationSettings()
         // 用户已经选过 ⇒ **不再弹框**（`requestAuthorization` 对已决定的用户是空操作，
@@ -64,7 +66,7 @@ struct SystemReminderDeliverer: ReminderDelivering {
         return Self.permission(from: after.authorizationStatus)
     }
 
-    func schedule(id: UUID, title: String, body: String?, triggerEpochMillis: Int) async {
+    public func schedule(id: UUID, title: String, body: String?, triggerEpochMillis: Int) async {
         guard let center = Self.center else { return }
         let content = UNMutableNotificationContent()
         content.title = title
@@ -84,7 +86,7 @@ struct SystemReminderDeliverer: ReminderDelivering {
         try? await center.add(request)
     }
 
-    func cancel(id: UUID) async {
+    public func cancel(id: UUID) async {
         guard let center = Self.center else { return }
         center.removePendingNotificationRequests(withIdentifiers: [id.uuidString])
         center.removeDeliveredNotifications(withIdentifiers: [id.uuidString])

@@ -41,6 +41,12 @@ final class EmptyActionButtonGateTests: XCTestCase {
             "App/Features/Metadata/AppState+Metadata.swift",
             "App/Features/Export/AppState+Export.swift",
             "App/Features/Workspace/AppState+Workspace.swift",
+            // 待办族（31 状态 / 35 操作）已搬进独立 target：守卫跟着文件走。
+            "Plugins/Todos/Sources/TodosFeature.swift",
+            "Plugins/Connection/Sources/ConnectionFeature.swift",
+            // 导入导出族（9 状态 / 16 操作）同样已搬走 —— 它的空守卫（导出外发日志那一处）
+            // 现在长在操作那个文件里，不进来就成了一条「台账陈旧」。
+            "Plugins/Export/Sources/ExportFeature+Operations.swift",
         ]
         static var stateFiles: [String] { [stateFile] + featureStateFiles }
         static let viewDirs = ["App/Views", "Plugins/Notes/Views"]
@@ -81,6 +87,11 @@ final class EmptyActionButtonGateTests: XCTestCase {
         pattern: #"(=\s*L\(|=\s*ErrorPresenter|=\s*CLIFailureText|=\s*LocalizationManager"#
             + #"|\bthrow\b"#
             + #"|\b(?:statusMessage|errorMessage|failureReason)\s*="#
+            // 分层之后「给用户那句话」可能交给宿主去呈现：`host.reportStatus(L(…))` /
+            // `host.reportError(L(…))` / `host.reportTabStatus(L(…), for:)` —— 与直接赋给
+            // `statusMessage` 是同一件事（说的是同一句话），判据要认这一形状，否则搬家一次
+            // 就把「可点 + 给理由」这条处置判成「没有给用户的话」。
+            + #"|\b(?:reportStatus|reportError|reportTabStatus)\s*\(\s*L\("#
             + #"|(?:title|text)\s*:\s*L\("#
             + #"|\b\w*(?:Message|Error|Notice)\s*=\s*\S)"#)
 
@@ -351,6 +362,10 @@ final class EmptyActionButtonGateTests: XCTestCase {
             for (index, line) in content.components(separatedBy: "\n").enumerated() {
                 let range = NSRange(line.startIndex..<line.endIndex, in: line)
                 if pattern.firstMatch(in: line, range: range) != nil {
+                    // 转发壳不算第二处定义：分层之后宿主留一行
+                    // `var todoEditorHasContent: Bool { todosFeature.todoEditorHasContent }`
+                    // —— 那是**把调用点留在原处**的桥，判据属性仍然只有插件里那一份。
+                    if line.contains("Feature." + predicate) { continue }
                     hits.append("`\(relative):\(index + 1)`")
                 }
             }
