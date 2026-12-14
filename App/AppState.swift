@@ -10,6 +10,7 @@ import DoyahExportCore
 import DoyahMetadataCore
 import DoyahQueryCore
 import DoyahNotesFeatureCore
+import DoyahWorkspaceCore
 
 /// **笔记编辑器的模式**（片 `N2-3a`「单击预览」· 人类主人令 `T-20261007-004` 第三节第 3 条）。
 ///
@@ -92,6 +93,13 @@ final class AppState: ObservableObject {
     /// 编进 `DoyahCore`）—— 这一族搬的只有界面那一半（列表 / 导航 / 检索 / 编辑器 / 附件 /
     /// 历史版本 / 私密 / 浏览与组织）。
     let notesFeature = NotesFeature()
+    /// **工作区族**（`DoyahWorkspaceCore`）：20 个面板开合开关 + 页签 / 选中 / 事务 / 下方面板
+    /// 这几格状态与 18 个操作都在插件里，宿主只留一个引用 + 一组转发
+    /// （`App/Features/Workspace/AppState+Workspace.swift`）。
+    ///
+    /// 这一族原先状态散在宿主类体十余处（面板开合开关满仓、页签与事务表在中间）—— 搬完之后
+    /// 「工作区这一族有哪些状态」一眼可见，命令面板的每个分支也只落既有入口。
+    let workspaceFeature = WorkspaceFeature()
     /// 插件的 `objectWillChange` 要转发给宿主：视图观察的是 `AppState`，不转发则状态变了界面不刷新。
     var todosForwarding: AnyCancellable?
     var connectionForwarding: AnyCancellable?
@@ -99,6 +107,7 @@ final class AppState: ObservableObject {
     var metadataForwarding: AnyCancellable?
     var queryForwarding: AnyCancellable?
     var notesForwarding: AnyCancellable?
+    var workspaceForwarding: AnyCancellable?
 
     /// 侧边栏里**被折叠**的连接分组（FR-CONN-15）。
     ///
@@ -132,22 +141,20 @@ final class AppState: ObservableObject {
     ///
     /// **不是 `@Published`**：写它**不该**触发一次重绘（它不参与画面）。
     let objectTreeRefreshGate = ObjectTreeRefreshGate()
-    /// 当前查询目标数据库（上下文栏选择）。
-    @Published var selectedDatabase: String?
+    /// 当前查询目标数据库 / 页签列表 / 选中项**已搬进 `DoyahWorkspaceCore.WorkspaceFeature`**
+    /// （`Plugins/Workspace/Sources`）—— 宿主只留转发（`App/Features/Workspace/AppState+Workspace.swift`）。
     /// 当前服务器上当前用户可连接的数据库列表。
     @Published var availableDatabases: [String] = []
     @Published var isLoadingDatabases = false
     @Published var databaseError: String?
-    @Published var tabs: [QueryTab] = []
-    @Published var selectedTabID: UUID?
     /// 保存的查询片段（书签）。**已搬进 `DoyahQueryCore.QueryFeature`** —— 宿主只留转发。
     /// 已保存的**可执行任务**定义（`sql-tasks.json`，`FR-STD-DB-TASK-001`）。
     ///
     /// 与 `savedQueries` 分开两份：那边是 SQL 片段（书签），这边是带「连接 / 目标库 / 读写模式 /
     /// 行数上限 / 要不要审批」的可执行任务 —— 混成一份文件，两种语义迟早互相污染。
     @Published var sqlTasks: [SQLTaskDefinition] = []
-    /// 每个页签当前绑定的任务（tabID → 任务 id）。绑定着的时候，执行前要过 `SQLTaskGuard`。
-    @Published var boundSQLTaskIDs: [UUID: UUID] = [:]
+    /// 每个页签当前绑定的任务（tabID → 任务 id）**已搬进 `DoyahWorkspaceCore.WorkspaceFeature`** ——
+    /// 宿主只留转发。
 
     /// 查询编辑器里**正在编辑的文本**（队列 `L-148`）。
     ///
@@ -187,8 +194,7 @@ final class AppState: ObservableObject {
 
     /// 调试会话（`FR-STD-WS-TOOL-003`）。与编辑区 AI 同一个理由：菜单与工作区面板分处两棵树。
     let debugSession = DebugSessionModel()
-    /// 调试面板是否呈现。
-    @Published var isDebugPanelPresented = false
+    /// 调试面板的呈现开关**已搬进 `DoyahWorkspaceCore.WorkspaceFeature`**（宿主只留转发）。
     /// 钥匙串里是否已有 Key（界面显示「已配置 / 未配置」）。
     @Published var hasAgentAPIKey = false
 
@@ -351,10 +357,7 @@ final class AppState: ObservableObject {
     /// 「外观」面板（FR-EDIT-33：强调色可配置）。
     @Published var isAppearancePresented = false
 
-    /// 「连接设置」面板（FR-CONN-20：保活心跳的开关与间隔）。
-    ///
-    /// 保活是**应用级**策略，所以开关不放连接表单 —— 放那儿会让人以为它是逐连接的属性。
-    @Published var isConnectionSettingsPresented = false
+    /// 「连接设置」面板的呈现开关**已搬进 `DoyahWorkspaceCore.WorkspaceFeature`**（宿主只留转发）。
 
     // MARK: - 应用主题（FR-EDIT-26）
 
@@ -423,11 +426,8 @@ final class AppState: ObservableObject {
         NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
     }
 
-    /// 「数据库统计」面板（FR-DIAG-04）。
-    @Published var isDatabaseStatsPresented = false
-
-    /// 「慢查询排行」面板（FR-DIAG-03）。
-    @Published var isSlowQueryPresented = false
+    /// 「数据库统计」与「慢查询排行」两张面板的呈现开关**已搬进
+    /// `DoyahWorkspaceCore.WorkspaceFeature`**（宿主只留转发）。
 
     // 对话式诊断（FR-AI-03）：面板状态与取证结果。
     // 与 Core 的分工：这里只负责"把证据取回来、把回答交出去解读"，判据全在 Core。
@@ -601,13 +601,8 @@ final class AppState: ObservableObject {
     // 上一次「存进笔记」**没有重复存**、而是指回的那条已有笔记（队列 `L-134`）。
     // 界面据此给一个「打开那条」的入口 —— 只有真的发生了「同指纹已存在」才有值。
     // **已搬进 `NotesFeature`**（写它的两条路都在插件里），宿主只留转发。
-    /// 「Schema 对比与同步」面板（FR-DDL-04）。
-    @Published var isSchemaDiffPresented = false
-    /// ER 图面板（FR-DDL-05）：由外键元数据画的图。
-    @Published var isERDiagramPresented = false
-
-    /// 「服务器级对象」面板（FR-SESS-03）：角色 / 表空间 / 扩展的浏览与增删改。
-    @Published var isServerObjectsPresented = false
+    /// 「Schema 对比与同步」/「ER 图」/「服务器级对象」三张面板的呈现开关**已搬进
+    /// `DoyahWorkspaceCore.WorkspaceFeature`**（宿主只留转发）。
 
     /// 多个外键目标时的待选择请求（FR-DATA-06）。
     /// 结果来源表上**真的挂着外键的列**（FR-DATA-06 的入口判定用）。
@@ -798,8 +793,7 @@ final class AppState: ObservableObject {
     @Published var planIncludeBuffers = false
     @Published var planUseJSON = true
 
-    /// 「自然语言 → SQL」面板的呈现开关（菜单命令驱动）。
-    @Published var isAgentSQLPresented = false
+    /// 「自然语言 → SQL」面板的呈现开关**已搬进 `DoyahWorkspaceCore.WorkspaceFeature`**。
 
     // MARK: 执行审批与审计（FR-AI-09 / NFR-AI-03）
 
@@ -827,11 +821,9 @@ final class AppState: ObservableObject {
     // 它的加载状态不该惊动整个窗口（同族的病与修法见 `QueryEditorBuffer`）。
     // 本类只留两件**与全局有关**的事：外发日志面板、下载用的授权目录。
 
-    /// 统一外发日志面板（NFR-SEC-08）。
-    @Published var isEgressLogPresented = false
+    /// 统一外发日志面板的呈现开关**已搬进 `DoyahWorkspaceCore.WorkspaceFeature`**（宿主只留转发）。
     // 面板的读数（`egressEntries` / `egressMessage` / `egressError`）与日志落点（`egressLog`）
     // 已随导出族搬进 `DoyahExportCore.ExportFeature`（转发见 `App/Features/Export/AppState+Export.swift`）。
-    // 这里只剩呈现开关 —— 它属于界面，不归那一族。
     /// 审计记录（读自本地 JSONL，顺序 = 写入顺序 = 时间顺序）。
     @Published var agentAuditRecords: [AgentActionRecord] = []
     @Published var isAgentAuditLoading = false
@@ -881,8 +873,7 @@ final class AppState: ObservableObject {
 
     // MARK: 备份 / 恢复面板（FR-IO-04）
 
-    /// 面板是否呈现。
-    @Published var isBackupRestorePresented = false
+    /// 面板是否呈现**已搬进 `DoyahWorkspaceCore.WorkspaceFeature`**（宿主只留转发）。
     // 执行日志（`backupRestoreLog`）与「正在执行」（`isBackupRunning`）已随导出族搬进
     // `DoyahExportCore.ExportFeature` —— 宿主只留转发（`App/Features/Export/AppState+Export.swift`）。
 
@@ -1035,19 +1026,8 @@ final class AppState: ObservableObject {
         didSet { UserDefaults.standard.set(Double(lowerPaneHeight), forKey: "ui.lowerPaneHeight") }
     }
 
-    /// 当前选中的下方面板页签。
-    @Published var lowerPaneTab: LowerPaneTab =
-        LowerPaneTab(rawValue: UserDefaults.standard.string(forKey: "ui.lowerPaneTab") ?? "") ?? .problem {
-        didSet {
-            UserDefaults.standard.set(lowerPaneTab.rawValue, forKey: "ui.lowerPaneTab")
-            // 用户在**非 Database 段**又自己换了一枚（比如在工作区段点「输出」）⇒ 那次「历史」
-            // 不再需要恢复 —— 「恢复上次选中」恢复的是**切走那一刻**的选中；之后用户明确点过
-            // 别的，就听用户当下的（否则切回来会把他刚点的那一枚顶掉）。
-            if !isHistoryPaneAvailable, lowerPaneTab != .history {
-                restoresHistoryTabOnReturnToDatabase = false
-            }
-        }
-    }
+    /// 下方面板页签的选中项（`lowerPaneTab`）**已搬进 `DoyahWorkspaceCore.WorkspaceFeature`**
+    /// （含它的 `didSet` 与 `restoresHistoryTabOnReturnToDatabase` 标记）—— 宿主只留转发。
 
     /// 下方面板的页签里**这一档可见的那几枚**（外层页签条只画它给的那几枚）。
     ///
@@ -1062,13 +1042,9 @@ final class AppState: ObservableObject {
     }
 
     /// 「历史」页签本档可见吗（`FR-EDIT-10` 的段条件：仅 Database 客户端段）。
-    var isHistoryPaneAvailable: Bool { selectedActivityItem == .database }
-
-    /// 切段前「历史」是不是正被选中 —— 供「切回 Database 段 ⇒ 恢复上次选中」用。
+    /// **已随工作区族搬进 `DoyahWorkspaceCore.WorkspaceFeature`** —— 宿主只留转发。
     ///
-    /// **记在内存里、不落盘**：它记的是「上一次在 Database 段选的是哪一枚」，而落盘的
-    /// `ui.lowerPaneTab` 记的是**当前真正生效的那一枚**（切到工作区段时是终端）。
-    var restoresHistoryTabOnReturnToDatabase = false
+    /// 切段前「历史」是不是正被选中（`restoresHistoryTabOnReturnToDatabase`）同样已搬进插件。
 
 
 
@@ -1194,20 +1170,9 @@ final class AppState: ObservableObject {
     // `App/Features/Export/AppState+Export.swift`）—— 它只被那一族读，宿主不再持有第二份引用。
 
 
-    /// 连接缓存键：同一个「已保存连接」可以在多个数据库上各持有一条连接。
-    struct ServiceKey: Hashable {
-        let connectionID: UUID
-        let database: String
-    }
-
-    /// 事务上下文：**按「连接 + 数据库」归属**（FR-EXEC-15）。
-    ///
-    /// 事务属于连接会话而不是页签：同一连接下的多个页签共用一条连接，因此也共用同一个事务。
-    /// 这也是界面必须把它显示出来的原因 —— 在别的页签里提交 / 回滚，会影响你手上这条语句。
-    ///
-    /// 它**不随查询族搬走**：换连接时要结算它（连接族）、界面要显示它（事务控件），
-    /// 查询族执行时按 `QueryHost` 的两个窄口（`transactionSession` / `setTransactionSession`）读写。
-    @Published internal(set) var transactionSessions: [ServiceKey: TransactionSession] = [:]
+    /// 连接缓存键 `ServiceKey` 与事务上下文（`transactionSessions`）**已随工作区族搬进
+    /// `DoyahWorkspaceCore`**（`Plugins/Workspace/Sources/WorkspaceFeatureTypes.swift`）——
+    /// 宿主只留 `typealias ServiceKey`（在 `App/Features/Workspace/AppState+Workspace.swift`）与转发。
 
     var services: [ServiceKey: any DatabaseService] = [:]
 
@@ -1274,6 +1239,11 @@ final class AppState: ObservableObject {
         // 偏好那一格已随笔记族搬进 `NotesFeature`（插件构造时自己读过一次盘），这里只取它派生首屏。
         let landing = notesFeature.noteLandingPage
         notesModule = landing.module
+        // 工作区插件先挂宿主再改页签：**构造末尾的 `syncLowerPaneTabWithSegment()` 要问
+        // `selectedActivityItem`**（口径在宿主，宿主没挂上就会退回默认段）。`host` / `textProvider`
+        // 是装配期写一次的配置，不是 `objectWillChange` 桥接 —— 桥接仍挂 init 末尾。
+        workspaceFeature.host = self
+        workspaceFeature.textProvider = textResolver
         let firstTab = QueryTab(title: L(.workspaceTabTitle, tabNumbers.next()))
         tabs = [firstTab]
         selectedTabID = firstTab.id
@@ -1353,15 +1323,20 @@ final class AppState: ObservableObject {
         notesForwarding = notesFeature.objectWillChange.sink { [weak self] in
             self?.objectWillChange.send()
         }
+        // 工作区插件同理：不转发 ⇒ 页签 / 选中 / 事务表 / 面板开合开关变了，界面一个都不刷新
+        // （编译过、界面就是不动 —— 比编译错难查）。宿主侧那二十多格全是转发（计算属性），
+        // 变化只可能来自插件这一份。
+        workspaceForwarding = workspaceFeature.objectWillChange.sink { [weak self] in
+            self?.objectWillChange.send()
+        }
     }
 
     var selectedConnection: ConnectionConfig? {
         connections.first { $0.id == selectedConnectionID }
     }
 
-    var selectedTab: QueryTab? {
-        tabs.first { $0.id == selectedTabID }
-    }
+    /// 当前选中的查询页签（`selectedTab` / `activeQueryTab` / `activeTabIDForEditor` 三枚）
+    /// **已随工作区族搬进 `DoyahWorkspaceCore.WorkspaceFeature`** —— 宿主只留转发。
 
     func serverInfo(for connectionID: UUID) -> ServerInfo? {
         serverInfos[connectionID]
@@ -1835,10 +1810,8 @@ final class AppState: ObservableObject {
     /// 所以选中项必须放在两个入口都能读到的地方。
     @Published var selectedTreeObject: DatabaseObject?
 
-    /// 全库对象搜索面板（FR-META-12 的界面部分）的呈现开关。
-    ///
-    /// 面板挂在 `MainWindow` 上（那里永远在视图树里），由对象树的工具条按钮与 ⌘K 一起打开。
-    @Published var isObjectSearchPresented = false
+    /// 全库对象搜索面板（FR-META-12 的界面部分）的呈现开关**已搬进
+    /// `DoyahWorkspaceCore.WorkspaceFeature`**（宿主只留转发）。
 
     // MARK: - 对象树：连接 / 断开 / 建库权限（FR-META-11）
 
@@ -1857,10 +1830,8 @@ final class AppState: ObservableObject {
     /// 记录预览（由设计面板在用户点「执行/应用」时把**当时展示的脚本**交进来）。
     func recordDDLPreview(_ script: String) { previewedDDLScript = script }
 
-    /// 未保存关闭的待确认页签（`nil` = 没有待确认）。
-    @Published var pendingCloseTabID: UUID?
-    /// 已确认关闭的页签快照（内存，有界；详设 `T-4.4-08`）。
-    @Published internal(set) var closedTabSnapshots = ClosedTabSnapshotStore()
+    /// 未保存关闭的待确认页签与已确认关闭的快照**已搬进 `DoyahWorkspaceCore.WorkspaceFeature`**
+    /// （宿主只留转发）。
 
 
 
@@ -2766,8 +2737,8 @@ final class AppState: ObservableObject {
         }
     }
 
-    /// 例行候选面板（FR-AI-14 的界面入口）。
-    @Published var isRoutineCandidatesPresented = false
+    /// 例行候选面板（FR-AI-14 的界面入口）的呈现开关**已搬进
+    /// `DoyahWorkspaceCore.WorkspaceFeature`**（宿主只留转发）。
 
     /// 最近一次评估结果（`nil` = 还没算过）。
     @Published internal(set) var routineReport: RoutineCandidate.Report?
@@ -3503,7 +3474,7 @@ final class AppState: ObservableObject {
 
     // MARK: - 命令面板（FR-EDIT-25）
 
-    @Published var isCommandPalettePresented = false
+    /// 命令面板的呈现开关**已搬进 `DoyahWorkspaceCore.WorkspaceFeature`**（宿主只留转发）。
 
     /// 标题栏搜索栏的输入（FR-EDIT-37，2026-09-30 需求提出者「标题后面居中可以放一个长长的搜索栏」）。
     ///
@@ -3518,13 +3489,9 @@ final class AppState: ObservableObject {
 
 
 
-    /// 面板里"浏览/DDL/会话"等条目需要宿主视图提供对象；这里用标志位把请求交回界面，
-    /// 由它在**当前选中的对象**（`selectedTreeObject`）上打开对应面板 ——
-    /// 面板是通用入口，不该硬编码某个对象、也不该自己猜一个。
-    @Published var isBrowseRowsCommandPresented = false
-    @Published var isSessionCommandPresented = false
-    @Published var isLockCommandPresented = false
-    @Published var isSyntheticCommandPresented = false
+    /// 「浏览数据 / 合成数据 / 会话 / 锁」四枚命令面板开关**已搬进
+    /// `DoyahWorkspaceCore.WorkspaceFeature`**（宿主只留转发）—— 下面注释仍说明它们为什么在
+    /// 宿主视图够得着的地方（「呈现方挂在单个视图上」那条规矩）。
 
     // MARK: 对象树里的面板目标（为什么放这里，而不是留在 ObjectTreeView 的 @State）
     //
@@ -3540,16 +3507,16 @@ final class AppState: ObservableObject {
     @Published var isPropertiesPresented = false
     @Published var isDropDatabasePresented = false
     @Published var isPrivilegePanelPresented = false
-    /// 切换连接（⌘K → 切换连接）：侧栏与查询上下文栏都有连接选择器，但没有全局入口，
-    /// 所以这条命令弹一个**最小可用的**切换 sheet（见 `MainWindow` 的 `ConnectionSwitchSheet`）。
-    @Published var isConnectionSwitchPresented = false
+    /// 切换连接（⌘K → 切换连接）那枚 sheet 的呈现开关**已搬进
+    /// `DoyahWorkspaceCore.WorkspaceFeature`**（宿主只留转发）。
     // 注意：`isEgressLogPresented` 已经存在（外发日志面板用的就是它），
     // 这里**不要**再声明一遍 —— 本轮我就多写了一次，编译报 "ambiguous use"。
-    /// 快捷键帮助（⌘K → 帮助）：与工具栏那个 help 气泡共用 `ShortcutHelpContent`，
-    /// 不在这里再抄一份快捷键清单（抄两份迟早只改一处）。
-    @Published var isShortcutHelpCommandPresented = false
+    /// 快捷键帮助（⌘K → 帮助）的呈现开关**已搬进 `DoyahWorkspaceCore.WorkspaceFeature`**；
+    /// 与工具栏那个 help 气泡共用 `ShortcutHelpContent`，不在这里再抄一份快捷键清单
+    /// （抄两份迟早只改一处）。
 
-    var activeTabIDForEditor: UUID { activeQueryTab?.id ?? UUID() }
+    /// 编辑器命令该作用在哪个页签上（`activeTabIDForEditor`）**已随工作区族搬进
+    /// `DoyahWorkspaceCore.WorkspaceFeature`** —— 宿主只留转发。
 
 
     // MARK: - 查询参数（FR-EXEC-17）
@@ -3639,8 +3606,8 @@ final class AppState: ObservableObject {
 
     // MARK: - 导入（FR-IO-03 的界面入口）
 
-    /// 导入面板是否呈现（「文件」菜单与 ⌘K 命令 `importData` 都打开它）。
-    @Published var isImportPresented = false
+    /// 导入面板是否呈现（「文件」菜单与 ⌘K 命令 `importData` 都打开它）**已搬进
+    /// `DoyahWorkspaceCore.WorkspaceFeature`**（宿主只留转发）。
     @Published internal(set) var isImportRunning = false
     /// 0…1；COPY 路径只有 0 / 0.5 / 1 三档（驱动一次性提交整段数据，取不到更细的粒度）。
     @Published internal(set) var importProgress: Double = 0
@@ -4126,13 +4093,8 @@ final class AppState: ObservableObject {
 
     static let noConnectionID = UUID()
 
-    static var textContentTypes: [UTType] {
-        var types: [UTType] = [.plainText, .text, .sourceCode]
-        if let sql = UTType(filenameExtension: "sql") {
-            types.insert(sql, at: 0)
-        }
-        return types
-    }
+    /// 打开 / 保存 SQL 与文本文件时的内容类型**已随工作区族搬进
+    /// `DoyahWorkspaceCore.WorkspaceFeature`** —— 这里只留静态转发（`AppState.textContentTypes` 读法仍成立）。
 
     // MARK: - 工作区文件监听（实时感知磁盘改动 ⇒ 页签重载）
 
@@ -4272,13 +4234,8 @@ final class AppState: ObservableObject {
     // MARK: - 事务模式（FR-EXEC-15）
 
     /// 当前选中的查询页签（浏览器页签没有 SQL，不参与事务界面）。
-    var activeQueryTab: QueryTab? {
-        if let selectedTabID, let tab = tabs.first(where: { $0.id == selectedTabID }) {
-            return tab
-        }
-        return tabs.last
-    }
-
+    /// **已随工作区族搬进 `DoyahWorkspaceCore.WorkspaceFeature`** —— 宿主只留转发。
+    ///
     /// 当前页签所在连接上的事务状态；连接未知时为 nil（界面据此隐藏事务控件）。
     var activeTransactionSession: TransactionSession? {
         guard let tab = activeQueryTab, let key = transactionKey(for: tab) else { return nil }

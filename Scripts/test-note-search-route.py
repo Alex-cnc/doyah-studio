@@ -80,6 +80,7 @@ PRODUCTION_STUBS = {
     "Plugins/Metadata/Sources": "夹具：生产面占位（元数据族）",
     "Plugins/Query/Sources": "夹具：生产面占位（查询族）",
     "Plugins/NotesFeature/Sources": "夹具：生产面占位（笔记族；判定面里的入口 / 出口就在这一格）",
+    "Plugins/Workspace/Sources": "夹具：生产面占位（工作区族）",
 }
 # 登记的面外根（判据要求它存在、且不是生产目录）
 OUTSIDE_STUBS = {"Vendor": "夹具：登记的面外根占位"}

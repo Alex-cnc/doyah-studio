@@ -108,6 +108,14 @@ let package = Package(
             dependencies: ["DoyahCore"],
             path: "Plugins/NotesFeature/Sources"
         ),
+        // 工作区族（第八批真分层）：页签 / 编辑提交点 / 面板开合 / 事务命令 / 命令面板。
+        // 工作区独占的状态（20 个面板开合开关 + 页签 / 选中 / 事务 / 下方面板）与 18 个操作
+        // 都在插件里，宿主只留引用 + 一组转发 + 一个 `WorkspaceHost`。
+        .target(
+            name: "DoyahWorkspaceCore",
+            dependencies: ["DoyahCore"],
+            path: "Plugins/Workspace/Sources"
+        ),
         .executableTarget(
             name: "DoyahCLI",
             // 为什么 CLI 也要平台模块：`agent im` 的 Secret 必须写进**和 App 同一条**
@@ -145,6 +153,9 @@ let package = Package(
                 // 笔记族插件（第七批真分层）：笔记界面独占的状态与操作都在插件里
                 // （库本身仍在 `DoyahCore`；这一族只把界面那一半搬出去）。
                 "DoyahNotesFeatureCore",
+                // 工作区族插件（第八批真分层）：页签 / 选中 / 事务 / 下方面板与面板开合开关
+                // 都在插件里（`WorkspaceFeature` + `WorkspaceHost`）。
+                "DoyahWorkspaceCore",
                 // 周报阅读器（片 `M7-HOST`，装配面自 2026-11-03 起）：同一包内的 target，
                 // 不再是跨包 product ⇒ 模块名 `DoyahRetroUI` 不变，外部 import 一个字不用改。
                 "DoyahRetroUI"
@@ -174,6 +185,8 @@ let package = Package(
                 "DoyahQueryCore",
                 // 笔记族已出宿主：同理（`NotesFeature` 的编辑器 / 检索 / 组织状态可单独构造与判）。
                 "DoyahNotesFeatureCore",
+                // 工作区族已出宿主：同理（`WorkspaceFeature` 的页签 / 事务 / 面板开合可单独构造与判）。
+                "DoyahWorkspaceCore",
                 // 账号与同步界面（片 `云F`）：本目标里那一条判据要打在**真界面模型**上
                 // （`App/Auth/AccountFlowModel.swift`），而不是在测试里另写一份规则 ——
                 // 所以这里多一条到 App 可执行目标的依赖。SwiftPM 本来就会为

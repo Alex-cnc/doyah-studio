@@ -39,6 +39,8 @@ final class LocalizationCopyGateTests: XCTestCase {
             "Plugins/Query/Sources",
             // 笔记族（2026-12-14 出 target）：同一族的面 —— 判据 F 是照 `Package.swift` 现读的，不加当场红。
             "Plugins/NotesFeature/Sources",
+            // 工作区族（2026-12-14 出 target）：同一族的面 —— 判据 F 是照 `Package.swift` 现读的。
+            "Plugins/Workspace/Sources",
             "Tools/LicenseTool",
         ]
         static let tableFile = "Core/Localization.swift"

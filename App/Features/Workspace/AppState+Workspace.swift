@@ -1,259 +1,310 @@
 import AppKit
 import Combine
 import Foundation
+import SwiftUI
 import UniformTypeIdentifiers
 import DoyahCore
 import DoyahPlatform
+import DoyahWorkspaceCore
 
-// MARK: - 工作区
-
-/// 工作区族（23 个函数）：页签 / 编辑器 / 光标选区 / 面板分栏 / 终端 / 命令面板。
+// MARK: - 工作区（宿主侧的转发与装配）
+//
+// 状态与操作**已经搬进 `DoyahWorkspaceCore.WorkspaceFeature`**：工作区独占的 20 个面板开合开关
+// 与 8 格带发布属性的状态（页签 / 选中 / 事务 / 下方面板）+ 2 格非发布属性状态由它声明，
+// 18 个操作由它实现（源码在 `Plugins/Workspace/Sources/`，按「页签 / 命令面板 / 事务 / 任务定义」
+// 四个文件分开）。本文件只剩四样东西：
+//   ① 转发：让全仓调用点先不用改（`tabs` / `selectedTabID` / `closeTab(_:)` / `presentCommandPalette()` / …）；
+//   ② 装配：把宿主能力按 `WorkspaceHost` 那张表递给它；
+//   ③ 二十枚 `bindingXxx` 反投影（视图里 `$appState.xxx` 的 `$` 投影搬不走）；
+//   ④ 六条**不归工作区状态**的宿主实现（`presentDebugPanel(tabs:)` / 工作区文件监听开停 /
+//      笔记编辑器的三条装载入口）—— 它们拿的是 App target 的类型或归笔记族。
+//
+// 为什么先转发而不是一次改到位：`performPaletteCommand` 38 处、`updateTab` 15 处、
+// `openSQLInNewTab` 13 处、`startWorkspaceWatching` 13 处，分布在视图 / 探针 / 判据里 ——
+// 一次全改会与「状态归属」这一件事绑在同一笔提交里，红了分不清是搬家错还是改名错。
+// 下一批专门做改名（`appState.tabs` ⇒ `appState.workspaceFeature.tabs` + 视图改
+// `@EnvironmentObject`），改完这些转发一并删掉。
+//
+// **`bindingXxx` 二十枚**：这一族有二十处视图走 `$appState.isXxxPresented`（`$` 投影搬不走）：
+//   · `MainWindow` 十六张 sheet（命令面板 / 连接设置 / 数据库统计 / 慢查询 / Schema 对比 /
+//     ER 图 / 服务器级对象 / 自然语言 SQL / 外发日志 / 快捷键帮助 / 切换连接 / 对象搜索 /
+//     例行候选 / 备份恢复 / 导入）
+//   · `WorkspaceAreaView` 的调试面板
+//   · `ConnectionListView` 四张 sheet（浏览数据 / 合成数据 / 会话 / 锁）
 extension AppState {
 
-    /// **提交点**：把编辑器缓冲里的草稿写回权威副本。
-    ///
-    /// 读 `tab.sql` 的入口（执行、保存、关闭、切页签）都要先调它，否则会读到旧 SQL ——
-    /// 这是 `L-148` 这条修法**唯一**需要小心的地方。
+    // MARK: - 状态转发（A 类 · 面板开合开关；读 / 写都落到插件那一份，宿主不再另存）
+
+    /// 「自然语言 → SQL」面板的呈现开关。
+    var isAgentSQLPresented: Bool {
+        get { workspaceFeature.isAgentSQLPresented }
+        set { workspaceFeature.isAgentSQLPresented = newValue }
+    }
+
+    /// 备份 / 恢复面板是否呈现。
+    var isBackupRestorePresented: Bool {
+        get { workspaceFeature.isBackupRestorePresented }
+        set { workspaceFeature.isBackupRestorePresented = newValue }
+    }
+
+    /// 「浏览数据」命令面板的呈现开关。
+    var isBrowseRowsCommandPresented: Bool {
+        get { workspaceFeature.isBrowseRowsCommandPresented }
+        set { workspaceFeature.isBrowseRowsCommandPresented = newValue }
+    }
+
+    /// 命令面板的呈现开关。
+    var isCommandPalettePresented: Bool {
+        get { workspaceFeature.isCommandPalettePresented }
+        set { workspaceFeature.isCommandPalettePresented = newValue }
+    }
+
+    /// 「连接设置」面板的呈现开关。
+    var isConnectionSettingsPresented: Bool {
+        get { workspaceFeature.isConnectionSettingsPresented }
+        set { workspaceFeature.isConnectionSettingsPresented = newValue }
+    }
+
+    /// 切换连接 sheet 的呈现开关。
+    var isConnectionSwitchPresented: Bool {
+        get { workspaceFeature.isConnectionSwitchPresented }
+        set { workspaceFeature.isConnectionSwitchPresented = newValue }
+    }
+
+    /// 「数据库统计」面板的呈现开关。
+    var isDatabaseStatsPresented: Bool {
+        get { workspaceFeature.isDatabaseStatsPresented }
+        set { workspaceFeature.isDatabaseStatsPresented = newValue }
+    }
+
+    /// 调试面板是否呈现。
+    var isDebugPanelPresented: Bool {
+        get { workspaceFeature.isDebugPanelPresented }
+        set { workspaceFeature.isDebugPanelPresented = newValue }
+    }
+
+    /// ER 图面板的呈现开关。
+    var isERDiagramPresented: Bool {
+        get { workspaceFeature.isERDiagramPresented }
+        set { workspaceFeature.isERDiagramPresented = newValue }
+    }
+
+    /// 统一外发日志面板的呈现开关。
+    var isEgressLogPresented: Bool {
+        get { workspaceFeature.isEgressLogPresented }
+        set { workspaceFeature.isEgressLogPresented = newValue }
+    }
+
+    /// 导入面板是否呈现。
+    var isImportPresented: Bool {
+        get { workspaceFeature.isImportPresented }
+        set { workspaceFeature.isImportPresented = newValue }
+    }
+
+    /// 锁命令面板的呈现开关。
+    var isLockCommandPresented: Bool {
+        get { workspaceFeature.isLockCommandPresented }
+        set { workspaceFeature.isLockCommandPresented = newValue }
+    }
+
+    /// 全库对象搜索面板的呈现开关。
+    var isObjectSearchPresented: Bool {
+        get { workspaceFeature.isObjectSearchPresented }
+        set { workspaceFeature.isObjectSearchPresented = newValue }
+    }
+
+    /// 例行候选面板的呈现开关。
+    var isRoutineCandidatesPresented: Bool {
+        get { workspaceFeature.isRoutineCandidatesPresented }
+        set { workspaceFeature.isRoutineCandidatesPresented = newValue }
+    }
+
+    /// 「Schema 对比与同步」面板的呈现开关。
+    var isSchemaDiffPresented: Bool {
+        get { workspaceFeature.isSchemaDiffPresented }
+        set { workspaceFeature.isSchemaDiffPresented = newValue }
+    }
+
+    /// 「服务器级对象」面板的呈现开关。
+    var isServerObjectsPresented: Bool {
+        get { workspaceFeature.isServerObjectsPresented }
+        set { workspaceFeature.isServerObjectsPresented = newValue }
+    }
+
+    /// 会话命令面板的呈现开关。
+    var isSessionCommandPresented: Bool {
+        get { workspaceFeature.isSessionCommandPresented }
+        set { workspaceFeature.isSessionCommandPresented = newValue }
+    }
+
+    /// 快捷键帮助的呈现开关。
+    var isShortcutHelpCommandPresented: Bool {
+        get { workspaceFeature.isShortcutHelpCommandPresented }
+        set { workspaceFeature.isShortcutHelpCommandPresented = newValue }
+    }
+
+    /// 「慢查询排行」面板的呈现开关。
+    var isSlowQueryPresented: Bool {
+        get { workspaceFeature.isSlowQueryPresented }
+        set { workspaceFeature.isSlowQueryPresented = newValue }
+    }
+
+    /// 合成数据命令面板的呈现开关。
+    var isSyntheticCommandPresented: Bool {
+        get { workspaceFeature.isSyntheticCommandPresented }
+        set { workspaceFeature.isSyntheticCommandPresented = newValue }
+    }
+
+    // MARK: - 状态转发（B 类 · 页签 / 选中 / 事务 / 下方面板）
+
+    /// 查询页签。
+    var tabs: [QueryTab] {
+        get { workspaceFeature.tabs }
+        set { workspaceFeature.tabs = newValue }
+    }
+
+    /// 当前选中的页签 id。
+    var selectedTabID: UUID? {
+        get { workspaceFeature.selectedTabID }
+        set { workspaceFeature.selectedTabID = newValue }
+    }
+
+    /// 当前查询目标数据库（上下文栏选择）。
+    var selectedDatabase: String? {
+        get { workspaceFeature.selectedDatabase }
+        set { workspaceFeature.selectedDatabase = newValue }
+    }
+
+    /// 每个页签当前绑定的任务（tabID → 任务 id）。
+    var boundSQLTaskIDs: [UUID: UUID] {
+        get { workspaceFeature.boundSQLTaskIDs }
+        set { workspaceFeature.boundSQLTaskIDs = newValue }
+    }
+
+    /// 未保存关闭的待确认页签。
+    var pendingCloseTabID: UUID? {
+        get { workspaceFeature.pendingCloseTabID }
+        set { workspaceFeature.pendingCloseTabID = newValue }
+    }
+
+    /// 已确认关闭的页签快照（内存，有界）。
+    var closedTabSnapshots: ClosedTabSnapshotStore {
+        get { workspaceFeature.closedTabSnapshots }
+        set { workspaceFeature.closedTabSnapshots = newValue }
+    }
+
+    /// 事务上下文：按「连接 + 数据库」归属。
+    var transactionSessions: [ServiceKey: TransactionSession] {
+        get { workspaceFeature.transactionSessions }
+        set { workspaceFeature.transactionSessions = newValue }
+    }
+
+    /// 当前选中的下方面板页签。
+    var lowerPaneTab: LowerPaneTab {
+        get { workspaceFeature.lowerPaneTab }
+        set { workspaceFeature.lowerPaneTab = newValue }
+    }
+
+    /// 切段前「历史」是不是正被选中（内存里，不落盘）。
+    var restoresHistoryTabOnReturnToDatabase: Bool {
+        get { workspaceFeature.restoresHistoryTabOnReturnToDatabase }
+        set { workspaceFeature.restoresHistoryTabOnReturnToDatabase = newValue }
+    }
+
+    /// 当前选中的查询页签。
+    var selectedTab: QueryTab? { workspaceFeature.selectedTab }
+
+    /// 当前要作用的那个页签（选中项；选中项不在了就退回最后一个）。
+    var activeQueryTab: QueryTab? { workspaceFeature.activeQueryTab }
+
+    /// 编辑器命令该作用在哪个页签上。
+    var activeTabIDForEditor: UUID { workspaceFeature.activeTabIDForEditor }
+
+    /// 「历史」页签本档可见吗（仅 Database 客户端段）。
+    var isHistoryPaneAvailable: Bool { workspaceFeature.isHistoryPaneAvailable }
+
+    // MARK: - 视图绑定（`$` 投影只有这二十处）
+
+    var bindingIsAgentSQLPresented: Binding<Bool> { binding(\.isAgentSQLPresented) }
+    var bindingIsBackupRestorePresented: Binding<Bool> { binding(\.isBackupRestorePresented) }
+    var bindingIsBrowseRowsCommandPresented: Binding<Bool> { binding(\.isBrowseRowsCommandPresented) }
+    var bindingIsCommandPalettePresented: Binding<Bool> { binding(\.isCommandPalettePresented) }
+    var bindingIsConnectionSettingsPresented: Binding<Bool> { binding(\.isConnectionSettingsPresented) }
+    var bindingIsConnectionSwitchPresented: Binding<Bool> { binding(\.isConnectionSwitchPresented) }
+    var bindingIsDatabaseStatsPresented: Binding<Bool> { binding(\.isDatabaseStatsPresented) }
+    var bindingIsDebugPanelPresented: Binding<Bool> { binding(\.isDebugPanelPresented) }
+    var bindingIsERDiagramPresented: Binding<Bool> { binding(\.isERDiagramPresented) }
+    var bindingIsEgressLogPresented: Binding<Bool> { binding(\.isEgressLogPresented) }
+    var bindingIsImportPresented: Binding<Bool> { binding(\.isImportPresented) }
+    var bindingIsLockCommandPresented: Binding<Bool> { binding(\.isLockCommandPresented) }
+    var bindingIsObjectSearchPresented: Binding<Bool> { binding(\.isObjectSearchPresented) }
+    var bindingIsRoutineCandidatesPresented: Binding<Bool> { binding(\.isRoutineCandidatesPresented) }
+    var bindingIsSchemaDiffPresented: Binding<Bool> { binding(\.isSchemaDiffPresented) }
+    var bindingIsServerObjectsPresented: Binding<Bool> { binding(\.isServerObjectsPresented) }
+    var bindingIsSessionCommandPresented: Binding<Bool> { binding(\.isSessionCommandPresented) }
+    var bindingIsShortcutHelpCommandPresented: Binding<Bool> { binding(\.isShortcutHelpCommandPresented) }
+    var bindingIsSlowQueryPresented: Binding<Bool> { binding(\.isSlowQueryPresented) }
+    var bindingIsSyntheticCommandPresented: Binding<Bool> { binding(\.isSyntheticCommandPresented) }
+
+    private func binding<T>(_ keyPath: ReferenceWritableKeyPath<AppState, T>) -> Binding<T> {
+        Binding(
+            get: { self[keyPath: keyPath] },
+            set: { self[keyPath: keyPath] = $0 }
+        )
+    }
+
+    // MARK: - 名字对齐（旧读法仍成立）
+
+    // `ServiceKey` 随事务表搬进 `DoyahWorkspaceCore`（`WorkspaceFeatureTypes.swift`）——
+    // `AppState.ServiceKey` 与文件里不带前缀的 `ServiceKey` 这个读法仍成立。
+    typealias ServiceKey = DoyahWorkspaceCore.ServiceKey
+
+    /// 打开 / 保存 SQL 与文本文件时的内容类型（实现在 `WorkspaceFeature.textContentTypes`）。
+    static var textContentTypes: [UTType] { WorkspaceFeature.textContentTypes }
+
+    // MARK: - 操作转发（下一批删）
+
     func commitEditorDraft(for tabID: UUID) {
-        editorBuffer.commit(for: tabID) { [weak self] sql in
-            self?.updateSQL(sql, for: tabID)
-        }
+        workspaceFeature.commitEditorDraft(for: tabID)
     }
 
-    /// 把一句人话写进**页签的**状态（下方面板 Output 页签会显示它）。
-    ///
-    /// 为什么不用 `AppState.statusMessage`（全局那个）：目前**没有任何视图读它** ——
-    /// 写进去等于没写。页签的 `statusMessage` 有 `didSet`，会追加进 Output 日志，
-    /// 那才是用户看得见的交代（导出的进度与去向就写在那里）。
     func reportTabStatus(_ message: String, for tabID: UUID) {
-        _ = updateTab(tabID) { $0.statusMessage = message }
+        workspaceFeature.reportTabStatus(message, for: tabID)
     }
 
-    /// **段切换时的页签口径**（`FR-EDIT-10` 段条件那一句）—— 唯一一处：
-    ///   · 切到**非 Database 段** ⇒ 「历史」页签隐藏；若正选中它 ⇒ 自动切到该段可用页签
-    ///     （取**终端**：两段都成立、且与「执行过的 SQL」最贴近的那一页）；
-    ///   · 切回 **Database 段** ⇒ 恢复上次选中（那次正是「历史」的话）。
-    ///
-    /// 为什么收成一个方法：`selectActivityItem` / `ensureActivitySelectionVisible` / 构造三处
-    /// 都可能改段 —— 各写一段就是三份口径（本工程同族事故见 `L-143`）。
     func syncLowerPaneTabWithSegment() {
-        guard !isHistoryPaneAvailable else {
-            guard restoresHistoryTabOnReturnToDatabase else { return }
-            restoresHistoryTabOnReturnToDatabase = false
-            lowerPaneTab = .history
-            return
-        }
-        guard lowerPaneTab == .history else { return }
-        // **先落页签、后立标记**：`lowerPaneTab` 的 `didSet` 会把「非 Database 段 + 非历史」
-        // 当成用户自己换了一枚而清掉标记 —— 顺序反过来就会当场把自己刚立的那一个清掉。
-        lowerPaneTab = .terminal
-        restoresHistoryTabOnReturnToDatabase = true
+        workspaceFeature.syncLowerPaneTabWithSegment()
     }
 
-    /// 清空当前下方面板页签对应的日志（Problem / Output 页签上的「清空」）。
     func clearLowerPaneLog(for tabID: UUID) {
-        guard let index = tabs.firstIndex(where: { $0.id == tabID }) else { return }
-        switch lowerPaneTab {
-        case .problem: tabs[index].problemLog = TabLog.cleared()
-        case .output: tabs[index].outputLog = TabLog.cleared()
-        // 「历史」页不是日志页（它读的是查询历史、清空走 `requestClearQueryHistory` 那条确认路）；
-        // 「变更」页（`FR-STD-WS-VCS-001`）同理 —— 它的内容是 git 的输出，不是这个页签的日志。
-        // 「回执」页也不吃这枚 trash —— 它的清空走自己那一页的 `clearReceipts`（口径分开：
-        // 清日志不许顺手抹掉审计读数）。
-        case .terminal, .debugConsole, .changes, .receipts, .history: break
-        }
+        workspaceFeature.clearLowerPaneLog(for: tabID)
     }
 
-    /// 把磁盘上的新正文同步进正开着的那个页签（`FR-AI-25` ⑤ 的界面半）。
-    ///
-    /// 判定是 Core 的纯函数（`AgentEditBufferPlan`）：开着且**没有未保存改动**才重载。
-    /// 走既有的 `reloadTab(force: false)` —— 一份文件只有一个重载出口，不为撤销再写第二条。
     func syncEditorBuffer(path: String, root: URL) {
-        guard let index = tabs.firstIndex(where: { $0.fileURL?.path == root.appendingPathComponent(path).path })
-        else { return }
-        let plan = AgentEditBufferPlan.action(hasOpenTab: true, isDirty: tabs[index].isDirty)
-        guard plan == .reload else { return }
-        reloadTab(at: index, force: false)
+        workspaceFeature.syncEditorBuffer(path: path, root: root)
     }
 
-    /// 打开调试面板；工作区里有文件时把「要调试的程序」预填成它（用户可改）。
-    @MainActor
-    func presentDebugPanel(tabs: WorkspaceTabsModel) {
-        if debugSession.program.isEmpty, let path = tabs.selectedTab?.path {
-            debugSession.program = path
-        }
-        isDebugPanelPresented = true
-    }
-
-    /// 把生成结果放进**新页签**的编辑器里（不覆盖用户正在写的内容，也不执行）。
     func openGeneratedSQLInNewTab(_ sql: String) {
-        openSQLInNewTab(sql, status: L(.agentSQLNotExecuted))
+        workspaceFeature.openGeneratedSQLInNewTab(sql)
     }
 
-    /// 把生成的 SQL 放进**新页签**的编辑器：不覆盖用户正在写的内容，也不执行（FR-META-14）。
     func openSQLInNewTab(
         _ sql: String,
         status: String? = nil,
         execute: Bool = false,
         source: DatabaseObjectRef? = nil
     ) {
-        newQueryTab()
-        guard let tabID = selectedTabID else { return }
-        updateSQL(sql, for: tabID)
-        if let source, let index = tabs.firstIndex(where: { $0.id == tabID }) {
-            tabs[index].sourceTable = source
-        }
-        statusMessage = status ?? L(.objectTreeOpenedInNewTab)
-        // `execute: true` 只用于"用户刚刚在面板上确认过语句"的入口（浏览 / 计数）：
-        // 语句在面板里已经**实时预览**过，且仍然走 Safe Mode 那一关。
-        if execute {
-            Task { await executeQuery(for: tabID) }
-        }
+        workspaceFeature.openSQLInNewTab(sql, status: status, execute: execute, source: source)
     }
 
-    /// 打开命令面板（`FR-EDIT-25`）。
-    ///
-    /// **词不在这里带来带去**（队列 `L-122` ⑤「词只留一份」）：面板的查询就是
-    /// `globalSearchQuery` 那一份，⌘K 与标题栏搜索栏两个入口都只是「把面板打开」。
-    /// 旧形状（`commandPaletteSeedQuery` + `presentCommandPalette(seed:)`）是同一份词存两处，
-    /// 本片删掉的是**第二份**，不是功能。
     func presentCommandPalette() {
-        isCommandPalettePresented = true
+        workspaceFeature.presentCommandPalette()
     }
 
-    /// 执行命令面板选中的命令。
-    ///
-    /// 分派键是**稳定 id**（不是标题 —— 改文案就会把动作改没）。
-    /// 每个分支都调**既有入口**，不复制一份逻辑：面板只是"另一个按钮"。
     func performPaletteCommand(_ id: String) {
-        switch id {
-        case "newQuery": newQueryTab()
-        case "execute":
-            guard let tabID = activeQueryTab?.id else { return }
-            Task { await executeQuery(for: tabID) }
-        case "stop":
-            guard let tabID = activeQueryTab?.id else { return }
-            Task { await cancelQuery(for: tabID) }
-        case "check":
-            guard let tabID = activeQueryTab?.id else { return }
-            Task { await checkSyntax(for: tabID) }
-        case "format": formatActiveQuery()
-        case "executionPlan":
-            guard let tabID = activeQueryTab?.id else { return }
-            Task { await runExecutionPlan(for: tabID) }
-        case "find": EditorCommandCenter.shared.send(.showFind, to: activeTabIDForEditor)
-        case "replace": EditorCommandCenter.shared.send(.showReplace, to: activeTabIDForEditor)
-        case "goToLine":
-            // 面板里没有行号输入框：这里的正确行为是**把 ⌘L 的入口指给用户**，
-            // 而不是随便跳到一个行号（那只会让人莫名其妙）。
-            statusMessage = L(.commandGoToLineHint, AppShortcut.goToLine.display)
-        case "exportCSV":
-            guard let tabID = activeQueryTab?.id else { return }
-            Task { await exportResult(for: tabID, format: .csv) }
-        case "exportJSON":
-            guard let tabID = activeQueryTab?.id else { return }
-            Task { await exportResult(for: tabID, format: .json) }
-        case "browseRows":
-            // 面板的目标 = 对象树当前选中项（`isBrowseRowsCommandPresented` 的 sheet 读它），
-            // 选中项不够格就由 `paletteTreeObject` 给出可读提示。
-            guard paletteTreeObject(where: { ObjectTreeActions.isAvailable(.browseRows, for: $0.kind) }) != nil else { return }
-            isBrowseRowsCommandPresented = true
-        case "tableDDL":
-            // 「查看 DDL」在对象树里**没有面板**：它就是"生成建表 / 视图定义语句进新页签"。
-            // 所以这条命令直接走同一个既有入口，不摆一个假界面。
-            guard let object = paletteTreeObject(where: { ObjectTreeActions.isAvailable(.viewDDL, for: $0.kind) }) else { return }
-            Task { await performTreeAction(.viewDDL, on: object) }
-        case "sessions":
-            guard prepareObjectTreePanel() else { return }
-            isSessionCommandPresented = true
-        case "locks":
-            guard prepareObjectTreePanel() else { return }
-            isLockCommandPresented = true
-        case "switchConnection": isConnectionSwitchPresented = true
-        case "agentSQL":
-            // 这里必须设 `isAgentSQLPresented` —— 界面订阅的是它（与「智能体」菜单同一个开关）。
-            // 原来这里设的是一个名字很像的 `isAgentSQLCommandPresented`：两条命令因此
-            // **设了一个没人看的标志位**，点了完全没反应。这是这一批命令的共同病根。
-            isAgentSQLPresented = true
-        case "syntheticData":
-            // 合成数据只对**表**成立（视图不可写、序列没有列）—— 与对象树右键菜单同一条规则。
-            guard paletteTreeObject(where: { $0.kind == .table }) != nil else { return }
-            isSyntheticCommandPresented = true
-        case "egressLog": isEgressLogPresented = true
-        case "help": isShortcutHelpCommandPresented = true
-        case "objectSearch": isObjectSearchPresented = true
-        case "routineCandidates": isRoutineCandidatesPresented = true
-        case "importData":
-            // 与「浏览数据」不同：导入的目标表可以手输，所以**没有对象树选中项也照开**，
-            // 只是少一个默认值（刚打开时把它设成选中的表，见面板的 `onAppear`）。
-            isImportPresented = true
-        case "backupRestore": isBackupRestorePresented = true
-        case "connectionSettings": isConnectionSettingsPresented = true
-        case "databaseStats": isDatabaseStatsPresented = true
-        case "slowQuery": isSlowQueryPresented = true
-        case "diagnoseQuery": openDiagnosis()
-        case "maintenanceTasks": openMaintenance()
-        case "mcpApprovals": openMCPApprovals()
-        case "notes": openNotes()
-        // **「笔记」菜单那几条**（`N-UI-4`）：菜单项与 ⌘K 面板走的是这同一个分派器 ——
-        // 动作全部落在**既有入口**上，这里不新造行为。
-        //
-        // 每条都先过 `enterNotesAreaForNotesCommand()`：面板是**全局**的（不看当前活动面），
-        // 人可能站在数据库面 / 工作区面点中它们 —— 那时只改笔记面的状态就等于「点了没反应」。
-        case "newNote":
-            guard enterNotesAreaForNotesCommand() else { return }
-            beginNewNote()
-        case "newNotebook":
-            guard enterNotesAreaForNotesCommand() else { return }
-            beginNewNotebook()
-        // 快速捕获：**不必先进笔记面**（捕获的意义就是「在任何地方都能记」），
-        // 所以这条不走 `enterNotesAreaForNotesCommand` —— 面自己浮出来。
-        case "quickCapture":
-            beginQuickCapture()
-        // 「搜索范围」两档：改的就是笔记面那枚分段控件的状态（`notesSearchScope`）——
-        // 菜单与控件是同一份状态的两个入口，不另存一份。
-        case "noteSearchScopeCurrent":
-            guard enterNotesAreaForNotesCommand() else { return }
-            notesSearchScope = .current
-        case "noteSearchScopeAll":
-            guard enterNotesAreaForNotesCommand() else { return }
-            notesSearchScope = .all
-        // 「已收藏 / 全部笔记」：与左栏那两行**同一条入口**（`selectNotesScope`）。
-        case "noteFavorites":
-            guard enterNotesAreaForNotesCommand() else { return }
-            selectNotesScope(.favorites)
-        case "noteAllNotes":
-            guard enterNotesAreaForNotesCommand() else { return }
-            selectNotesScope(.all)
-        // 导出与迁移（`FR-NTS-NOTE-EXPORT-001`）：单条笔记的导出 = 整库按同一套规则导出，
-        // 不另造一条「只导当前选中」的路（契约 §15.3 判的是整份包能还原，不是选中集）。
-        case "notesExportMarkdown":
-            guard enterNotesAreaForNotesCommand() else { return }
-            notesArchiveRequest = .export(.markdown)
-        case "notesExportPlainText":
-            guard enterNotesAreaForNotesCommand() else { return }
-            notesArchiveRequest = .export(.plainText)
-        case "notesExportBackup":
-            guard enterNotesAreaForNotesCommand() else { return }
-            notesArchiveRequest = .export(.package)
-        case "notesImportBackup":
-            guard enterNotesAreaForNotesCommand() else { return }
-            notesArchiveRequest = .importPackage
-        case "schemaDiff": isSchemaDiffPresented = true
-        case "erDiagram": isERDiagramPresented = true
-        case "serverObjects":
-            // 与「数据库统计」同一模式：面板自己按 `selectedConnection` 取数；
-            // 没连接时由面板显示 `AppError.notConnected` 的人话，而不是在这里静默不开。
-            isServerObjectsPresented = true
-        default:
-            // 未知 id 不静默：说一句，免得"点了没反应"变成悬案。
-            statusMessage = L(.commandPaletteNoMatch)
-        }
+        workspaceFeature.performPaletteCommand(id)
     }
 
-    /// 把当前页签存成一条任务定义：目标库取**当前库**，连接取这个页签的连接。
-    ///
-    /// - Returns: 失败时的可读原因（成功为 `nil`）—— 界面直接显示它，不再自己拼话术。
     @discardableResult
     func saveCurrentTabAsSQLTask(
         tabID: UUID,
@@ -262,41 +313,57 @@ extension AppState {
         rowLimitText: String,
         requiresApproval: Bool
     ) async -> String? {
-        guard let tab = tabs.first(where: { $0.id == tabID }) else {
-            return L(.sqlTaskNoTab)
-        }
-
-        let limitText = rowLimitText.trimmingCharacters(in: .whitespacesAndNewlines)
-        var rowLimit: Int?
-        if !limitText.isEmpty {
-            guard let value = Int(limitText) else { return L(.sqlTaskRowLimitInvalid) }
-            rowLimit = value
-        }
-
-        let definition = SQLTaskDefinition(
+        await workspaceFeature.saveCurrentTabAsSQLTask(
+            tabID: tabID,
             name: name,
-            sql: tab.sql,
-            connectionID: tab.connectionID ?? selectedConnectionID,
-            connectionName: selectedConnection?.name,
-            targetDatabase: (tab.database ?? selectedDatabase ?? "")
-                .trimmingCharacters(in: .whitespacesAndNewlines),
             accessMode: accessMode,
-            rowLimit: rowLimit,
+            rowLimitText: rowLimitText,
             requiresApproval: requiresApproval
         )
+    }
 
-        do {
-            let saved = try await sqlTaskStore.save(definition)
-            await loadSQLTasks()
-            // 存完就绑上：用户刚写的这条定义，下一次执行的基准就是它。
-            boundSQLTaskIDs[tabID] = saved.id
-            statusMessage = L(.sqlTaskSavedStatus, saved.name)
-            return nil
-        } catch {
-            let message = ErrorPresenter.message(for: error)
-            errorMessage = message
-            return message
+    func openFileFromPanel() {
+        workspaceFeature.openFileFromPanel()
+    }
+
+    @discardableResult
+    func closeTab(_ tabID: UUID) -> TabCloseDecision {
+        workspaceFeature.closeTab(tabID)
+    }
+
+    func confirmClosePendingTab() {
+        workspaceFeature.confirmClosePendingTab()
+    }
+
+    func performCloseTab(_ tabID: UUID) {
+        workspaceFeature.performCloseTab(tabID)
+    }
+
+    func performTransactionCommand(
+        for tabID: UUID,
+        _ decide: (inout TransactionSession) -> TransactionAction
+    ) async {
+        await workspaceFeature.performTransactionCommand(for: tabID, decide)
+    }
+
+    @discardableResult
+    func updateTab(_ tabID: UUID, _ body: (inout QueryTab) -> Void) -> Bool {
+        workspaceFeature.updateTab(tabID, body)
+    }
+
+    func putDiagnosisSQLInEditor(_ sql: String) {
+        workspaceFeature.putDiagnosisSQLInEditor(sql)
+    }
+
+    // MARK: - 留在宿主的六条实现（拿 App target 类型 / 归笔记族的，不进 WorkspaceFeature）
+
+    /// 打开调试面板；工作区里有文件时把「要调试的程序」预填成它（用户可改）。
+    @MainActor
+    func presentDebugPanel(tabs: WorkspaceTabsModel) {
+        if debugSession.program.isEmpty, let path = tabs.selectedTab?.path {
+            debugSession.program = path
         }
+        isDebugPanelPresented = true
     }
 
     /// 开始监听（宿主设好工作区根之后调；**换工作区必须再调一次**）。
@@ -342,112 +409,6 @@ extension AppState {
         workspaceWatcher?.stop()
         workspaceWatcher = nil
         watchedWorkspaceRoot = nil
-    }
-
-    /// 打开系统面板选择 SQL / 文本文件，内容载入新页签（默认不绑定连接）。
-    func openFileFromPanel() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        panel.allowedContentTypes = Self.textContentTypes
-        panel.message = L(.toolbarOpenFileHelp)
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        openFile(at: url)
-    }
-
-    /// 关闭页签（详设 `T-4.4-07` / `T-4.4-08`）：**不再静默 return** ——
-    /// 执行中与「只剩一个」都给出理由；有未保存改动时挂起待确认，确认后先落快照再关。
-    @discardableResult
-    func closeTab(_ tabID: UUID) -> TabCloseDecision {
-        guard let tab = tabs.first(where: { $0.id == tabID }) else { return .close }
-        let decision = TabClosePolicy.decide(
-            isExecuting: tab.isExecuting,
-            isDirty: tab.isDirty,
-            tabCount: tabs.count
-        )
-        switch decision {
-        case .refuseLastTab:
-            statusMessage = L(.tabCloseRefusedLastTab)
-        case .refuseExecuting:
-            statusMessage = L(.tabCloseRefusedExecuting)
-        case .needsConfirmation:
-            pendingCloseTabID = tabID
-            statusMessage = L(.tabCloseConfirmUnsaved)
-        case .close:
-            performCloseTab(tabID)
-        }
-        return decision
-    }
-
-    /// 未保存关闭被确认后调用：**先落快照，再关**（快照可在内存里找回）。
-    func confirmClosePendingTab() {
-        guard let tabID = pendingCloseTabID else { return }
-        pendingCloseTabID = nil
-        if let tab = tabs.first(where: { $0.id == tabID }) {
-            closedTabSnapshots.push(
-                ClosedTabSnapshot(id: tab.id, title: tab.title, sql: tab.sql)
-            )
-        }
-        performCloseTab(tabID)
-    }
-
-    func performCloseTab(_ tabID: UUID) {
-        // **提交点**（队列 `L-148`）：关页签前把编辑器缓冲里的草稿写回权威副本 ——
-        // 否则"页签内容"在关闭这一刻就丢了最后一段编辑（保存/持久化读的是权威副本）。
-        commitEditorDraft(for: tabID)
-        EditorCommandCenter.shared.forgetSelection(tabID: tabID)
-        tabs.removeAll { $0.id == tabID }
-        // 页签没了，绑定也该跟着没：留着的 id 会让「同一 tabID」在重建后莫名其妙地重新绑上旧任务。
-        boundSQLTaskIDs[tabID] = nil
-        if selectedTabID == tabID {
-            selectedTabID = tabs.last?.id
-        }
-    }
-
-    /// 事务命令的统一执行路径：**先由状态机判定能不能做**，再发命令，再按结果更新界面。
-    func performTransactionCommand(
-        for tabID: UUID,
-        _ decide: (inout TransactionSession) -> TransactionAction
-    ) async {
-        guard let tab = tabs.first(where: { $0.id == tabID }),
-              let key = transactionKey(for: tab),
-              let configuration = connections.first(where: { $0.id == key.connectionID }) else { return }
-
-        var session = transactionSessions[key] ?? TransactionSession()
-        let action = decide(&session)
-        switch action {
-        case .refuse(let refusal):
-            statusMessage = transactionRefusalMessage(refusal)
-            return
-        case .commit, .rollback:
-            // 先把状态落到内存，再发命令：命令失败时会改写回去。
-            transactionSessions[key] = session
-            do {
-                let service = try await ensureService(for: configuration, database: key.database)
-                if case .commit = action {
-                    try await service.commit()
-                    statusMessage = L(.transactionCommitted)
-                } else {
-                    try await service.rollback()
-                    statusMessage = L(.transactionRolledBack)
-                }
-            } catch {
-                // 命令没成功：状态退回「事务已结束」，别让界面显示「已提交」而库里其实没有。
-                session.serverCommandFailed()
-                transactionSessions[key] = session
-                errorMessage = ErrorPresenter.message(for: error)
-            }
-        case .begin, .nothing:
-            transactionSessions[key] = session
-        }
-    }
-
-    @discardableResult
-    func updateTab(_ tabID: UUID, _ body: (inout QueryTab) -> Void) -> Bool {
-        guard let index = tabs.firstIndex(where: { $0.id == tabID }) else { return false }
-        body(&tabs[index])
-        return true
     }
 
     /// 把一条笔记装进编辑器的**内容**（标题 / 正文 / 标签 + 正在编辑的 id）——**不动模式**。
@@ -513,13 +474,57 @@ extension AppState {
         }
         return NoteBodyProjection.parseInline(noteEditorBody)
     }
+}
 
-    /// 把建议的 SQL 放进编辑器（**不执行**：执行仍然走用户自己那一步与那道审批闸门）。
-    func putDiagnosisSQLInEditor(_ sql: String) {
-        guard let tab = selectedTab else { return }
-        if let index = tabs.firstIndex(where: { $0.id == tab.id }) {
-            tabs[index].sql = sql
-            statusMessage = L(.diagnosisInserted)
-        }
+// MARK: - 宿主能力（工作区族向宿主借的那些）
+
+extension AppState: WorkspaceHost {
+
+    // `reportStatus` / `reportError` / `text` / `errorText`
+    // **已由 `App/Features/Connection/AppState+Connection.swift` 按 `ConnectionHost` 实现过** ——
+    // 协议要同一组形状，实现只留一处（两处各写一遍就是两份措辞来源，迟早一边改一边忘）。
+    //
+    // 其余成员 —— `connections` / `selectedConnection` / `selectedConnectionID` /
+    // `selectedActivityItem` / `queryDatabase(for:)` / `sqlTaskStore` / `loadSQLTasks()` /
+    // `transactionKey(for:)` / `transactionRefusalMessage(_:)` / `ensureService(for:database:)` /
+    // `newQueryTab()` / `cancelQuery(for:)` / `checkSyntax(for:)` / `formatActiveQuery()` /
+    // `runExecutionPlan(for:)` / `paletteTreeObject(where:)` / `performTreeAction(_:on:)` /
+    // `prepareObjectTreePanel()` / `reloadTab(at:force:)` / `openDiagnosis()` / `openMaintenance()` /
+    // `openMCPApprovals()` / `openNotes()` / `enterNotesAreaForNotesCommand()` / `beginNewNote()` /
+    // `beginNewNotebook(inShelf:)` / `beginQuickCapture()` / `selectNotesScope(_:)` /
+    // `notesSearchScope` / `notesArchiveRequest` / `openFile(at:)` / `updateSQL(_:for:)`
+    // **宿主本来就有**，直接满足协议 —— 这里不许再写一遍转发，否则方法转发到自己身上就是无限递归。
+
+    /// 取走编辑器缓冲里的草稿（缓冲类型 `QueryEditorBuffer` 在宿主里）。
+    func takeEditorDraft(for tabID: UUID) -> String? {
+        var taken: String?
+        editorBuffer.commit(for: tabID) { taken = $0 }
+        return taken
+    }
+
+    /// 关页签时忘掉命令中心里那一份选区记录。
+    func forgetEditorSelection(tabID: UUID) {
+        EditorCommandCenter.shared.forgetSelection(tabID: tabID)
+    }
+
+    func showEditorFind(tabID: UUID) {
+        EditorCommandCenter.shared.send(.showFind, to: tabID)
+    }
+
+    func showEditorReplace(tabID: UUID) {
+        EditorCommandCenter.shared.send(.showReplace, to: tabID)
+    }
+
+    /// 「跳转到行」那枚快捷键在界面上显示的写法（快捷表在宿主）。
+    var goToLineShortcutDisplay: String { AppShortcut.goToLine.display }
+
+    /// 命令面板「执行」那一条：走宿主既有的执行入口（默认参数口径不变）。
+    func runQuery(for tabID: UUID) async {
+        await executeQuery(for: tabID)
+    }
+
+    /// 命令面板「导出 CSV / JSON」那两条：走宿主既有的导出入口（默认编码口径不变）。
+    func exportResultForPalette(for tabID: UUID, format: ResultExportFormat) async {
+        await exportResult(for: tabID, format: format)
     }
 }

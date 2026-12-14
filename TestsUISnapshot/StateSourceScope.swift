@@ -60,7 +60,15 @@ enum StateSourceScope {
         "Plugins/NotesFeature/Sources/NotesFeature+Search.swift",
         "Plugins/NotesFeature/Sources/NotesFeature+Organize.swift",
         "Plugins/NotesFeature/Sources/NotesFeatureTypes.swift",
-        "Plugins/NotesFeature/Sources/NotesFeatureSearchTypes.swift"
+        "Plugins/NotesFeature/Sources/NotesFeatureSearchTypes.swift",
+        // 工作区族已搬进独立 target（`DoyahWorkspaceCore`）：同理 —— 探针按源树读的「页签关闭 /
+        // 面板开合 / 事务结算 / 编辑器提交点」这些接线；不放进来会对着搬空的宿主**静默判绿**。
+        "Plugins/Workspace/Sources/WorkspaceFeature.swift",
+        "Plugins/Workspace/Sources/WorkspaceFeature+Tabs.swift",
+        "Plugins/Workspace/Sources/WorkspaceFeature+Palette.swift",
+        "Plugins/Workspace/Sources/WorkspaceFeature+Transactions.swift",
+        "Plugins/Workspace/Sources/WorkspaceFeature+SQLTasks.swift",
+        "Plugins/Workspace/Sources/WorkspaceFeatureTypes.swift"
     ]
 
     /// 仓根（`Tests/` 的上一级）。

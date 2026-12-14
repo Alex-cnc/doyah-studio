@@ -66,6 +66,13 @@ final class EmptyActionButtonGateTests: XCTestCase {
             "Plugins/NotesFeature/Sources/NotesFeature+Editor.swift",
             "Plugins/NotesFeature/Sources/NotesFeature+Search.swift",
             "Plugins/NotesFeature/Sources/NotesFeature+Organize.swift",
+            // 工作区族已搬进独立 target：空守卫（页签 / 导入 / 事务）跟着文件走 ——
+            // 不进来就成「台账陈旧」。
+            "Plugins/Workspace/Sources/WorkspaceFeature.swift",
+            "Plugins/Workspace/Sources/WorkspaceFeature+Tabs.swift",
+            "Plugins/Workspace/Sources/WorkspaceFeature+Palette.swift",
+            "Plugins/Workspace/Sources/WorkspaceFeature+Transactions.swift",
+            "Plugins/Workspace/Sources/WorkspaceFeature+SQLTasks.swift",
         ]
         static var stateFiles: [String] { [stateFile] + featureStateFiles }
         static let viewDirs = ["App/Views", "Plugins/Notes/Views"]

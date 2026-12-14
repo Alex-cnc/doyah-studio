@@ -16,6 +16,12 @@
       "reason": "同上：`unsupportedFormatVersion` 的第二个关联值，`L(.notesImportVersionRefused)` 的第二个 `%d` 槽"
     },
     {
+      "shape": "host?.goToLineShortcutDisplay ??",
+      "kind": "text",
+      "maxSites": 1,
+      "reason": "2026-12-14 工作区族搬进 `DoyahWorkspaceCore`：`WorkspaceFeature+Palette.swift` 的 `goToLine` 分支里，`AppShortcut.goToLine.display` 是 App target 的类型（插件看不见）⇒ 改为 `host?.goToLineShortcutDisplay ?? \"\"`；宿主那一侧返回同一条 `AppShortcut.goToLine.display`（String），`L(.commandGoToLineHint)` 的槽位与原来一字不差"
+    },
+    {
       "shape": "<reason>",
       "kind": "unverified",
       "maxSites": 20,
