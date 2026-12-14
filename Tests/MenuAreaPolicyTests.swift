@@ -140,7 +140,9 @@ final class MenuAreaPolicyTests: XCTestCase {
     /// 不经过菜单项，页签仍会建在看不见的区里。
     func testNewQuerySwitchesToDatabaseArea() throws {
         let state = try StateSourceScope.text()
-        guard let body = functionBody(in: state, from: "func newQueryTab() {") else {
+        // 2026-12-14：实现搬进 `DoyahQueryCore`，宿主的同名函数只是转发壳（先出现在扫描面里）
+        // —— 判据落到**实现**那一份上。
+        guard let body = functionBody(in: state, from: "public func newQueryTab() {") else {
             return XCTFail("`newQueryTab()` 不在了 —— 锚点变了就更新这条判据，不要删掉它")
         }
         XCTAssertTrue(body.contains("selectActivityItem(.database)"),

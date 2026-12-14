@@ -8,6 +8,7 @@ import DoyahConnectionCore
 import DoyahTodoCore
 import DoyahExportCore
 import DoyahMetadataCore
+import DoyahQueryCore
 
 /// **笔记编辑器的模式**（片 `N2-3a`「单击预览」· 人类主人令 `T-20261007-004` 第三节第 3 条）。
 ///
@@ -28,120 +29,8 @@ enum NoteEditorMode: Equatable {
     case edit
 }
 
-struct QueryTab: Identifiable {
-    let id: UUID
-    var title: String
-    var sql: String
-    /// 多语句执行时，每个返回结果集的语句对应一个 QueryResult。
-    var results: [QueryResult]
-    var selectedResultIndex: Int
-    var isExecuting: Bool
-    /// 这张结果是从哪张表浏览出来的（FR-DATA-06 的跳转要它来判外键）。
-    ///
-    /// 只由「浏览数据」这类**明确知道表名**的入口写入；手写 SQL 的结果没有它 ——
-    /// 靠解析 SQL 猜表名会把跳转指向错表，宁可说"不知道"。
-    var sourceTable: DatabaseObjectRef?
-
-    /// 是否有**可展示的表格结果** —— 决定结果区要不要出现。
-    ///
-    /// 只认「有列的」结果集：`CREATE TABLE` / `INSERT` 这类没有结果集，它们的交代在
-    /// Output / Problem 页签里，硬在结果区摆一张空表只是噪音。
-    var hasTabularResult: Bool {
-        results.contains { $0.columnCount > 0 }
-    }
-
-    /// 每个结果集的「出处」标签，与 `results` 一一对应（例：`第 2 条语句返回 5 行 × 3 列`）。
-    ///
-    /// **刻意不写进 Output 日志**：行 × 列 结果表自己就展示了，写进日志会让 Result 与 Output
-    /// 两个页签看起来重复。它作为结果集的出处，挂在 Result 页签的表头。
-    /// 注意没有 `didSet` —— 这正是它不进日志的原因。
-    var resultSummaries: [String] = []
-
-    /// 执行输出日志（下方面板 Output 页签）。
-    ///
-    /// 用 `didSet` 在**模型层**拦截，而不是去改那 70 多处赋值点：
-    /// 那些地方遍布 AppState（执行 / 导出 / 建库 / 权限 / 数据任务…），逐个改必漏。
-    /// 追加规则本身在 `Core/TabLog.swift` 里，是可单测的纯函数。
-    var outputLog: [TabLogEntry] = []
-
-    /// 问题日志（下方面板 Problem 页签）：执行错误与语法检查失败、告警。
-    var problemLog: [TabLogEntry] = []
-
-    /// **执行回执册**（`FR-STD-DB-TASK-003`）：每次执行（成功 / 失败 / 被拦下 / 取消）留一条，
-    /// 挂在页签上 —— 回执回答的是「我刚才那一跑发生了什么」，跨页签混在一起就答不出「哪一跑」。
-    /// 与 Output 日志分工：Output 是**过程流水**（每次执行清空重来），回执是**审计读数**
-    /// （四项读数 + 执行时刻，可复制 / 导出，且构造时已脱敏）。
-    var receiptLog = ExecutionReceiptLog()
-
-    var statusMessage: String {
-        didSet { outputLog = TabLog.appended(outputLog, message: statusMessage, severity: .info) }
-    }
-
-    var errorMessage: String? {
-        didSet {
-            guard let errorMessage else { return }
-            problemLog = TabLog.appended(problemLog, message: errorMessage, severity: .error)
-        }
-    }
-
-    /// 「检查」按钮的结果（服务器端 EXPLAIN 校验）。赋值顺序上 `syntaxCheckFailed` 先于本字段。
-    var syntaxCheckMessage: String? {
-        didSet {
-            guard let syntaxCheckMessage else { return }
-            problemLog = TabLog.appended(
-                problemLog,
-                message: syntaxCheckMessage,
-                severity: syntaxCheckFailed ? .error : .info
-            )
-        }
-    }
-
-    var syntaxCheckFailed: Bool
-    /// 最近一次执行使用的连接；切换左侧连接后仍可正确取消本页签的查询。
-    var connectionID: ConnectionConfig.ID?
-    /// 最近一次执行使用的数据库（同一连接可浏览 / 执行在不同库上）。
-    var database: String?
-    /// 关联的磁盘文件（由「打开文件」或「另存为」设置）。
-    var fileURL: URL?
-    /// 相对上次保存是否有改动（仅文件页签展示圆点）。
-    var isDirty: Bool
-
-    init(
-        id: UUID = UUID(),
-        title: String,
-        sql: String = "",
-        results: [QueryResult] = [],
-        isExecuting: Bool = false,
-        statusMessage: String = "",
-        errorMessage: String? = nil,
-        syntaxCheckMessage: String? = nil,
-        syntaxCheckFailed: Bool = false,
-        connectionID: ConnectionConfig.ID? = nil,
-        database: String? = nil,
-        fileURL: URL? = nil,
-        isDirty: Bool = false
-    ) {
-        self.id = id
-        self.title = title
-        self.sql = sql
-        self.results = results
-        self.selectedResultIndex = 0
-        self.isExecuting = isExecuting
-        self.statusMessage = statusMessage
-        self.errorMessage = errorMessage
-        self.syntaxCheckMessage = syntaxCheckMessage
-        self.syntaxCheckFailed = syntaxCheckFailed
-        self.connectionID = connectionID
-        self.database = database
-        self.fileURL = fileURL
-        self.isDirty = isDirty
-    }
-
-    var result: QueryResult? {
-        guard results.indices.contains(selectedResultIndex) else { return nil }
-        return results[selectedResultIndex]
-    }
-}
+// `QueryTab` 已随查询族搬进 `Core/QueryTab.swift`（纯值类型：视图与插件两侧都要看见）——
+// 字段、两个 `didSet`、`init` 与 `result` 一字未改，只是补了 `public`。
 
 /// 高危语句保护相关的偏好键（FR-EXEC-16）。
 ///
@@ -152,44 +41,14 @@ private enum ExecutionSafetyDefaults {
     static let confirmAllWritesKey = "execution.confirmAllWrites"
 }
 
-/// 一条「被高危语句保护拦下、等待用户确认」的执行请求（FR-EXEC-16）。
-struct PendingExecution: Identifiable {
-    let id = UUID()
-    let tabID: UUID
-    let sql: String
-    let decision: ExecutionSafety.Decision
-    /// 这一份 SQL 是从「选中片段 / 整篇」哪一段来的。
-    /// 用户批准后执行的是**这一份**，Output 里也要照实说这一份的来源，
-    /// 不能等到确认回来再从编辑器重新解析一遍（那时候选区可能已经变了）。
-    let source: ExecutionScope.Source
+/// 一条「被高危语句保护拦下、等待用户确认」的执行请求（FR-EXEC-16）**已随查询族搬进
+/// `DoyahQueryCore`**（`Plugins/Query/Sources/QueryTypes.swift`）：它只服务「执行前弹确认、
+/// 确认后带 bypass 回来」这一条路。宿主与视图按同一个名字构造（本文件与 `MainWindow` 各多一条
+/// `import DoyahQueryCore`），字段一字未改，只是补了 `public`。
 
-    var reasons: [String] {
-        if case .needsConfirmation(let reasons, _, _) = decision { return reasons }
-        return []
-    }
-
-    /// 涉事语句（确认弹窗里并排摊开的东西）。
-    var statements: [String] {
-        switch decision {
-        case .allow:
-            return []
-        case .needsConfirmation(_, _, let statements), .refused(_, let statements):
-            return statements
-        }
-    }
-}
-
-/// 一次「已提交审批、等待人工决定」的数据任务执行（FR-AI-06）。
-///
-/// 审批本身复用 `AgentActionGate` / `AgentApproval`（不另造第二套审批机制）；
-/// 这里只记住「批准之后还要做什么」：导出产物、记一条执行历史。
-struct PendingDataTaskRun {
-    let task: DataTaskDefinition
-    let plannedAt: Date?
-    let startedAt: Date
-    /// 提交审批的那段写语句（批准后原样执行）。
-    let writeSQL: String
-}
+/// 一次「已提交审批、等待人工决定」的数据任务执行（FR-AI-06）**随查询族搬进 `DoyahQueryCore`**
+/// —— 它的唯一消费者是 `QueryFeature.executeApprovedDataTask(_:)`；宿主那几处（审批落账 /
+/// 执行历史）按同一个名字用它。
 
 /// 一列被多条外键引用时，等用户选一个目标（FR-DATA-06）。
 ///
@@ -229,11 +88,18 @@ final class AppState: ObservableObject {
     /// 这一族原先**一个 `@Published` 都没有** —— 状态散在宿主类体五处（对象树刷新令牌 / 外键缓存 /
     /// 数据任务执行历史 / 导入四格 / 页签脏标记）。搬完之后「元数据这一族有哪些状态」一眼可见。
     let metadataFeature = MetadataFeature()
+    /// **查询族**（`DoyahQueryCore`）：查询族独占的 9 个状态与 42 个操作都在插件里，宿主只留一个引用
+    /// + 一组转发（`App/Features/Query/AppState+Query.swift`，下一批删）。
+    ///
+    /// 这一族原先状态散在宿主类体六处（历史 / 保存的查询 / 归档开关 / 记忆索引 / 三张待确认请求 /
+    /// 两个执行句柄表）。搬完之后「一次执行到底动了哪些状态」在本文件里写得下。
+    let queryFeature = QueryFeature()
     /// 插件的 `objectWillChange` 要转发给宿主：视图观察的是 `AppState`，不转发则状态变了界面不刷新。
     var todosForwarding: AnyCancellable?
     var connectionForwarding: AnyCancellable?
     var exportForwarding: AnyCancellable?
     var metadataForwarding: AnyCancellable?
+    var queryForwarding: AnyCancellable?
 
     /// 侧边栏里**被折叠**的连接分组（FR-CONN-15）。
     ///
@@ -247,11 +113,11 @@ final class AppState: ObservableObject {
 
 
 
+
     /// 查询历史（`DR-02` 持久化：**本机数据库 / 本地 only / 上限 500 条或 90 天 · 可清空 + 单条删**）。
-    ///
-    /// 内存这一份是门面 `QueryHistoryStore` 的**回读镜像**：写入 / 清空 / 启动加载都走它，
-    /// 上限也在它那一处裁 —— 这里不再自己 `removeLast`（两处各裁一次就会各说各话）。
-    @Published var queryHistory: [QueryHistory] = []
+    /// **已搬进 `DoyahQueryCore.QueryFeature`**（`Plugins/Query/Sources`）：内存这一份是门面
+    /// `QueryHistoryStore` 的回读镜像，写入 / 清空 / 启动加载都走它。宿主只留转发
+    /// （`App/Features/Query/AppState+Query.swift`）。
 
 
     /// 对象树刷新令牌：新建数据库等操作后自增，驱动的视图重新加载根节点。
@@ -275,7 +141,7 @@ final class AppState: ObservableObject {
     @Published var databaseError: String?
     @Published var tabs: [QueryTab] = []
     @Published var selectedTabID: UUID?
-    @Published var savedQueries: [SavedQuery] = []
+    /// 保存的查询片段（书签）。**已搬进 `DoyahQueryCore.QueryFeature`** —— 宿主只留转发。
     /// 已保存的**可执行任务**定义（`sql-tasks.json`，`FR-STD-DB-TASK-001`）。
     ///
     /// 与 `savedQueries` 分开两份：那边是 SQL 片段（书签），这边是带「连接 / 目标库 / 读写模式 /
@@ -1078,10 +944,8 @@ final class AppState: ObservableObject {
     // MARK: - 查询自动归档（FR-EDIT-31）
 
     /// 是否把执行过的 SQL 自动归档成当天的 `.sql` 文件（默认关闭，需先选目录）。
-    @Published var isSQLArchiveEnabled: Bool =
-        UserDefaults.standard.object(forKey: "sqlArchive.enabled") as? Bool ?? false {
-        didSet { UserDefaults.standard.set(isSQLArchiveEnabled, forKey: "sqlArchive.enabled") }
-    }
+    /// **已搬进 `DoyahQueryCore.QueryFeature`**（`Plugins/Query/Sources`）—— 宿主只留转发
+    /// （`UserDefaults` 的键与写入都在那一份状态上）。
 
     // MARK: 备份 / 恢复面板（FR-IO-04）
 
@@ -1171,11 +1035,8 @@ final class AppState: ObservableObject {
 
     /// 查询记忆索引（FR-AI-13 S2）：**纯派生缓存**，事实源始终是归档 `.sql` 文件。
     ///
-    /// 删掉重建即可、不丢任何数据 —— 所以这里不需要任何持久化，也不必为它做迁移。
-    @Published internal(set) var queryMemoryIndex = QueryMemory.Index()
-
-    /// 索引正在后台重建：避免一次执行后又触发一次重建（同一条 SQL 只该索引一遍）。
-    var isBuildingQueryMemoryIndex = false
+    /// **已搬进 `DoyahQueryCore.QueryFeature`**：删掉重建即可、不丢任何数据，所以那边也不需要
+    /// 任何持久化。宿主只留转发（例行候选面板重算也会写回这一份）。
 
     /// 工作区路径的提供者（由 App 层注入；AppState 不该直接依赖工作区存储）。
     var workspacePathProvider: (() -> String?)?
@@ -1183,13 +1044,8 @@ final class AppState: ObservableObject {
     /// 归档目录的书签**单独存一个文件**，免得出现在数据任务面板的「使用已授权目录」列表里。
     let sqlArchiveBookmarks = DirectoryBookmarkStore(fileName: "sql-archive-bookmark.json")
 
-    /// 写入串行化：两次执行几乎同时结束时不至于互相覆盖。
-    let sqlArchiveWriter = SQLArchiveWriter()
-
-    /// 查询历史的落盘门面（`DR-02` 持久化 · 队列 `HIST-1`）—— **写入 / 清空 / 单条删 /
-    /// 启动加载的唯一入口**。内存里的 `queryHistory` 只是它的回读镜像；
-    /// 「500 条 / 90 天」的上限在门面 `QueryHistoryStore.prune` 那一处裁（这里不自己截断）。
-    let queryHistoryStore = QueryHistoryStore.defaultStore()
+    /// 归档写入串行化与查询历史的落盘门面都随查询族搬进 `DoyahQueryCore.QueryFeature`
+    /// （宿主那半边的执行期归档按 `sqlArchiveWriter` 转发取同一份实例）。
     /// App 侧调度 tick（Core 的 `TaskScheduler` 不启定时器、只做纯时间计算）。
     var dataTaskTicker: Task<Void, Never>?
     /// 已提交审批、等待人工决定的任务执行（审批单 id → 待办）。
@@ -1219,7 +1075,7 @@ final class AppState: ObservableObject {
         didSet { UserDefaults.standard.set(isConfirmAllWritesEnabled, forKey: ExecutionSafetyDefaults.confirmAllWritesKey) }
     }
     /// 被拦下、等待确认的执行请求；`nil` 表示没有待确认项。
-    @Published var pendingExecution: PendingExecution?
+    /// **已搬进 `DoyahQueryCore.QueryFeature`** —— 宿主只留转发 + `bindingPendingExecution`。
 
     // 运行范围不再是一个用户设置（FR-EXEC-14，2026-09-27 需求提出者拍板）：
     // **有选区就跑选中的那段，没选区就跑整篇** —— 由 `ExecutionScope.resolve` 自动判定，
@@ -1383,7 +1239,8 @@ final class AppState: ObservableObject {
     /// （详设 §11 `DETAIL_CONFLICT` 第 1 条，2026-10-25 人类主人裁定「改实现」）。
     /// 开发 / 验收形态需要文件实现时**显式注入**，不再靠改源码默认值。
     let secretStore: SecretStore
-    let savedQueryStore = SavedQueryStore.shared
+    /// 保存的查询片段的落盘门面随查询族搬进 `DoyahQueryCore.QueryFeature`（宿主按
+    /// `savedQueryStore` 只读转发：启动加载在宿主）。
     /// 任务册子落在哪 —— 生产恒为 `SQLTaskStore.shared`；探针可以把它指到临时目录，
     /// 免得验一次「点删除真的删掉了」就把用户真册子里那条删了。
     var sqlTaskStoreOverride: SQLTaskStore?
@@ -1415,6 +1272,9 @@ final class AppState: ObservableObject {
     ///
     /// 事务属于连接会话而不是页签：同一连接下的多个页签共用一条连接，因此也共用同一个事务。
     /// 这也是界面必须把它显示出来的原因 —— 在别的页签里提交 / 回滚，会影响你手上这条语句。
+    ///
+    /// 它**不随查询族搬走**：换连接时要结算它（连接族）、界面要显示它（事务控件），
+    /// 查询族执行时按 `QueryHost` 的两个窄口（`transactionSession` / `setTransactionSession`）读写。
     @Published internal(set) var transactionSessions: [ServiceKey: TransactionSession] = [:]
 
     var services: [ServiceKey: any DatabaseService] = [:]
@@ -1430,10 +1290,8 @@ final class AppState: ObservableObject {
     /// 断开连接时统一收掉（见 `invalidateService`）。
     var serverInfos: [UUID: ServerInfo] = [:]
     var connectTasks: [ServiceKey: Task<(any DatabaseService, ServerInfo), Error>] = [:]
-    var executionTasks: [UUID: Task<Void, Never>] = [:]
-    /// 每个页签当前这次执行的句柄：停止按钮据此**定向取消**，
-    /// 而不是把同库另一个页签正在跑的语句一起干掉（R-30）。
-    var executionHandles: [UUID: ExecutionHandle] = [:]
+    // 执行任务表与执行句柄表（`executionTasks` / `executionHandles`）随查询族搬进
+    // `DoyahQueryCore.QueryFeature` —— 它们只服务「一次执行怎么被取消」，没有第二处读者。
 
     /// 新建查询页签的编号：应用生命周期内只增不减（关闭 / 重命名不影响）。
     var tabNumbers = TabNumberGenerator()
@@ -1549,6 +1407,13 @@ final class AppState: ObservableObject {
         metadataForwarding = metadataFeature.objectWillChange.sink { [weak self] in
             self?.objectWillChange.send()
         }
+        // 查询插件同理：不转发 ⇒ 历史 / 保存的查询 / 归档开关 / 记忆索引 / 三张待确认请求变了，
+        // 历史页、工具条菜单、参数面板一个都不刷新（编译过、界面就是不动 —— 比编译错难查）。
+        queryFeature.host = self
+        queryFeature.textProvider = textResolver
+        queryForwarding = queryFeature.objectWillChange.sink { [weak self] in
+            self?.objectWillChange.send()
+        }
     }
 
     var selectedConnection: ConnectionConfig? {
@@ -1591,18 +1456,17 @@ final class AppState: ObservableObject {
 
     /// **挂在界面上的那一个（清空 / 删除）请求**（`nil` = 没有待确认的动作）。
     ///
-    /// 规则（动作与顺序、文案键）在 Core `QueryHistoryRemovalPrompt` —— **唯一出处**；
-    /// 这里只做搬运。判据：挂请求这一步**库一个字节不动**，直到 `confirmHistoryRemoval()`；
-    /// 取消 = 只收掉请求（`TestsUISnapshot/QueryHistoryPaneProbeTests.swift`）。
-    @Published var pendingHistoryRemoval: QueryHistoryRemovalRequest?
+    /// **已搬进 `DoyahQueryCore.QueryFeature`**（`Plugins/Query/Sources`）：规则（动作与顺序、
+    /// 文案键）在 Core `QueryHistoryRemovalPrompt` —— **唯一出处**，插件只做搬运；挂请求这一步
+    /// **库一个字节不动**，直到 `confirmHistoryRemoval()`。宿主只留转发（下面两张确认框文案
+    /// 仍在这里拼，读的就是那一份）。
 
 
     /// 「清空历史」有没有可清的东西 —— **判据属性唯一出处**（`L-50` ②）。
     ///
-    /// `requestClearQueryHistory` 的守卫与历史页签那枚「清空」的 `.disabled` 用的是**同一条判断**；
-    /// 视图侧不许再自己写一遍 `queryHistory.isEmpty`（两处各写一遍正是 `L-50` 那一轮抓到的病根）。
+    /// 实现随 `queryHistory` 搬进插件（`QueryFeature.canClearQueryHistory`）；宿主这一行只转发
+    /// —— `requestClearQueryHistory` 的守卫与历史页签那枚「清空」的 `.disabled` 用的仍是**同一条判断**。
     /// 台账：`Scripts/empty-action-button-dispositions.json`（`view-disabled` 档）。
-    var canClearQueryHistory: Bool { !queryHistory.isEmpty }
 
 
 
@@ -3751,21 +3615,10 @@ final class AppState: ObservableObject {
 
     // MARK: - 查询参数（FR-EXEC-17）
 
-    /// 待填参数的执行请求（弹面板用）。
-    struct PendingQueryParameters: Equatable {
-        var tabID: UUID
-        /// 抠出运行范围之后、**尚未绑定**的语句。
-        var sql: String
-
-        var parameters: [SQLParameters.Parameter] { SQLParameters.extract(from: sql) }
-    }
-
-    @Published var pendingQueryParameters: PendingQueryParameters?
-    @Published var isQueryParameterSheetPresented = false
-
-
-
-    @Published var queryParameterError: String?
+    // 待填参数的执行请求（`PendingQueryParameters`）、面板是否呈现（`isQueryParameterSheetPresented`）
+    // 与绑定失败那一句（`queryParameterError`）**已随查询族搬进 `DoyahQueryCore.QueryFeature`**；
+    // 类型本身也在那个 target 里（宿主补了 `typealias PendingQueryParameters`，`AppState.` 读法仍成立）。
+    // 宿主只留三个转发 + `bindingIsQueryParameterSheetPresented`。
 
     // MARK: - 合成数据（FR-AI-07）
 
@@ -4036,34 +3889,15 @@ final class AppState: ObservableObject {
 
     // MARK: - 慢查询排行（FR-DIAG-03）
 
-    /// 慢查询排行的一次读数：**三态分开**（排行 / 没装扩展 / 没法判）。
-    ///
-    /// 为什么不是「返回空数组」：需求原文「无扩展或无权限时明确提示，不静默失败」——
-    /// 把「没装扩展」显示成「一条慢查询都没有」是这条需求点名不许做的事。
-    enum SlowQueryOutcome: Equatable {
-        case ranking([SlowQueryReport.Entry])
-        /// 扩展没装 / 关系不在：带一份可照做的安装指引（文案在 Core，不在这里另写一份）。
-        case missingExtension(String)
-        /// 方言不支持，或拿不到服务器主版本（列名 PG 13 前后不同 —— 不猜）。
-        case unsupported(String)
-    }
-
-
+    // 慢查询排行的一次读数（`SlowQueryOutcome`）**已随查询族搬进 `DoyahQueryCore`**
+    // （`Plugins/Query/Sources/QueryTypes.swift`）—— 构造它的只有 `QueryFeature.slowQueryRanking`。
+    // `AppState.SlowQueryOutcome` 这个读法仍成立（宿主补了 `typealias`）。
 
     // MARK: - 服务器级对象（FR-SESS-03）
 
-
-
-
-    /// 一条服务器级写操作的启动结果。
-    ///
-    /// 用显式结果而不是 `Bool`：调用方必须分别面对「真的执行了 / 需要更高一级确认 /
-    /// 被安全闸门拒绝」三种情况 —— 尤其**被拒时绝不能执行**，这一点不能靠返回值猜。
-    enum ServerObjectWriteStart: Equatable {
-        case started
-        case needsConfirmation(ExecutionSafety.Decision)
-        case refused(String)
-    }
+    // 一条服务器级写操作的启动结果（`ServerObjectWriteStart`）**随查询族搬进 `DoyahQueryCore`**：
+    // 调用方（宿主转发）必须分别面对「真的执行了 / 需要更高一级确认 / 被安全闸门拒绝」三种情况
+    // —— 尤其**被拒时绝不能执行**，这一点不能靠返回值猜。`AppState.` 读法同样由 `typealias` 保住。
 
 
 

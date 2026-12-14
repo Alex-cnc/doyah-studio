@@ -16,7 +16,7 @@ struct SQLArchiveSheet: View {
             Text(L(.archiveTitle))
                 .font(.headline)
 
-            Toggle(isOn: $appState.isSQLArchiveEnabled) {
+            Toggle(isOn: appState.bindingIsSQLArchiveEnabled) {
                 Label(L(.archiveEnable), systemImage: "archivebox")
             }
             .help(L(.archiveEnable))

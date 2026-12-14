@@ -197,9 +197,11 @@ final class QueryHistoryPaneProbeTests: XCTestCase {
             XCTAssertTrue(toolbar.contains(anchor), "`QueryToolbar.swift` 缺锚点 `\(anchor)`")
         }
 
-        // **读盘点唯一**：`App/` 里提到落盘门面 `QueryHistoryStore` 的文件只许**声明它的那一份**与
-        // **用它读盘的那一份**（2026-12-13 分层前是同在 `AppState.swift` 里，现在读盘点搬进
-        // `App/Features/Query/AppState+Query.swift` —— 断言跟着搬家走，否则这条判据从搬家那天起就是假红）。
+        // **读盘点唯一**：`App/` 里提到落盘门面 `QueryHistoryStore` 的文件只许**声明它的那一份**
+        // （2026-12-13 分层前是同在 `AppState.swift` 里；2026-12-14 查询族搬进 `DoyahQueryCore` 之后，
+        // 真正的读盘点（`QueryHistoryStore.defaultStore()`）在 `Plugins/Query/Sources/QueryFeature.swift`
+        // —— 已经出了 `App/` 这个面，所以这里断言的是「宿主面里只剩一句交代」，真正的读盘唯一
+        // 由下面那条插件侧锚点钉住，否则这条判据从搬家那天起就是假绿）。
         var readers: [String] = []
         for path in try swiftFiles(under: root.appendingPathComponent("App")) {
             if try read(path, from: root).contains("QueryHistoryStore") {
@@ -209,8 +211,15 @@ final class QueryHistoryPaneProbeTests: XCTestCase {
         readers.sort()
         XCTAssertEqual(
             readers,
-            ["App/AppState.swift", "App/Features/Query/AppState+Query.swift"],
+            ["App/AppState.swift"],
             "落盘门面的提及点不止一处（实测：\(readers.joined(separator: "、"))）——「同源」要求读盘只有一处"
+        )
+        // 插件侧：门面的**唯一**实例就在查询族那一份状态里（视图 / 宿主都读它的镜像）。
+        let feature = try read("Plugins/Query/Sources/QueryFeature.swift", from: root)
+        XCTAssertEqual(
+            feature.components(separatedBy: "QueryHistoryStore.defaultStore()").count - 1,
+            1,
+            "落盘门面 `QueryHistoryStore.defaultStore()` 在查询族里只许开一次（读盘只能有一处）"
         )
         print("[HIST-2] 同源 读数：读盘点=\(readers.joined(separator: ",")) 页面读属性=appState.queryHistory 菜单读属性=appState.queryHistory")
     }

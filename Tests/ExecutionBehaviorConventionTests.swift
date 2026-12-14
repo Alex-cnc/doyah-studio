@@ -77,13 +77,16 @@ final class ExecutionBehaviorConventionTests: XCTestCase {
     /// 视图重建、外部文本同步（`applyExternalText` 设成 `(0,0)`）冲掉 ⇒ **用户眼里高亮的那一段才算数**。
     func testExecutionResolvesSelectionFromTheLiveEditor() throws {
         let text = try StateSourceScope.text()
-        guard let execution = text.range(of: "func executeQuery(") else {
+        // 2026-12-14：查询族搬进 `DoyahQueryCore` 后，`executeQuery` 的实现只在插件里；
+        // 宿主的同名函数是转发壳（先出现在扫描面里）—— 判据要落到**实现**那一份上，
+        // 否则读到转发壳就成了假绿。
+        guard let execution = text.range(of: "public func executeQuery(") else {
             return XCTFail("找不到 executeQuery —— 判据的锚点变了，请更新这条判据而不是删掉它")
         }
         let body = String(text[execution.lowerBound...])
 
         XCTAssertTrue(
-            body.contains("selection: EditorCommandCenter.shared.selectionForExecution(tabID: tabID)"),
+            body.contains("selection: host?.selectionForExecution(tabID: tabID)"),
             "运行范围解析要读显示中的编辑器（`selectionForExecution`）"
         )
         XCTAssertFalse(
@@ -91,8 +94,14 @@ final class ExecutionBehaviorConventionTests: XCTestCase {
             "不许退回那份缓存记录：它被冲掉过，而冲掉的后果是「静默跑错段落」"
         )
         XCTAssertTrue(
-            body.contains("lastSelectionMismatch"),
+            body.contains("host?.selectionMismatch"),
             "缓存与实际不一致时必须留痕（判据看不见的时序，只能靠现场日志）"
+        )
+        // 插件借的那个窄口，宿主侧必须真的问**显示中的编辑器**（`EditorCommandCenter`）。
+        let hostAdapter = try source("App/Features/Query/AppState+Query.swift")
+        XCTAssertTrue(
+            hostAdapter.contains("EditorCommandCenter.shared.selectionForExecution(tabID: tabID)"),
+            "`QueryHost.selectionForExecution` 的宿主实现必须问显示中的编辑器，不是缓存记录"
         )
     }
 

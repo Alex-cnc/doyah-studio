@@ -39,9 +39,10 @@ FILES = [
     "CLI/AgentIMCommand.swift",
     "App/Utilities/ErrorPresenter.swift",
     "App/AppState.swift",
-    # 2026-12-14 跟版：分层（`ec966a31`）把维护任务的失败提示行与「渠道字段两半」的生产点
-    # 搬进这个族文件 ⇒ 副本必须带上它，否则「生产点台账指向的文件不存在」会让好几例红在别的原因上。
-    "App/Features/Query/AppState+Query.swift",
+    # 2026-12-14 跟版：查询族搬进 `DoyahQueryCore` —— 维护任务的失败提示行与「渠道字段两半」
+    # 的生产点随族进了插件（`Plugins/Query/Sources/QueryFeature+Statements.swift`）⇒ 副本必须带上
+    # 它，否则「生产点台账指向的文件不存在」会让好几例红在别的原因上。
+    "Plugins/Query/Sources/QueryFeature+Statements.swift",
     "Core/ConnectionFailure.swift",
     "Core/MaintenancePlan.swift",
     "Core/MCPSession.swift",
@@ -293,7 +294,7 @@ def main() -> int:
     print("\n== R) 同题：界面失败提示行又取回原串那一半（界面这条路最容易被漏掉）")
 
     def app_display_raw(tree: Path) -> None:
-        edit(tree, "App/Features/Query/AppState+Query.swift", lambda text: text.replace(
+        edit(tree, "Plugins/Query/Sources/QueryFeature+Statements.swift", lambda text: text.replace(
             "maintenanceMessage = L(.maintenanceFailedOne, task.id, failure.readable)",
             "maintenanceMessage = L(.maintenanceFailedOne, task.id, failure.raw)", 1))
 

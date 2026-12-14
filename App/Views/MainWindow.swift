@@ -279,7 +279,7 @@ struct MainWindow: View {
                 .environmentObject(appState)
         }
         // 查询参数面板（FR-EXEC-17）：执行时若有占位符就弹出来填值。
-        .sheet(isPresented: $appState.isQueryParameterSheetPresented) {
+        .sheet(isPresented: appState.bindingIsQueryParameterSheetPresented) {
             QueryParameterSheet()
                 .environmentObject(appState)
         }
@@ -396,7 +396,7 @@ struct MainWindow: View {
                 ExecutionPlanPanel(tabID: tab.id)
             }
         }
-        .sheet(item: $appState.pendingExecution) { pending in
+        .sheet(item: appState.bindingPendingExecution) { pending in
             SafeModeConfirmSheet(
                 reasons: pending.reasons,
                 statements: pending.statements,

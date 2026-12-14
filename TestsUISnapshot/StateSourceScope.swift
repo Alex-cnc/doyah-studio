@@ -42,7 +42,17 @@ enum StateSourceScope {
         "Plugins/Metadata/Sources/MetadataFeature+Import.swift",
         "Plugins/Metadata/Sources/MetadataTypes.swift",
         "Plugins/Metadata/Sources/MetadataImportTypes.swift",
-        "Plugins/Metadata/Sources/MetadataValueTypes.swift"
+        "Plugins/Metadata/Sources/MetadataValueTypes.swift",
+        // 查询族已搬进独立 target（`DoyahQueryCore`）：整表 / 整库导出的流式同一条路、
+        // 回执与历史这几条探针都按源树读；不放进来会对着搬空的宿主**静默判绿**。
+        "Plugins/Query/Sources/QueryFeature.swift",
+        "Plugins/Query/Sources/QueryFeature+Execution.swift",
+        "Plugins/Query/Sources/QueryFeature+History.swift",
+        "Plugins/Query/Sources/QueryFeature+Library.swift",
+        "Plugins/Query/Sources/QueryFeature+Statements.swift",
+        "Plugins/Query/Sources/QueryTypes.swift",
+        "Plugins/Query/Sources/QueryTaskTypes.swift",
+        "Plugins/Query/Sources/QueryOutcomeTypes.swift"
     ]
 
     /// 仓根（`Tests/` 的上一级）。

@@ -35,6 +35,8 @@ final class LocalizationCopyGateTests: XCTestCase {
             "Plugins/Export/Sources",
             // 元数据族（2026-12-14 出 target）：同上 —— 判据 F 是照 `Package.swift` 现读的面，不加当场红。
             "Plugins/Metadata/Sources",
+            // 查询族（2026-12-14 出 target）：同上。
+            "Plugins/Query/Sources",
             "Tools/LicenseTool",
         ]
         static let tableFile = "Core/Localization.swift"

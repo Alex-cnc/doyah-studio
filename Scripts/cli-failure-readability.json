@@ -84,10 +84,10 @@
     },
     "producers": [
       {
-        "file": "App/Features/Query/AppState+Query.swift",
-        "anchor": "readable: ErrorPresenter.message(for: error)",
+        "file": "Plugins/Query/Sources/QueryFeature+Statements.swift",
+        "anchor": "readable: failureText(error)",
         "rawToken": "raw: error.localizedDescription,",
-        "why": "界面侧的生产点：原串 = `error.localizedDescription`（一字不变），人话 = `ErrorPresenter.message(for:)`（与界面同一种语言）。**2026-12-14 跟版**：分层改造（`ec966a31`）把这个生产点从 `App/AppState.swift` 搬进 `App/Features/Query/AppState+Query.swift`，台账跟着搬家 —— 门禁对着搬空后的宿主判「生产点没了」是假红。"
+        "why": "界面侧的生产点：原串 = `error.localizedDescription`（一字不变），人话 = 宿主的 `ErrorPresenter.message(for:)`（插件不许 import 它，只走 `QueryHost.errorText(for:)` 这一个缝 —— `failureText(_:)` 就是那层薄包，`?? error.localizedDescription` 是宿主缺席时的兜底，不是第二套措辞）。**2026-12-14 跟版**：查询族搬进 `DoyahQueryCore` 后这个生产点从 `App/Features/Query/AppState+Query.swift` 进到插件；门禁对着搬空后的宿主判「生产点没了」是假红。"
       },
       {
         "file": "CLI/main.swift",
@@ -110,10 +110,10 @@
         "why": "执行结果那一行（从前印的是原串）。"
       },
       {
-        "file": "App/Features/Query/AppState+Query.swift",
+        "file": "Plugins/Query/Sources/QueryFeature+Statements.swift",
         "template": "maintenanceMessage = L(.maintenanceFailedOne, task.id, failure.{half})",
         "allowed": ["readable"],
-        "why": "界面底部的失败提示行（从前印的是原串）—— 界面这条路最容易被漏掉。**2026-12-14 跟版**：随生产点一起搬进 `App/Features/Query/AppState+Query.swift`（同一段维护任务代码）。"
+        "why": "界面底部的失败提示行（从前印的是原串）—— 界面这条路最容易被漏掉。**2026-12-14 跟版**：随生产点一起搬进 `DoyahQueryCore`（同一段维护任务代码，写宿主那格走 `host?.maintenanceMessage`）。"
       },
       {
         "file": "Core/AICaptureUltra.swift",

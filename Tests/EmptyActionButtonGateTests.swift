@@ -53,6 +53,13 @@ final class EmptyActionButtonGateTests: XCTestCase {
             "Plugins/Metadata/Sources/MetadataFeature+Database.swift",
             "Plugins/Metadata/Sources/MetadataFeature+Tables.swift",
             "Plugins/Metadata/Sources/MetadataFeature+Import.swift",
+            // 查询族（9 状态 / 42 操作）已搬进独立 target：空查询守卫与历史清空的
+            // `.disabled` 判据都跟着文件走 —— 不进来就成「台账陈旧」。
+            "Plugins/Query/Sources/QueryFeature.swift",
+            "Plugins/Query/Sources/QueryFeature+Execution.swift",
+            "Plugins/Query/Sources/QueryFeature+History.swift",
+            "Plugins/Query/Sources/QueryFeature+Library.swift",
+            "Plugins/Query/Sources/QueryFeature+Statements.swift",
         ]
         static var stateFiles: [String] { [stateFile] + featureStateFiles }
         static let viewDirs = ["App/Views", "Plugins/Notes/Views"]

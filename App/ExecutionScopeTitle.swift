@@ -15,15 +15,6 @@ extension ExecutionScope.Source {
     }
 }
 
-/// 本次执行「跑的是哪一段」的摘要：来源名 + 本次语句数 + 脚本里一共几条语句。
-///
-/// 三个字段都**显式标注类型**：`L(...)` 的实参类型要能被 `Scripts/check-format-arguments.py`
-/// 解析出来（裸的局部变量属于"类型不明"，要去占那份全局预算 —— 那是留给既有欠账的）。
-struct ExecutionScopeSummary: Equatable {
-    var scopeName: String
-    var runningStatements: Int
-    var scriptStatements: Int
-
-    /// 脚本里还有没跑的语句（要**明说没跑**，不能只跑一条了事）。
-    var skipsStatements: Bool { scriptStatements > runningStatements }
-}
+/// 本次执行「跑的是哪一段」的摘要（`ExecutionScopeSummary`）**已随查询族搬进 `DoyahQueryCore`**
+/// （`Plugins/Query/Sources/QueryTypes.swift`）：它只有 `executeQuery` 一个构造点，而来源名
+/// （上面那一条 `title`）仍归宿主 —— 插件按 `QueryHost.scopeTitle(_:)` 取。

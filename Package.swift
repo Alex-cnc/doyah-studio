@@ -90,6 +90,15 @@ let package = Package(
             dependencies: ["DoyahCore"],
             path: "Plugins/Metadata/Sources"
         ),
+        // 查询族（第六批真分层）：执行 / 取消 / 语句拆分 / 结果流 / 历史 / 参数绑定，
+        // 查询族独占的状态与操作都在插件里，宿主只留引用 + 一组转发 + 一个 `QueryHost`。
+        // 这一族是热路径：一次执行要同时改页签六七格、写回执、写历史、重建记忆索引 ——
+        // 搬完之后「这次执行动了哪些状态」就在 `QueryFeature` 那几个文件里。
+        .target(
+            name: "DoyahQueryCore",
+            dependencies: ["DoyahCore"],
+            path: "Plugins/Query/Sources"
+        ),
         .executableTarget(
             name: "DoyahCLI",
             // 为什么 CLI 也要平台模块：`agent im` 的 Secret 必须写进**和 App 同一条**
@@ -121,6 +130,9 @@ let package = Package(
                 "DoyahExportCore",
                 // 元数据族插件（第五批真分层）：对象树 / 表结构 / 导入 / 整表整库导出的状态与操作都在插件里。
                 "DoyahMetadataCore",
+                // 查询族插件（第六批真分层）：执行 / 取消 / 历史 / 参数绑定的状态与操作都在插件里
+                // （`PendingExecution` / `PendingQueryParameters` 这类入参也在那个 target）。
+                "DoyahQueryCore",
                 // 周报阅读器（片 `M7-HOST`，装配面自 2026-11-03 起）：同一包内的 target，
                 // 不再是跨包 product ⇒ 模块名 `DoyahRetroUI` 不变，外部 import 一个字不用改。
                 "DoyahRetroUI"
@@ -146,6 +158,8 @@ let package = Package(
                 "DoyahExportCore",
                 // 元数据族已出宿主：同理（`MetadataFeature` 的状态与操作可单独构造与判）。
                 "DoyahMetadataCore",
+                // 查询族已出宿主：同理（`QueryFeature` 的历史 / 参数 / 执行路径可单独构造与判）。
+                "DoyahQueryCore",
                 // 账号与同步界面（片 `云F`）：本目标里那一条判据要打在**真界面模型**上
                 // （`App/Auth/AccountFlowModel.swift`），而不是在测试里另写一份规则 ——
                 // 所以这里多一条到 App 可执行目标的依赖。SwiftPM 本来就会为
