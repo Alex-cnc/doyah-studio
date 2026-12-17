@@ -86,10 +86,10 @@ python3 Scripts/action-router.py --ack  <会话> --path <目标文件>   # 读�
 
 ## 4 这个仓的事实（会变，但变了要改这里）
 
-- **Studio 是唯一开发仓**；Notes / Retro 仓的文档只用于让仓库自身完整。
+- **Studio 是唯一开发仓**；Notes 仓的文档只用于让仓库自身完整。
 - `Docs/` 根只许三书一单 + 3 件工程件（README、通用开发规范、项目管理规范）；过程件进 `Docs/archive/`，派生件进 `.build/derived/`。
 - **只提交不推送**；不碰别人未提交的改动；`git add` 只加本片文件。
-- 平台口径：PC 三端全量；移动端只有 Notes；Retro 只 macOS / Windows。
+- 平台口径：PC 三端全量；移动端只有 Notes。（Retro 已于 2026-12-14 退场）
 - 密钥只从 stdin 或 0600 文件进；回复只给「已配置 / 长度 / 尾 4 位」。
 
 ---
