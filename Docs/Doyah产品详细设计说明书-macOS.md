@@ -3,7 +3,8 @@
 
 | 版本 | 日期 | 变更要点（逐轮细节看 git 提交） |
 |---|---|---|
-| **v1.3.24** | 2026-12-14 | **Doyah Retro 退场**：删除 §4.7 复盘宿主与追溯矩阵 / 用例表 / 缺口表里的 Retro 行；衍生矩阵行数随删 |
+| **v1.3.25** | 2026-12-14 | **Retro 退场补清**：侧栏派生口径删 `.retro`（对齐代码 `item != .notes`）、理由列删「周报」 |
+| v1.3.24 | 2026-12-14 | **Doyah Retro 退场**：删除 §4.7 复盘宿主与追溯矩阵 / 用例表 / 缺口表里的 Retro 行；衍生矩阵行数随删 |
 | v1.3.23 | 2026-11-21 | **§3.30 补 ④ 依赖判定**（`AgentSubagentExecution` 认两种写法，未满足即跳过并点名；`Tests/AgentOrchestrationDependencyTests` 3 例，`T-3.30-04`）· **§3.21 补超预算优先级截断**（`AgentContextPriorityTruncator` + `AgentLoop.makeRequest`，丢序 critical→high→normal，`T-3.21-08`）· **§3.24 去「未建」并补按类别清空落点**（`AgentMemoryStore.removeAll(kind:workspace:)`，`T-3.24-07`）；三处均 2026-11-19 已落代码，本节补契约 |
 
 ## 0. 文档元信息与追溯关系
@@ -2510,7 +2511,7 @@ HStack(spacing: 0) {
 |---|---|---|
 | 1 | 壁纸**只**在窗口根部铺一次，任何列/面板不得再铺 | 再铺一份就变成“每列各贴一张”，缩放与裁剪对不上，接缝可见 |
 | 2 | `Group` **不传递尺寸**，必须显式 `.frame(maxWidth: .infinity, maxHeight: .infinity)` | 少了它，内容列 x 原点算错，浮动书架被挤到活动栏与导航栏之间 |
-| 3 | **侧栏可见性由活动项派生**（`item != .notes && item != .retro`），不得交给容器代管 | 笔记/周报的导航在各自内容区内部（浮动书架 / 期次左栏），外层侧栏再画一次就是“同一份导航画两遍” |
+| 3 | **侧栏可见性由活动项派生**（`item != .notes`），不得交给容器代管 | 笔记的导航在内容区内部（浮动书架），外层侧栏再画一次就是“同一份导航画两遍” |
 | 4 | 折叠按钮挂 **`.toolbar { ToolbarItem(placement: .primaryAction) }`**（标题栏最右端） | 系统那枚随 `NavigationSplitView` 一并消失；放在 `.navigation` 会挤在标题前、又小又不显眼 |
 | 5 | 侧栏宽度单点 = `Metrics.sidebarWidth` / `Metrics.sidebarMaxWidth`，拖拽写回偏好 | 裸值散在视图里就没有旋钮（`check-design-tokens` 也会判红） |
 
