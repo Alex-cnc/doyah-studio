@@ -4,7 +4,7 @@
 
 | 版本 | 日期 | 变更要点（逐轮细节看 git 提交） |
 |---|---|---|
-| **v1.3.24** | 2026-11-21 | **随基准补三条判据（派生端只补编号与落点差异）**：`T-3.21-08` 超预算按优先级丢段 · `T-3.24-07` 按类别清空 · `T-3.30-04` 依赖未满足即跳过并点名；§0 追溯矩阵与用例表同批跟版，`派生自` 指针升到 macOS v1.3.23 |
+| **v1.3.25** | 2026-12-19 | **订正 3 处批量替换坏字**：`noResults` 被误替换成 `no结果s`（§3.27 自动链 / 失败三态 / `T-3.27-04`），还原为 `noResults` |
 
 **派生与口径**
 
@@ -1105,10 +1105,10 @@
 | 协议 | `AgentWebSearchBackend.search(query:limit:) async throws -> [AgentWebSearchHit]` |
 | 默认 | 约定结构：`POST https://html.duckduckgo.com/html/`，表单 `q`；取 `result__a` 标题与链接、`result__snippet` 摘要；`//duckduckgo.com/l/?uddg=<真实地址>` 要解回真实 URL |
 | 备用（国内） | 约定结构：`GET https://cn.bing.com/search?q=&count=`，桌面 UA（Bing 对非浏览器 UA 回空结果页，实测）；解析 `<li class="b_algo">` 块 |
-| 自动链 | `auto` = 配了 Tavily key ⇒ `[Tavily, DuckDuckGo, Bing]`，没配 ⇒ `[DuckDuckGo, Bing]`；**仅在「后端整个不可用」（网络层拿不到回应）时换下一个**；`no结果s` / 鉴权失败 / 限流都不换（换了就是把「没有」说成「有」，或者让人以为在用付费后端） |
+| 自动链 | `auto` = 配了 Tavily key ⇒ `[Tavily, DuckDuckGo, Bing]`，没配 ⇒ `[DuckDuckGo, Bing]`；**仅在「后端整个不可用」（网络层拿不到回应）时换下一个**；`noResults` / 鉴权失败 / 限流都不换（换了就是把「没有」说成「有」，或者让人以为在用付费后端） |
 | 可选 | 约定结构：`POST https://api.tavily.com/search`，`apiKey` 从凭据库取（**不进日志、不进审计、不回显**）；映射 `results[].title/url/content` |
 | 选择 | 设置项 `webSearch.backend ∈ {auto, duckduckgo, tavily}`；`auto` = 有 Tavily key 走 Tavily，否则 DDG |
-| 失败三态 | `notConfigured`（没配后端）/ `unavailable`（被限流、网络不通、鉴权失败，**带原始原因**）/ `no结果s`（通但确实零命中）—— **三句不同的话，不许混成「没找到」** |
+| 失败三态 | `notConfigured`（没配后端）/ `unavailable`（被限流、网络不通、鉴权失败，**带原始原因**）/ `noResults`（通但确实零命中）—— **三句不同的话，不许混成「没找到」** |
 | 禁止 | Tavily 鉴权失败时**静默回落**到 DDG（会让人以为在用付费后端）；任何情况下**编造结果** |
 
 **抓取边界（`NFR-AGT-TOOL-INGEST-001`，负例必须判红）**
@@ -1125,7 +1125,7 @@
 **审计**：每次外发一条 `web:<method> <host><path>`；query 参数原样记（便于复盘），**任何 key / token 不进审计**。
 
 **测试 ID**：`T-3.27-01`（DDG 空配置可搜）· `T-3.27-02`（填 Tavily key 后走 Tavily 且设置显示后端）·
-`T-3.27-03`（Tavily key 无效 ⇒ 报鉴权失败、不静默回落）· `T-3.27-04`（零命中报 `no结果s`，不报错也不编）·
+`T-3.27-03`（Tavily key 无效 ⇒ 报鉴权失败、不静默回落）· `T-3.27-04`（零命中报 `noResults`，不报错也不编）·
 `T-3.27-05`（`fetch_url 127.0.0.1` / `10.0.0.1` / `file:///etc/passwd` 全拒 —— **负例**）· `T-3.27-06`（重定向到内网被拦）·
 `T-3.27-07`（超时与截断都有可读标注）。
 
