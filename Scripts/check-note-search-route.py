@@ -69,7 +69,7 @@ ROUTES_FILE = "Plugins/Notes/Sources/NoteStorage/NoteDatabase.swift"
 DISCLOSURE_FILE = "Plugins/Notes/Sources/NoteStorage/NoteSearchDisclosure.swift"
 LOCALIZATION_FILE = "Core/Localization.swift"
 UI_STATE_FILE = "App/AppState.swift"
-# 分层之后宿主状态按族拆在 `App/Features/<族>/AppState+<族>.swift`（`ec966a31` 起）：
+# 分层之后宿主状态按族拆在 `App/Features/<族>/AppState+<族>.swift`（`983dd189` 起）：
 # 「searchNotes → runSearch → settleNoteSearch」这条链现在**跨两个文件** —— 面必须与产品同源，
 # 只读宿主那一个文件就会对着搬空后的宿主判「出口没了」（本侧实测：清仓 HEAD 上就是红的）。
 UI_FACE_LABEL = "App/AppState.swift + App/Features/*/AppState+*.swift"

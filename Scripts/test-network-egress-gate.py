@@ -38,7 +38,7 @@ TREE_FILES = [
     # AI 面第 3 件（FR-AGT-LINK-CHAN-002 流式面 · 2026-10-14 按前门 `T-20261014-207` ① 登记）：
     "Core/LLMStreaming.swift",
     "App/AppState.swift",
-    # 2026-12-14：装配缝的第 2 个文件（分层 `ec966a31` 把 Agent 族的注入点搬进族文件）——
+    # 2026-12-14：装配缝的第 2 个文件（分层 `983dd189` 把 Agent 族的注入点搬进族文件）——
     # 台账里有它 ⇒ 副本必须带上，否则「干净副本」按「面内文件磁盘上不存在」假红。
     "App/Features/Agent/AppState+Agent.swift",
     # 2026-12-14：Agent 族出 target（`DoyahAgentCore`）后，同一批 transport 注入点随族落进

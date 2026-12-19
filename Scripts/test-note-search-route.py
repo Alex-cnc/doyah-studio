@@ -42,7 +42,7 @@ TREE_FILES = [
     "Plugins/Notes/Sources/NoteStorage/NoteSearchDisclosure.swift",
     "Core/Localization.swift",
     "App/AppState.swift",
-    # 2026-12-14 跟版：分层（`ec966a31`）把 `searchNotes()` 与唯一落地出口 `settleNoteSearch()`
+    # 2026-12-14 跟版：分层（`983dd189`）把 `searchNotes()` 与唯一落地出口 `settleNoteSearch()`
     # 搬进 `App/Features/Notes/AppState+Notes.swift`；同一天笔记族再出 target（`DoyahNotesFeatureCore`），
     # 两环又跟着搬进 `Plugins/NotesFeature/Sources/` ⇒ 夹具要把插件那两份也铺上，
     # 只铺宿主那一份就找不到链上的入口与出口。
