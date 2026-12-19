@@ -88,7 +88,7 @@ python3 Scripts/action-router.py --ack  <会话> --path <目标文件>   # 读�
 
 - **Studio 是唯一开发仓**；Notes 仓的文档只用于让仓库自身完整。
 - `Docs/` 根只许三书一单 + 3 件工程件（README、通用开发规范、项目管理规范）；过程件进 `Docs/archive/`，派生件进 `.build/derived/`。
-- **只提交不推送**；不碰别人未提交的改动；`git add` 只加本片文件。
+- **门禁全绿就推送**（2026-12-19 主人令「我已经不可能参与每一轮推不推了，如果门禁检查没问题就推了」）：收尾跑 `./Scripts/verify-all.sh`，全绿就 `git push origin master && git ls-remote origin master` 复核远端 == 本地 HEAD（CMD-06）；有红不推、先修。不碰别人未提交的改动；`git add` 只加本片文件。
 - 平台口径：PC 三端全量；移动端只有 Notes。（Retro 已于 2026-12-14 退场）
 - 密钥只从 stdin 或 0600 文件进；回复只给「已配置 / 长度 / 尾 4 位」。
 
