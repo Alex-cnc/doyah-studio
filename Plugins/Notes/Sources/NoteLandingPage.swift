@@ -5,7 +5,8 @@ import Foundation
 /// 口径照四书原文搬，改这里等于改条文（**先改条文，再改这一段**）：
 ///  ① **只有两个取值**：待办 / 笔记 —— 存储原值钉死 `todo` / `notes`（跨端同一份偏好，
 ///     各端不许另起名字，也不许把「打开就待办 / 打开就笔记」写成端内常量）；
-///  ② **未设置 ⇒ 待办**（`defaultPage`）：新装与老用户同一条路，默认值不随版本漂移；
+///  ② **未设置 ⇒ 笔记**（`defaultPage`）：新装与老用户同一条路，默认值不随版本漂移
+///     （2026-12-24 主人令「Notes 界面优先呈现笔记功能，而不是待办功能」—— 默认档由待办改笔记）；
 ///  ③ 值是**用户偏好**，键 `notes.home`；
 ///  ④ **页内切换不写回**：切屏是会话状态，只有设置里显式改才落这一格
 ///     （需求 §3.5.18「不做」那一条：不是「记住上次所在页」）。
@@ -15,16 +16,16 @@ import Foundation
 /// 界面上没有报错，只有两个文件对不上。落法与 `LanguagePreference` 同形
 /// （一处键 + 一处解析），机器判据在 `Tests/NoteLandingPageTests`。
 public enum NoteLandingPage: String, CaseIterable, Sendable {
-    /// 待办（默认档：不改老用户体感）。
-    case todos = "todo"
-    /// 笔记。
+    /// 笔记（默认档：2026-12-24 主人令「Notes 界面优先呈现笔记功能，而不是待办功能」）。
     case notes = "notes"
+    /// 待办。
+    case todos = "todo"
 
     /// 设置面板与启动读取共用的存储键（契约 §15.17 钉死 `notes.home`）。
     public static let storageKey = "notes.home"
 
-    /// 未设置过时的落页 —— **待办**。全文只有这一处默认值常量。
-    public static let defaultPage: NoteLandingPage = .todos
+    /// 未设置过时的落页 —— **笔记**。全文只有这一处默认值常量。
+    public static let defaultPage: NoteLandingPage = .notes
 
     /// 这一档对应笔记区里的哪一屏。
     ///

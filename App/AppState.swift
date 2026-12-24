@@ -472,7 +472,7 @@ final class AppState: ObservableObject {
     /// **笔记区里当前看哪一屏**（笔记 / 待办）—— `FR-NOTE-36` 的「各自入口与列表，不塞进笔记列表」。
     ///
     /// **首屏由偏好派生**（`FR-NTS-ALL-HOME-001`）：初值在 `init` 里落成 `noteLandingPage.module`
-    /// （未设置 ⇒ 待办，见 `NoteLandingPage.defaultPage`）。页内切换（`setNotesModule`）
+    /// （未设置 ⇒ 笔记，见 `NoteLandingPage.defaultPage`）。页内切换（`setNotesModule`）
     /// **不回写**偏好 —— 需求 §3.5.18「不做」那一条：不是「记住上次所在页」。
     ///
     /// **仍住宿主**：待办屏住在笔记区里（`Plugins/Todos/Sources/TodosFeature.swift` 也读写它），
@@ -1106,7 +1106,7 @@ final class AppState: ObservableObject {
             agentKeyStore: agentKeyStore
         )
         // **冷启动落页**（`FR-NTS-ALL-HOME-001` · 概设 §15.17）：偏好读一次，笔记区首屏由它派生。
-        // 未设置 / 坏值 ⇒ 待办（`NoteLandingPage.defaultPage`）；磁盘上怎么写都不许落第三处。
+        // 未设置 / 坏值 ⇒ 笔记（`NoteLandingPage.defaultPage`）；磁盘上怎么写都不许落第三处。
         // 偏好那一格已随笔记族搬进 `NotesFeature`（插件构造时自己读过一次盘），这里只取它派生首屏。
         let landing = notesFeature.noteLandingPage
         notesModule = landing.module

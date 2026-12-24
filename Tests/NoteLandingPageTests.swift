@@ -5,12 +5,12 @@ import XCTest
 /// `FR-NTS-ALL-HOME-001`（首页可配置 · 默认落页）的机器判据 —— 需求 §3.5.18 五条 + 概设 §15.17 六条不变量。
 ///
 /// 为什么钉在这里而不是去点设置面板：面板点一遍只证明「这一台这一次」；本条要求的是
-/// **五条规则**（只有两个取值 / 未设置落待办 / 冷启动读偏好 / 页内切换不回写 / 不动数据）。
+/// **五条规则**（只有两个取值 / 未设置落笔记 / 冷启动读偏好 / 页内切换不回写 / 不动数据）。
 /// 规则判不住，面板点绿也没意义（`LanguagePreferenceTests` 同一条思路）。
 ///
 /// **覆盖范围（如实声明）**：
 ///   · ① 二选一 + 键名 —— 纯值 + 真 `UserDefaults`；
-///   · ② 未设置 ⇒ 待办 —— 纯值（`resolve`）**与** 真 `AppState` 冷启动两处都判（只判纯值会让
+///   · ② 未设置 ⇒ 笔记 —— 纯值（`resolve`）**与** 真 `AppState` 冷启动两处都判（只判纯值会让
 ///     「AppState 里还写死着 `.notes`」这种实现过关）；
 ///   · ③ 改默认页不动数据 —— 真库：改前改后库文件**逐字节相同**、笔记与待办读回来逐项一致；
 ///   · ④ 不牵连提醒 / 同步 / 私密 —— **源锚点**（`setNoteLandingPage` 的函数体里没有那三条链路的符号）；
@@ -65,19 +65,19 @@ final class NoteLandingPageTests: XCTestCase {
         XCTAssertEqual(NoteLandingPage.notes.module.titleKey, .notesTitle)
     }
 
-    // MARK: - ② 未设置 ⇒ 待办（默认值不随版本漂移）
+    // MARK: - ② 未设置 ⇒ 笔记（默认值不随版本漂移；2026-12-24 主人令：Notes 优先呈现笔记功能）
 
-    func testUnsetOrUnreadableAlwaysLandsOnTodos() throws {
-        XCTAssertEqual(NoteLandingPage.defaultPage, .todos, "默认档只有这一处常量，且必须是待办")
-        XCTAssertEqual(NoteLandingPage.resolve(stored: nil), .todos, "没存过 ⇒ 待办")
-        XCTAssertEqual(NoteLandingPage.resolve(stored: ""), .todos, "空串（老版本清过键）⇒ 待办")
-        XCTAssertEqual(NoteLandingPage.resolve(stored: "lastPage"), .todos, "认不出 ⇒ 待办，不落第三处")
-        XCTAssertEqual(NoteLandingPage.resolve(stored: "Todos"), .todos, "大小写变了就不是那个取值了 ⇒ 待办")
+    func testUnsetOrUnreadableAlwaysLandsOnNotes() throws {
+        XCTAssertEqual(NoteLandingPage.defaultPage, .notes, "默认档只有这一处常量，且必须是笔记")
+        XCTAssertEqual(NoteLandingPage.resolve(stored: nil), .notes, "没存过 ⇒ 笔记")
+        XCTAssertEqual(NoteLandingPage.resolve(stored: ""), .notes, "空串（老版本清过键）⇒ 笔记")
+        XCTAssertEqual(NoteLandingPage.resolve(stored: "lastPage"), .notes, "认不出 ⇒ 笔记，不落第三处")
+        XCTAssertEqual(NoteLandingPage.resolve(stored: "Todos"), .notes, "大小写变了就不是那个取值了 ⇒ 笔记")
 
         let suite = "doyah.tests.note-landing-empty"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        XCTAssertEqual(NoteLandingPage.load(from: defaults), .todos, "全新的偏好域 ⇒ 待办（新装用户那一条）")
+        XCTAssertEqual(NoteLandingPage.load(from: defaults), .notes, "全新的偏好域 ⇒ 笔记（新装用户那一条）")
     }
 
     // MARK: - ① 存过就按存的来；③ 重启保持（同一个键写进去读回来）
@@ -99,38 +99,49 @@ final class NoteLandingPageTests: XCTestCase {
 
     func testColdStartLandsOnTheChosenScreen() {
         XCTAssertEqual(
-            AppState().notesModule, .todos,
-            "未设置过的人（新装 + 老用户）冷启动必须落待办 —— 落笔记就是「打开先看到笔记，以为待办丢了」"
+            AppState().notesModule, .notes,
+            "未设置过的人（新装 + 老用户）冷启动必须落笔记 —— Notes 界面优先呈现笔记功能，不是待办功能"
         )
+
+        UserDefaults.standard.set(NoteLandingPage.todos.rawValue, forKey: NoteLandingPage.storageKey)
+        XCTAssertEqual(AppState().notesModule, .todos, "设置里显式选了待办 ⇒ 下一次冷启动才落待办")
 
         UserDefaults.standard.set(NoteLandingPage.notes.rawValue, forKey: NoteLandingPage.storageKey)
         XCTAssertEqual(AppState().notesModule, .notes, "设置里选了笔记 ⇒ 下一次冷启动落笔记")
 
         UserDefaults.standard.set("garbage", forKey: NoteLandingPage.storageKey)
-        XCTAssertEqual(AppState().notesModule, .todos, "坏值不锁死、不落第三处 —— 回默认待办")
+        XCTAssertEqual(AppState().notesModule, .notes, "坏值不锁死、不落第三处 —— 回默认笔记")
     }
 
     // MARK: - ⑤ 页内切换不回写偏好（需求 §3.5.18「不做」那一条）
 
     func testInPageSwitchNeverWritesBackToThePreference() {
         let state = AppState()
-        XCTAssertEqual(state.noteLandingPage, .todos, "新宿主的偏好 = 默认待办")
-
-        state.setNotesModule(.notes)
-        XCTAssertEqual(state.notesModule, .notes, "页内切到笔记（会话状态）")
-        XCTAssertEqual(state.noteLandingPage, .todos, "**切屏不改偏好** —— 偏好还是待办")
+        XCTAssertEqual(state.noteLandingPage, .notes, "新宿主的偏好 = 默认笔记")
         XCTAssertNil(
             UserDefaults.standard.string(forKey: NoteLandingPage.storageKey),
-            "切屏不许往盘上写 `notes.home` —— 写了就成了「记住上次所在页」（明写不做）"
+            "没设置过 ⇒ 盘上就不该有 `notes.home`"
         )
 
-        // 反向：偏好设成笔记之后，页内切回待办也不改偏好（这里只切 `.notes` 方向 ——
+        // 「改偏好不跳页」：设置入口改偏好，当前屏不动（生效在下一次冷启动）。
+        state.setNoteLandingPage(.todos)
+        XCTAssertEqual(state.noteLandingPage, .todos, "设置入口改了 ⇒ 偏好跟着变")
+        XCTAssertEqual(state.notesModule, .notes, "但改偏好**不跳页**（生效在下一次冷启动）")
+        XCTAssertEqual(UserDefaults.standard.string(forKey: NoteLandingPage.storageKey), "todo")
+
+        // 偏好是待办时冷启动落待办屏；页内切回笔记不改写偏好（只切 `.notes` 方向 ——
         // 往 `.todos` 切会拉起 `reloadReminders()` / `UNUserNotificationCenter`，在 xctest 宿主里会崩，
         // 边界见 `TodoCalendarEntriesProbeTests` 头注；那半边由下面这条源锚点补上）。
-        state.setNoteLandingPage(.notes)
-        XCTAssertEqual(UserDefaults.standard.string(forKey: NoteLandingPage.storageKey), "notes")
-        XCTAssertEqual(state.noteLandingPage, .notes, "设置入口改了 ⇒ 偏好跟着变")
-        XCTAssertEqual(state.notesModule, .notes, "但改偏好**不跳页**（生效在下一次冷启动）")
+        let todoLandingState = AppState()
+        XCTAssertEqual(todoLandingState.notesModule, .todos, "偏好是待办 ⇒ 冷启动落待办屏")
+
+        todoLandingState.setNotesModule(.notes)
+        XCTAssertEqual(todoLandingState.notesModule, .notes, "页内切到笔记（会话状态）")
+        XCTAssertEqual(todoLandingState.noteLandingPage, .todos, "**切屏不改偏好** —— 偏好还是待办")
+        XCTAssertEqual(
+            UserDefaults.standard.string(forKey: NoteLandingPage.storageKey), "todo",
+            "切屏不许改写 `notes.home` —— 写了就成了「记住上次所在页」（明写不做）"
+        )
     }
 
     // MARK: - ③ 改默认页不动任何数据（真库逐字节）

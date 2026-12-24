@@ -4492,8 +4492,8 @@ public enum LocalizedStrings {
         // 两个取值的名字复用上面 `.notesModuleTodos` 与 `.notesTitle`（同一个概念不另起说法）。
         .notesLandingSection: [.simplifiedChinese: "笔记首屏", .english: "Notes landing page"],
         .notesLandingHint: [
-            .simplifiedChinese: "打开笔记区时先落在哪一屏。默认待办；改这里只影响下次启动，不动笔记与待办数据。",
-            .english: "Which screen Notes opens on. Default: Todos. Takes effect from the next launch and never changes your notes or todos."
+            .simplifiedChinese: "打开笔记区时先落在哪一屏。默认笔记；改这里只影响下次启动，不动笔记与待办数据。",
+            .english: "Which screen Notes opens on. Default: Notes. Takes effect from the next launch and never changes your notes or todos."
         ],
         .todosEmpty: [.simplifiedChinese: "还没有待办", .english: "No todos yet"],
         .todoTitlePlaceholder: [.simplifiedChinese: "待办标题", .english: "Todo title"],
