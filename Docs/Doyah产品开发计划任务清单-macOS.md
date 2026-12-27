@@ -170,6 +170,7 @@
 | FR-AGT-LINK-EXT-002 | MCP client（用户自配 server 面）：配置 name / transp | 3.2 Doyah Agent | 进阶可选 | 低 | ✅ | ✅ | v1.1+ | 七条验收要点全绿 + **真 MCP server 端到端**（2026-11-03：同一台机上 CloudBase MCP v2.36.2 真进程，`Tests/MCPRealServerTests` 3 例；MCP 四族 66 → **68 例**，新增「裸命令名按 `PATH` 解析」两例）。本跳撞出并修掉一处真缺陷：进程层 `URL(fileURLWithPath:)` 不经 shell ⇒ 用户从文档抄来的 `npx` / `uvx` 被当相对路径，报「The file “npx” doesn’t exist」⇒ 改 `MCPClientConfiguration.resolveExecutable`（按环境里的 `PATH` 找可执行文件，**不拼 shell、不改参数**；找不到仍原样报用户写的那条命令）。**未验证**：面板里真鼠标点「保存并连接」与观感未点；GUI 启动继承的 `PATH` 通常只有 `/usr/bin:/bin:/usr/sbin:/sbin`，`/opt/homebrew/bin` 要在配置 `env` 里给（自动补包管理器路径属另一条判定，本跳不做）。
 | FR-AGT-CORE-CTX-001 | 上下文供给与边界：@文件 / @目录 / 选中代码 / 当前页签 / 终端尾部 / | 3.2 Doyah Agent | 常用增强 | 中 | ✅ | ✅ | v1.1+ | 上下文供给：AgentContextSupply 五类来源 + 分类预算 + 去重 + 稳定序（6 例） |
 | FR-AGT-CORE-CTX-002 | **上下文装配**：提示词按固定段序装（系统提示 → 指令链 64KB → 记忆 → 技能按需 → 历史 → 本轮输入） | 3.2 Doyah Agent | 常用增强 | 高 | 🟡 | 🟡（**2026-12-27 新增登记（主人令「提示词装配非常考验一个 agent 的智能化水平」· E1 拍板）= 概设 §18.2 不变量升成需求条**；判据 ①~⑤ 未逐条验收 ⇒ 不记 ✅。现状落点：`Core/AgentSystemPrompt.build`（段序）/ `Core/AgentProjectRules`（指令链有界）/ `Core/AgentMemoryRetrieval`（记忆段）；缺口=「技能正文按需拉取」与「超 64KB 截断报告」两条待核） | v1.1+ | 本批只落契约（书），判据与实现归下一批 ⇒ 未进当前版 |
+| FR-AGT-CORE-CTX-003 | **按意图精准装配**：用意图假设从会话历史 / 记忆 / 文件里只挑相关段进本次请求（少回合少调用） | 3.2 Doyah Agent | 常用增强 | 高 | 🟡 | 🟡（**2026-12-27 新增登记（主人令 G1）= 概设 §18.2 新不变量升成需求条**；本批只落契约 ⇒ 判据 ①~⑥ 未建、无代码；落点待建：意图假设 → 候选池（历史轮次/记忆/文件段）→ 相关性挑选） | v1.1+ | 本批只落契约（书），判据与实现归下一批 ⇒ 未进当前版 |
 | FR-AGT-GUARD-PERM-002 | 权限与审批：为新工具定义等级（只读 / 可写 / 可执行）+ 路径沙箱 + 命令白名 | 3.2 Doyah Agent | 常用增强 | 高 | ✅ | ✅ | v1.1+ | 配置面：等级/根/白名单 + 非法拒绝并说明（AgentPermissionBoundaryTests 10 例） |
 | FR-AGT-GUARD-SOUL-002 | 审计扩展：留痕覆盖到每一次模型调用（含 Agent 循环每一跳，不只工具调用）+ 成 | 3.2 Doyah Agent | 常用增强 | 中 | ✅ | ✅ | v1.1+ | §4.1 明示 v1.1+ 核对结论：已落地（台账此前记 ⬜ 是漏记）—— `AgentActionRecord.makeModelCall` 逐跳留痕（AgentLoop 3 处调用点）+ 成本字段（model/endpoint/prompt/completion/total/duration）+ `AgentAuditLog.exportJSON/exportCSV`（`csvColumns` 17 列即白名单，导出前 `AgentAudit.redacted` 脱敏）与 `AgentBudgetReport` 聚合；`Tests/AgentAuditCostTests` **6 例**（两跳 2 模型 + 1 工具、字段齐、键集合恰等白名单且不泄密）；判据补登（2026-10-28 第二十五批）：`AgentAuditCostTests` 6（两跳 2 模型 + 1 工具、成本字段齐、键集合恰等导出白名单且不泄密）+ `AgentChainTests` 4（逐跳 `hopIndex` / `chainID` 串得起来），合 10 例全绿 |
 | FR-AGT-UX-CONV-003 | 对话 UI = Home 区新开页签（占工作区主要区域，不是侧栏）：消息流 · 流式 | 3.2 Doyah Agent | 常用增强 | 高 | ✅ | ✅ | v1.1+ | 2026-10-26 人工点验通过（人类主人确认）；此前读数：对话页签五项已落（位置 / 流式 / 卡片（含模型与端点）/ 内联审批 / 一步撤销）；界面点击与观感需人工点验 |
@@ -489,7 +490,7 @@
 | FR-NTS-TODO-CALENDAR-003 | **日历连续翻页**：左右滑动翻页，**月视图翻月、周视图翻周**，与页面上方 ‹ › **箭头同一入口、同一效果**；翻页过程连续（邻页跟手从对应边缘进入画面），不是「旧页停住、新页再飞进来」 | 3.5 Doyah Notes | 常用增强 | 中 | ✅ | ✅ | v1.0 | Android 基准端已交付（`beta1.13`→`beta1.17`，远侧一单 #16 记 5 次迭代）：左右滑翻月/翻周、与 ‹ › 箭头同入口同效果、邻页跟手从边缘进入；判据在需求书 §3.5.17。**合并说明（2026-11-01）**：远侧已实现，本侧补台账行（一单由大河马同步） |
 | FR-NTS-TODO-LINK-001 | 任务 ↔ 笔记**双向转化**：笔记生成任务、任务记成笔记，带回指，可撤销 | 3.5 Doyah Notes | 常用增强 | 中 | ✅ | ✅（落法 = **链接是快照，不是活引用**：`Plugins/Notes/Sources/TodoNoteLink.swift`（`TodoLinkOrigin` 两个方向 / `TodoNoteLink` 带 `snapshotTitle` + `snapshotExcerpt` / `TodoLinkFactory.link` 建立时写一次 / `undoTarget` 回答撤销删哪一个 / `TodoLinkReading` 一处出「来自 · 已生成」与「对方还在不在」）+ schema **v13** `todo_note_link`（**故意不挂外键、不级联** —— 判据④要的就是对象删了链接还在、快照还在；`UNIQUE (note_uuid, todo_uuid)` 一对对象只留一条）+ `NoteLibrary` 门面 + `AppState` 五个入口（`createTodoFromNote` / `createNoteFromTodo` / `undoConversion` / `openLinkedCounterpart` / `linkReadings`）+ 界面两处（笔记编辑面 `notes-task-links` 关联条、任务详情 `todo-detail-links` 关联区，各有「生成任务 / 记成笔记」与逐行「打开对方 / 撤销转化」，来源被删那行写「来源已删除」并把跳转灰掉）+ 语言表 16 键两语。读数：`swift test --filter TodoNoteLinkTests` + `--filter TodoQueryOrganizationTests` **18 例 / 0 失败** · 反例四段（快照摘要不写 ⇒ 1 红 · 撤销删源头 ⇒ 3 红 · 来源被删仍报「在」⇒ 1 红 · `Todo` 加 `listName` ⇒ 2 红），`sha256` 三处逐字节还原（`TodoNoteLink.swift` `90ec1d08…` / `TodoQuery.swift` `0f919141…` / `Todo.swift` `026bc317…`）。覆盖边界：真鼠标点「生成任务 / 记成笔记 / 撤销」未点（机械证据在 Core + 存储 + `AppState` 方法层，界面只到源锚点与构建）· 一条笔记生成多个任务允许、反向不设上限 · 链接端同步未做（`FR-NTS-NOTE-SYNC-002` 只覆盖笔记行）） | v0.1.0-alpha | — |
 
-## 3. 半成品（🟡 6 条 · 2026-12-27 逐行复算）—— 三类成因
+## 3. 半成品（🟡 7 条 · 2026-12-27 逐行复算）—— 三类成因
 
 | 成因 | 条数 | 处理方式 |
 |---|---|---|
@@ -626,15 +627,16 @@
 | 3 | `FR-AGT-UX-CONV-009` 求助通道缺契约条款 | 只做了 UI 入口 | 契约侧 |
 | 4 | 调试器需 DAP 客户端依赖 | STD-WS-TOOL-003 引入依赖需批准 | 人类主人 |
 
-### 7.1 智能体剩余 3 条：卡点与需要人类主人做的一件事（2026-12-27 复算 · 三书合一后按 §3重算）
+### 7.1 智能体剩余 4 条：卡点与需要人类主人做的一件事（2026-12-27 复算 · 三书合一后按 §3重算）
 
-> **2026-11-09 复算**：`FR-AGT-UX-CONV-001` / `-PLAN-PLAN-001` / `-LINK-CHAN-003` / `-OPS-OBS-002` / `-UX-SYNC-001` / `-UX-SESS-001` 六条已在 §3双 ✅，按口径移入「已收口留痕」；本表只剩 3 条（2026-12-27 新增 `FR-AGT-CORE-CTX-002` 未双 ✅）。
+> **2026-11-09 复算**：`FR-AGT-UX-CONV-001` / `-PLAN-PLAN-001` / `-LINK-CHAN-003` / `-OPS-OBS-002` / `-UX-SYNC-001` / `-UX-SESS-001` 六条已在 §3双 ✅，按口径移入「已收口留痕」；本表只剩 4 条（2026-12-27 新增 `FR-AGT-CORE-CTX-002` / `FR-AGT-CORE-CTX-003` 未双 ✅）。
 > **表格口径**：本表的号集合 = §3里 `FR-AGT` **未双 ✅** 的号集合（不多不少），表头「剩余 N 条」= 本表行数；由 `Scripts/check-blocker-table.py` 判。
 
 | 全号 | 一句话 | 机器面现状（2026-11-09 复算） | 卡点 | 需要人类主人做的一件事 |
 |---|---|---|---|---|
 | `FR-AGT-TOOL-MEDIA-001` | 语音输入 | 转写状态机 17 例全绿；录音采集面 0 命中 | 麦克风按令不做 | 要收口就改口径，或给「音频文件入口」这条替代 |
 | `FR-AGT-CORE-CTX-002` | 上下文装配 | **2026-12-27 新增登记（D2/F2/E1 · E1）**：判据 ①~⑤ 未逐条验收 ⇒ 🟡；现状落点 `Core/AgentSystemPrompt.build`（段序）/ `Core/AgentProjectRules`（指令链有界）/ `Core/AgentMemoryRetrieval`（记忆段） | 契约批（本轮）只落书，判据未建 | 下一批开发批建判据后逐条核：段序固定 / 64KB 截断报告 / 技能按需拉取 / 记忆固定段 / 装配纯函数 |
+| `FR-AGT-CORE-CTX-003` | 按意图精准装配 | **2026-12-27 新增登记（G1）**：本批只落契约，无代码；判据 ①~⑥ 未建 | 契约批只落书 | 下一批开发：建意图假设 → 候选池 → 相关性挑选 + 回合数/调用次数对比基线 |
 | `FR-AGT-TOOL-SYS-002` | 子任务委派 | **2026-10-27 第二十一批：执行器已落** `Core/AgentSubagentExecution.swift`（有界并发 / 超时隔离 / 失败隔离 / 来源标注 / 真循环子代理），13 例全绿；**2026-11-21 复核接线面**：`dispatch_subtasks` 已在注册表启用（十件之一），循环层**异步认领**（`Core/AgentLoop.swift` `runSubagentDispatch`：策略 → 深度 → 解析 → 派 → 带来源汇总回灌，子代理花费压回主账），执行器认 `dependsOn` / `depends_on` 两种写法并跳过未满足依赖；`Tests/AgentSubagentDispatchTests` 5 例 + `AgentSubtaskIsolationTests` 6 例 | **只剩人工点验**（2026-11-21 复核：原记「对话侧还没当工具调起（分发器同步，异步入口下一轮）」已过期 —— 异步入口就在循环层，不属待做） | 在对话里跑一个真正该并行的任务（例：同时查三个文件各给一句结论），看各路结果是否汇总回主任务并**标明来源**；看到即本条翻 ✅ |
 
 **已收口留痕**
@@ -673,14 +675,14 @@
 > ⇒ 原版本档 `v1.1+`（104 条）**不再是「下个版本」**，含义改为「`v1.0.0` 之前的最后一档能力」；档位标签保留，语义以本节为准。
 > ⇒ **beta 与冻结段的对应（2026-11-05 主人令）**：beta1 ⟷ 冻结 `v1.1` 四书一单（已完成，`Docs/frozen/*-v1.1-20261106.md`）；beta2 ⟷ 冻结 `v1.2`，活书在 `v1.1.NNN` 上演进，beta2 收官时冻结成 `v1.2`；beta3 ⟷ `v1.3`，以此类推。`v1.1+` 这一档装的是「beta1 之后加进来的能力」（如 `NFR-ALL-GATE-REL-006` 网关常驻）。
 
-当前未闭 **7 条**（🟡 6 半成品 + ⬜ 1 未开始，2026-12-27 逐行复算；本节六个里程碑的条数各自只算自己那一档，与这个总数是同一口径 —— 2026-11-03 起由 `Scripts/check-plan-coverage.py` 判据 E 逐行复算守着），按「先日常面、后进阶面、最后横切与发布」倒推成六个里程碑：
+当前未闭 **8 条**（🟡 7 半成品 + ⬜ 1 未开始，2026-12-27 逐行复算；本节六个里程碑的条数各自只算自己那一档，与这个总数是同一口径 —— 2026-11-03 起由 `Scripts/check-plan-coverage.py` 判据 E 逐行复算守着），按「先日常面、后进阶面、最后横切与发布」倒推成六个里程碑：
 
 | 里程碑 | 主题 | 条数（🟡 / ⬜） | 内容 | 出口判据 |
 |---|---|---:|---|---|
 | **v0.2.0** | 工作区闭环 | **1**（1 / 0） | 编辑器编辑面 `WS-EDIT-*`、文件 `WS-FS-*`、导航与跳转 `WS-NAV-*`、界面细节 `WS-UI-*`、内嵌 Web 预览 `WS-WEB-*`、版本控制面 `WS-VCS-*`、工作区智能体入口 `WS-AI-*`、DAP 调试与终端 `WS-TOOL-*` | 该 73 条：**71 条双 ✅ + 2 未闭**（`FR-STD-WS-AI-002` 已按 2026-11-03 主人令收口：许愿式编程无独立开关 · `FR-STD-WS-TOOL-001` 余 sixel/kitty 按口径未做 + 多会话页签待人工点验）；`swift test` 全绿；`check-board-parity` 该域零差异 |
 | **v0.3.0** | 数据库运维面 | **0**（0 / 0） | 连接 `DB-CONN-*`、数据编辑 `DB-DATA-*`、DDL `DB-DDL-*`、诊断 `DB-DIAG-*`（含 `DIAG-006`）、导出导入 `DB-IO-*`、元数据 `DB-META-*`、结果面 `DB-RES-*`、会话 `DB-SESS-*`、高危任务 `DB-TASK-*`、驱动 `DB-DRV-009` | 该 84 行：**83 条双 ✅ + `FR-STD-DB-META-002` 记 ➖**（GBase 8a 按 2026-11-02 主人令挂起，不算未闭；解挂条件 = 给出可连实例）；真机对真实 PG 回归（含 12–18 兼容矩阵）零失败 —— **这一半仍是未知**：本机无 pg 系、217 主机当前不在线（2026-11-03 复测：Python socket 5432 超时 5 s、3306 `No route to host`、22 `Host is down`、ARP 无条目，而同网段网关 443 0.00 s 可连 ⇒ 那台机器没开，不是网段或凭据问题；`ping`/`nc` 在本 shell 有假阴性，不作判据） |
 | **v0.4.0** | 笔记与任务闭环 | **2**（2 / 0） | 采集 / 附件 / 版本 / 同步 `NTS-NOTE-*`、待办 `NTS-TODO-*`、组织与私密 `NTS-NOTE-ORG-002` / `PRIVACY-001` | 该 21 条：**19 条双 ✅ + 2 未闭**（`NOTE-SEARCH-001` 语义检索无嵌入端点 · `NOTE-SYNC-001` ⑥ 要真云端；`NOTE-ORG-002` 已按 2026-11-03 主人令订正为「书架 → 笔记本」两层并收口）；离线装配与同步两路各跑通一次 |
-| **v0.5.0** | 智能体进阶层 | **2**（2 / 0） | 工具面 `AGT-TOOL-*`、运维观测 `AGT-OPS-OBS-002`、同步与对话 `AGT-UX-*`、编排 `AGT-PLAN-PLAN-001` / `-007`、循环 `AGT-CORE-LOOP-012`、外部接口 `AGT-LINK-EXT-*`、通道 `AGT-LINK-CHAN-003`、记忆 `AGT-KNOW-MEM-003` + `NFR-ALL-GATE-AI-004/006/007` + `AC-ALL-GATE-AI-001/04` | 该 64 条：**58 条双 ✅ + 5 未闭 + 1 挂起**（全部 🟡，卡点逐条写在 `.agent/plan.yaml` 的 `next_try`：真模型端点 / 真 QQ 凭据 / 麦克风按令不做 / 人工点验 / 端云传输口径；**真 MCP 对端这一项 2026-11-03 已消失** —— 同一台机上的 CloudBase MCP v2.36.2 真进程跑通，两条 `AGT-LINK-EXT-001/002` 同批收口）；智能体验收两条 AC 真机走通（含越权拒绝与审计留痕）—— 这一条**只有主人能签** |
+| **v0.5.0** | 智能体进阶层 | **3**（3 / 0） | 工具面 `AGT-TOOL-*`、运维观测 `AGT-OPS-OBS-002`、同步与对话 `AGT-UX-*`、编排 `AGT-PLAN-PLAN-001` / `-007`、循环 `AGT-CORE-LOOP-012`、外部接口 `AGT-LINK-EXT-*`、通道 `AGT-LINK-CHAN-003`、记忆 `AGT-KNOW-MEM-003` + `NFR-ALL-GATE-AI-004/006/007` + `AC-ALL-GATE-AI-001/04` | 该 65 条：**58 条双 ✅ + 6 未闭 + 1 挂起**（全部 🟡，卡点逐条写在 `.agent/plan.yaml` 的 `next_try`：真模型端点 / 真 QQ 凭据 / 麦克风按令不做 / 人工点验 / 端云传输口径；**真 MCP 对端这一项 2026-11-03 已消失** —— 同一台机上的 CloudBase MCP v2.36.2 真进程跑通，两条 `AGT-LINK-EXT-001/002` 同批收口）；智能体验收两条 AC 真机走通（含越权拒绝与审计留痕）—— 这一条**只有主人能签** |
 | **v0.6.0** | 横切面收口 | **2**（1 / 1） | 授权与版本 `FR-STD-ALL-LIC-001`~`005` + `FR-STD-WS-LIC-001`、插件离线装配 `FR-STD-ALL-PLUG-005` / `008`、性能 `NFR-ALL-GATE-PERF-001`~`004`、兼容 `NFR-ALL-GATE-COMP-001`~`005`、界面 `NFR-ALL-GATE-UI-001`、可用性 `NFR-ALL-GATE-USE-005`、安全 `NFR-ALL-GATE-SEC-008`、国际化 `NFR-ALL-GATE-LANG-001` | 该 23 行：**19 条双 ✅ + 4 未闭 + `NFR-ALL-GATE-COMP-002` 记 ➖**（GBase 与 `DB-META-002` 同一卡点）。未闭 4 条卡的是**实例 / 口径**：`PLUG-005` Linux 端归小河马 · `UI-001` 判据口径（② 无机器判据、④ 要各端成对截图）· `LANG-001` ① 与 `LANG-003` ② 契约互斥待主人一句 · `COMP-003` 阻塞于 MySQL 口令（实例在 .26:3306）；已闭的 `PERF-004`（2026-11-03：库 / schema 两层都出了冷样本，四层中位与 P95 全 ≤ 1000 ms）· `COMP-001`（2026-11-03 按主人令收窄口径并在 18.6 实测 16/16） |
 | **v0.9.0** | 发布候选 | **0**（0 / 0） | `NFR-NTS-ALL-DIST-001`（三端分发与商店材料 · 2026-11-04 由 FR 改归 NFR）、`NFR-NTS-ALL-PARITY-001`（安卓为基准端的对齐登记 · 2026-11-04 由 FR 改归 NFR）—— 三条 REL 验收（`AC-ALL-GATE-REL-004` / `-005` / `-006`）已于 2026-11-03 在真 PG 18.6（局域网实例）上端到端收口 | 该 11 条：**9 条双 ✅ + 2 未闭**（剩 DIST / PARITY 都卡「另两端不在场 + 签名与分发口径要主人定」）；REL 三条的旧卡点（217 主机不在线、本机无 pg 系）已消失 —— 实例换址后 TCP 5432 通、Keychain 口令可非交互取，`TestsUISnapshot/AcceptanceRealPostgresTests` 在同一条真连接上把六段跑完 + 四条错误路径 + 三遍零崩溃。`./Scripts/verify-all.sh` **19 项全绿、0 处红**（现 19 项）；多工作区真机回归一轮；安装包可分发 |
 | **v1.0.0** | **正式发布** | **0** | 无新增能力 | 393 条全 ✅（➖ 6 条除外）+ 上一行全绿 + 一单无 ⬜/🟡 + 版本号与产物校验一致 |
