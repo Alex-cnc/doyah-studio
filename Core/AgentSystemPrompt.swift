@@ -113,29 +113,40 @@ public enum AgentSystemPrompt {
     }
 
     /// 完整系统提示 = 基础提示 + 本次挂上来的上下文（`FR-AI-22`；装配、截断与边界过滤都在 `AgentContextAssembler`）。
+    ///
+    /// `FR-AGT-CORE-CTX-002`（E1 · 2026-12-27）：段序走 `AgentContextAssembly` 的固定装配 ——
+    /// 系统提示 → 指令链（`instructions`，64KB 按层截断）→ 记忆（`memory`）→ 技能（`skills` / `disclosedSkills`）。
+    /// 新参数缺省空 ⇒ 与旧输出**逐字节一致**（既有调用点一行不用改）。
     public static func build(model: String,
                              endpoint: String,
                              workspacePath: String,
                              references: [AgentContextReference],
                              limits: AgentContextLimits = AgentContextLimits(),
                              tools: [AgentToolDefinition] = AgentToolRegistry.standard.definitions,
-                             soul: AgentSoulComposition? = nil) -> String {
+                             soul: AgentSoulComposition? = nil,
+                             instructions: [AgentProjectRuleSource] = [],
+                             memory: [String] = [],
+                             skills: [AgentSkill] = [],
+                             disclosedSkills: Set<String> = []) -> String {
         // **灵魂是固定层，排在最前**（`FR-AI-34`）：L0 与 L1 的任何要求都不得被后面各段相抵。
         // 不给 = 这一路调用没有灵魂（既有测试不必改）；给了就必须完整可用（缺项由 `AgentSoul.compose` 如实写进文本）。
-        var parts: [String] = []
+        var head: [String] = []
         if let soul {
-            parts.append(soul.section)
-            parts.append("")
+            head.append(soul.section)
+            head.append("")
         }
-        parts.append(base(model: model, endpoint: endpoint, tools: tools))
-        parts.append("")
-        parts.append("【工作区】\(workspacePath)")
-        if !references.isEmpty {
-            let payload = AgentContextAssembler.assemble(references, limits: limits)
-            parts.append("")
-            parts.append("【本次上下文】（已按边界过滤；被截断 / 被挡掉的段会如实标注）")
-            parts.append(payload.promptFragment)
-        }
-        return parts.joined(separator: "\n")
+        head.append(base(model: model, endpoint: endpoint, tools: tools))
+        head.append("")
+        head.append("【工作区】\(workspacePath)")
+        let assembled = AgentContextAssembly.assemble(AgentContextAssembly.Input(
+            systemPrompt: head.joined(separator: "\n"),
+            rules: instructions,
+            memory: memory,
+            skills: skills,
+            disclosedSkills: disclosedSkills,
+            userInput: "",
+            references: references,
+            limits: limits))
+        return assembled.prompt
     }
 }
