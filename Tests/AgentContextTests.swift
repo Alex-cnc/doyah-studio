@@ -142,7 +142,10 @@ final class AgentContextTests: XCTestCase {
         let base = AgentSystemPrompt.base(model: "qwen-test", endpoint: "http://127.0.0.1:11434/v1")
         XCTAssertFalse(base.isEmpty, "系统提示是空串 ⇒ 模型看不到身份 / 工具 / 边界")
         for key in ["qwen-test", "http://127.0.0.1:11434/v1", "read_file", "run_command",
-                    "数据边界", "先出差异", "不许假装"] {
+                    "数据边界", "先出差异", "不许假装",
+                    // `FR-AGT-PLAN-CLAR-001` 的提示词面（2026-12-27）：意图先落地的三条规矩必须在提示里，
+                    // 删掉它们 = 模型又只能凭感觉决定「直接干还是先问」。
+                    "【先把意图落地】", "直接干，不要反问", "先问一句", "不套澄清流程"] {
             XCTAssertTrue(base.contains(key), "系统提示里缺「\(key)」")
         }
         let full = AgentSystemPrompt.build(model: "m", endpoint: "e", workspacePath: "/tmp/ws",

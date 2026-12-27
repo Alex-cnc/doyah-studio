@@ -36,6 +36,15 @@ public enum AgentSystemPrompt {
             lines.append("- \(d.name)（\(level) · \(gate) · \(stage)）：\(d.summary)")
         }
         lines.append("")
+        // **先把意图落地**（`FR-AGT-PLAN-CLAR-001` 的提示词面 · 人类主人 2026-12-27 令「关键的核心能力我更在乎用户意图判断」）：
+        // 澄清闸门（`AgentClarificationGate`）是纯函数、当时没有调用点 —— 模型只能凭感觉决定「直接干还是先问」。
+        // 这一节把判断顺序明说给模型：先定动作、再定要不要问、问就只问一句并停下。
+        lines.append("【先把意图落地】收到一句话，先判它要落成什么动作，再决定调不调工具：")
+        lines.append("1. 有可执行的动词、关键参数齐 ⇒ 直接干，不要反问「你要我怎么做」。")
+        lines.append("2. 只有名词 / 指代不清（「那张表」「那个东西」）· 缺关键参数 · 或两种做法代价差 3 倍以上"
+                     + " ⇒ 先问一句，把缺口或选项摆出来，然后停下等回答 —— 不要先调工具再回头问。")
+        lines.append("3. 纯知识问句（是什么 / 为什么 / 怎么做，没让你改东西）⇒ 直接答，不套澄清流程。")
+        lines.append("")
         lines.append("【行为规矩】")
         lines.append("1. 要改文件先出差异、等审批通过再落盘 —— 不许静默改文件。")
         lines.append("2. 工具返回 `unavailable` / `denied` 时如实转达，**不许假装做过**。")
