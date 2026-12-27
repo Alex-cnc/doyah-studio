@@ -3,7 +3,8 @@
 
 | 版本 | 日期 | 变更要点（逐轮细节看 git 提交） |
 |---|---|---|
-| **v1.3.27** | 2026-12-27 | §3.41 补 `FR-AGT-CORE-CTX-003` 按意图精准装配（G1 · 契约同步 · 无实现）|
+| **v1.3.28** | 2026-12-27 | §3.41 D2 行由「待建」改为已落（`Core/AgentStepSurface.swift` + `AgentLoop` 本地面直跑 + 14 例）|
+| v1.3.27 | 2026-12-27 | §3.41 补 `FR-AGT-CORE-CTX-003` 按意图精准装配（G1 · 契约同步 · 无实现）|
 | v1.3.26 | 2026-12-27 | **§3.41 契约同步（D2/F2/E1）**：新增「上下文装配 · 意图回显 · 步骤执行面」落点表（本批只落契约、无产品代码改动）|
 | v1.3.25 | 2026-12-14 | **Retro 退场补清**：侧栏派生口径删 `.retro`（对齐代码 `item != .notes`）、理由列删「周报」 |
 | v1.3.24 | 2026-12-14 | **Doyah Retro 退场**：删除 §4.7 复盘宿主与追溯矩阵 / 用例表 / 缺口表里的 Retro 行；衍生矩阵行数随删 |
@@ -2053,7 +2054,7 @@ DOYAH_UI_SNAPSHOT=1 "$SWIFT" test --scratch-path .build-agent \
 |---|---|---|
 | `FR-AGT-CORE-CTX-002` 上下文装配 | `Core/AgentSystemPrompt.build`（段序）· `Core/AgentProjectRules`（指令链有界）· `Core/AgentMemoryRetrieval`（记忆段） | 段序固定（同输入两次装配逐字节一致）· 指令链超 64KB 报截断 · 技能正文按需拉取 · 记忆固定在记忆段 · 装配纯函数可注入 |
 | `FR-AGT-PLAN-CLAR-001` ④~⑥ 意图回显 | 提示词面 `Core/AgentSystemPrompt`（【先把意图落地】，`529505d4`）· 待建：一次「揣摩」模型调用（结构化意图：假设 / 依据 / 不确定点 / 建议动作）· 本地分流闸门（`Core/AgentClarificationGate` 扩） | 模糊输入先回显再行动、用户一否即改方向 · 揣摩是结构化模型输出 · 本地关键词表冒充揣摩判红 · 纯知识问句 / 明确指令不套回显 |
-| `FR-AGT-CORE-LOOP-004` ⑦~⑨ 步骤执行面 | `Core/AgentLoop`（步骤清单 `AgentTaskList`）· 待建：每步执行面标注（本地工具 / 模型 / 人）与「本地先做」分流 | 纯本地可判步骤不产生模型请求 · 走模型的步骤留「为什么走模型」· 「工具关键词 → 走模型」本地规则表判红 |
+| `FR-AGT-CORE-LOOP-004` ⑦~⑨ 步骤执行面（**2026-12-27 已落**） | `Core/AgentStepSurface.swift`（`AgentStepSurfaceGate.decide/nextHop`：本地面须带 `local:{tool,arguments}` 且能力 ∈ 本地可判定四档（读文件 / 列目录 / 搜索 / 查表结构）、模型面须带 `why`、没标 ⇒ `.cannotJudge` 不猜）· `Core/AgentTaskList.swift`（解析 `surface`/`why`/`local`）· `Core/AgentLoop.swift`（本地面在 `makeRequest` 之前直接 `dispatchAsync` 并 `continue` —— **不产生模型请求**；模型面把 `why` 写进会话留痕）· `Core/AgentToolRegistry.swift`（`update_tasks` 说明补三档）| 14 例（`Tests/AgentStepSurfaceTests.swift`）：本地步骤只 1 次模型请求 · 模型面缺理由拒 · 未标面不猜 · 本地面拒绝写/命令类工具 |
 | `FR-AGT-CORE-CTX-003` 按意图精准装配 | 待建：意图假设 → 候选池（会话历史轮次 / 记忆条目 / 文件段）→ 相关性挑选（入选附「为什么相关」）· 现状无实现（`Core/AgentContextLedger` 只有量、没有挑） | 全量灌入判红 · 入选附理由 · 无关混入判红 · 意图被否定即重挑 · 回合数与模型调用次数对比全量回放基线 · 纯函数可注入 |
 
 ## 4. 数据与状态

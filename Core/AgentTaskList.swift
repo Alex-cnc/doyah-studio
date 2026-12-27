@@ -26,11 +26,23 @@ public struct AgentTaskItem: Equatable, Sendable, Identifiable {
     /// 业务含义的一句话（「定位对话区正文的渲染入口」），不是工具名。
     public var title: String
     public var status: Status
+    /// **执行面**（`FR-AGT-CORE-LOOP-004` ⑦~⑨）：本地工具 / 模型 / 人；没标 = `nil`（不猜，交回模型自己说）。
+    public var surface: AgentStepSurface?
+    /// 走模型的那一步**为什么走模型**（判据 ⑧；可回看）。
+    public var surfaceReason: String?
+    /// 本地面的那一步要跑的那次本地调用（判据 ⑦）。
+    public var localTool: AgentLocalStepSpec?
 
-    public init(id: String, title: String, status: Status = .pending) {
+    public init(id: String, title: String, status: Status = .pending,
+                surface: AgentStepSurface? = nil,
+                surfaceReason: String? = nil,
+                localTool: AgentLocalStepSpec? = nil) {
         self.id = id
         self.title = title
         self.status = status
+        self.surface = surface
+        self.surfaceReason = surfaceReason
+        self.localTool = localTool
     }
 }
 
@@ -44,6 +56,10 @@ public enum AgentTaskListParse {
         case notAnArray
         case empty
         case badItem
+        /// 执行面写了个认不出的字（`surface` 只认 local / model / human 三档）。
+        case badSurface
+        /// 标了「模型面」却没写为什么走模型（判据 ⑧：必须留一句）。
+        case missingModelReason
     }
 
     public static func parse(argumentsJSON: String) -> Result<[AgentTaskItem], Problem> {
@@ -74,9 +90,59 @@ public enum AgentTaskListParse {
             let status = AgentTaskItem.Status(rawValue: (item["status"] as? String ?? "pending").lowercased())
                 ?? .pending
             let id = (item["id"] as? String).map { $0.isEmpty ? "t\(index + 1)" : $0 } ?? "t\(index + 1)"
-            parsed.append(AgentTaskItem(id: id, title: title, status: status))
+            // **执行面**（`FR-AGT-CORE-LOOP-004` ⑦~⑨）：给了就认，给错就如实拒（不替模型改口径）。
+            var surface: AgentStepSurface?
+            if let raw = (item["surface"] as? String ?? item["exec"] as? String)?
+                .trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty {
+                guard let parsedSurface = parseSurface(from: raw) else { return .failure(.badSurface) }
+                surface = parsedSurface
+            }
+            let reason = (item["why"] as? String ?? item["reason"] as? String
+                          ?? item["surfaceReason"] as? String)?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let surfaceReason = (reason?.isEmpty ?? true) ? nil : reason
+            // 判据 ⑧：标了「模型面」必须留一句为什么走模型。
+            if surface == .model, surfaceReason == nil { return .failure(.missingModelReason) }
+            let localTool = localSpec(from: item)
+            parsed.append(AgentTaskItem(id: id, title: title, status: status,
+                                        surface: surface, surfaceReason: surfaceReason,
+                                        localTool: localTool))
         }
         return .success(parsed)
+    }
+
+    /// 认三档执行面的写法（给了「本地 / 模型 / 人」这几族称呼都收 —— 这是**模型自己标的**，不是本地的关键词推断）。
+    static func parseSurface(from raw: String) -> AgentStepSurface? {
+        switch raw.lowercased() {
+        case "local", "localtool", "local_tool", "local-tool", "tool", "本地", "本地工具":
+            return .localTool
+        case "model", "llm", "模型", "大模型":
+            return .model
+        case "human", "user", "人", "用户", "主人":
+            return .human
+        default:
+            return nil
+        }
+    }
+
+    /// 本地面的那一次调用：`local: {"tool": "...", "arguments": {...}}`（arguments 也认字符串），
+    /// 或平铺的 `localTool` + `localArguments`。给不出 `tool` ⇒ `nil`（闸门会判 `.cannotJudge`，不猜）。
+    static func localSpec(from item: [String: Any]) -> AgentLocalStepSpec? {
+        var tool: String?
+        var arguments: String?
+        if let local = item["local"] as? [String: Any] {
+            tool = local["tool"] as? String
+            if let dict = local["arguments"] as? [String: Any] ?? local["args"] as? [String: Any] {
+                if let data = try? JSONSerialization.data(withJSONObject: dict, options: [.sortedKeys]),
+                   let text = String(data: data, encoding: .utf8) { arguments = text }
+            } else if let raw = (local["arguments"] as? String ?? local["args"] as? String) {
+                arguments = raw
+            }
+        }
+        if tool == nil { tool = item["localTool"] as? String ?? item["local_tool"] as? String }
+        if arguments == nil { arguments = item["localArguments"] as? String ?? item["localArgs"] as? String }
+        guard let name = tool?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
+        return AgentLocalStepSpec(tool: name, argumentsJSON: arguments ?? "{}")
     }
 }
 

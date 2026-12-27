@@ -255,8 +255,13 @@ public struct AgentToolRegistry: Sendable {
                                     + "例如「定位对话区正文的渲染入口」，**不是** read_file / list_dir 这种工具调用）。"
                                     + "**只在确实要把活拆成几步时调**；不需要拆分、一次就能做完就别调。"
                                     + "每次给**全量**（这份清单的当前全貌，不是增量）。"
-                                    + "参数 tasks 是 JSON 数组字符串，每项 {\"title\",\"status\"?}，"
-                                    + "status ∈ pending | active | done | blocked",
+                                    + "参数 tasks 是 JSON 数组字符串，每项 {\"title\",\"status\"?,\"surface\"?,\"why\"?,\"local\"?}，"
+                                    + "status ∈ pending | active | done | blocked；"
+                                    + "**每一步都要标 surface（执行面）** ∈ local | model | human —— "
+                                    + "local = 本地读类工具就能判定的活（列目录 / 搜关键词 / 读文件 / 查表结构，"
+                                    + "配 local:{\"tool\":\"…\",\"arguments\":{…}} 可直接在本地跑、不花一次模型调用）；"
+                                    + "model = 这一步确实要你出主意，**必须同时写 why（一句为什么走模型）**；"
+                                    + "human = 该由人来定（问用户 / 等审批）。标不出面就留空，不要硬猜。",
                                 capability: .taskList,
                                 parameters: ["tasks": "string"],
                                 required: ["tasks"],
