@@ -4,7 +4,8 @@
 
 | 版本 | 日期 | 变更要点（逐轮细节看 git 提交） |
 |---|---|---|
-| **v1.3.25** | 2026-12-19 | **订正 3 处批量替换坏字**：`noResults` 被误替换成 `no结果s`（§3.27 自动链 / 失败三态 / `T-3.27-04`），还原为 `noResults` |
+| **v1.3.26** | 2026-12-27 | **§3.41 契约同步（D2/F2/E1）**：镜像 macOS 详设 §3.41 —— 上下文装配 / 意图回显 / 步骤执行面三条契约的落点与判据口径（本批只落契约，无实现）|
+| v1.3.25 | 2026-12-19 | **订正 3 处批量替换坏字**：`noResults` 被误替换成 `no结果s`（§3.27 自动链 / 失败三态 / `T-3.27-04`），还原为 `noResults` |
 
 **派生与口径**
 
@@ -196,6 +197,7 @@
 | `§3.38` | 差异 | 工作区根：XDG 数据目录 |
 | `§3.39` | 差异 | 回到底部：`scrollTop` + 滞回 |
 | `§3.40` | 差异 | 模型档位：每档一条 Secret Service 条目 |
+| `§3.41` | 差异 | 契约同步（D2/F2/E1）：装配 / 意图回显 / 步骤执行面 —— 本端待复测 |
 
 ## 1. 平台基线与实现范围
 
@@ -2035,6 +2037,16 @@ DOYAH_UI_SNAPSHOT=1 "$SWIFT" test --scratch-path .build-agent \
 | `T-3.40-11` **模型候选：拉到就用、拉不到退回手填** | 不弹错误框 | `testModelListIsParsedFromTheOpenAICompatibleShape`：`GET https://api.deepseek.com/v1/models`（含 约定结构 头）解析出 `[deepseek-v4.1-flash, deepseek-v4-pro]`（重复项去重）；`testModelListFailureFallsBackToTypingInsteadOfAnError`：401 / 200+非 JSON / 超时三档都是 `unavailable(...)`，每句结论都含「手填」；`testPresetDeclaresWhetherTheEndpointSupportsModelListing`：deepseek / vllm 声明支持、volcano 与「自定义」不声明 | 拉取失败抛错 / 弹框、或把 `unavailable` 当空清单静默 ⇒ 判红 |
 | `T-3.40-12` **上限 20 档 + 复制/改名** | 配置面动作 | `testProfileCountIsCappedAtTwenty`：加到 20 档后 `addProfile` 与 `duplicateProfile` 都返回失败且档数不变；`testDuplicateCopiesNonSecretFieldsAndMovesActive`：副本紧跟原档插入并切过去、端点/模型/预设随复制、空名改名被拒（`renameProfile` 返回 `false`）、正常改名只动这一档；界面侧 `TestsUISnapshot/模型档位EditorProbeTests` 4 例：下拉三条、四枚动作各派发一次、**只剩一档时删除 `isEnabled=false` 且点不动**、测试在途时那一枚 `isEnabled=false` | 到上限还能加、复制沿用原条目、灰着的删除仍派发 ⇒ 判红 |
 **覆盖声明**：`T-3.40-01/02` 是**存储层**真跑（约定结构）；`T-3.40-03/04` 是**配置层**单测；`T-3.40-05`（切档不改写历史会话）目前只有**代码路径** —— 会话记录里没有模型档字段，切档只换后续请求的路由，**没有独立探针用例**，只报「设计如此，待真机点验」；`T-3.40-06` 由 `T-3.40-07` 的同一路径覆盖（切档前把草稿写回旧档，切回后端点 / 模型名逐字相同）；`T-3.40-07`–`T-3.40-12` 真跑读数：`swift test --filter "模型档位ManagementTests|AgentConnectionProbeTests"` ⇒ `Executed 17 tests, with 0 failures`；`DOYAH_UI_SNAPSHOT=1 swift test -Xswiftc -DDOYAH_UI_SNAPSHOT --filter 模型档位EditorProbeTests` ⇒ `Executed 4 tests, with 0 failures`。**边界**：探针量的是「请求真发出去时带的是什么」与「控件在两种状态下可不可点」，**不是**「对端真的认这把 Key」—— 后者要有真端点，归人工点验。
+
+### 3.41 上下文装配 · 意图回显 · 步骤执行面（契约同步 · 实现归下一批）
+
+> 2026-12-27 契约三件（`FR-AGT-CORE-CTX-002` · `FR-AGT-PLAN-CLAR-001` ④~⑥ · `FR-AGT-CORE-LOOP-004` ⑦~⑨）—— 本册 = 取基准册（macOS 详设 §3.41）实测，**本端尚未实现、待复测**。
+
+| 契约 | 本端落点 | 判据（待本端实现后复测） |
+|---|---|---|
+| `FR-AGT-CORE-CTX-002` 上下文装配 | 取基准实测（macOS：`Core/AgentSystemPrompt.build` / `AgentProjectRules` / `AgentMemoryRetrieval`）；本端待复测 | 段序固定 · 指令链超 64KB 报截断 · 技能正文按需 · 记忆固定在记忆段 · 装配纯函数可注入 |
+| `FR-AGT-PLAN-CLAR-001` ④~⑥ 意图回显 | 取基准实测；本端待复测 | 模糊输入先回显再行动 · 揣摩是结构化模型输出 · 本地关键词表冒充揣摩判红 · 知识问句不套回显 |
+| `FR-AGT-CORE-LOOP-004` ⑦~⑨ 步骤执行面 | 取基准实测；本端待复测 | 纯本地可判步骤不产生模型请求 · 走模型的留理由 · 本地规则表硬判判红 |
 
 ## 4. 数据与状态
 

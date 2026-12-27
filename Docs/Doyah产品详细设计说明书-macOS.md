@@ -3,7 +3,8 @@
 
 | 版本 | 日期 | 变更要点（逐轮细节看 git 提交） |
 |---|---|---|
-| **v1.3.25** | 2026-12-14 | **Retro 退场补清**：侧栏派生口径删 `.retro`（对齐代码 `item != .notes`）、理由列删「周报」 |
+| **v1.3.26** | 2026-12-27 | **§3.41 契约同步（D2/F2/E1）**：新增「上下文装配 · 意图回显 · 步骤执行面」落点表（本批只落契约、无产品代码改动）|
+| v1.3.25 | 2026-12-14 | **Retro 退场补清**：侧栏派生口径删 `.retro`（对齐代码 `item != .notes`）、理由列删「周报」 |
 | v1.3.24 | 2026-12-14 | **Doyah Retro 退场**：删除 §4.7 复盘宿主与追溯矩阵 / 用例表 / 缺口表里的 Retro 行；衍生矩阵行数随删 |
 | v1.3.23 | 2026-11-21 | **§3.30 补 ④ 依赖判定**（`AgentSubagentExecution` 认两种写法，未满足即跳过并点名；`Tests/AgentOrchestrationDependencyTests` 3 例，`T-3.30-04`）· **§3.21 补超预算优先级截断**（`AgentContextPriorityTruncator` + `AgentLoop.makeRequest`，丢序 critical→high→normal，`T-3.21-08`）· **§3.24 去「未建」并补按类别清空落点**（`AgentMemoryStore.removeAll(kind:workspace:)`，`T-3.24-07`）；三处均 2026-11-19 已落代码，本节补契约 |
 
@@ -2042,6 +2043,16 @@ DOYAH_UI_SNAPSHOT=1 "$SWIFT" test --scratch-path .build-agent \
 | `T-3.40-11` **模型候选：拉到就用、拉不到退回手填** | 不弹错误框 | `testModelListIsParsedFromTheOpenAICompatibleShape`：`GET https://api.deepseek.com/v1/models`（含 `Bearer` 头）解析出 `[deepseek-v4.1-flash, deepseek-v4-pro]`（重复项去重）；`testModelListFailureFallsBackToTypingInsteadOfAnError`：401 / 200+非 JSON / 超时三档都是 `unavailable(...)`，每句结论都含「手填」；`testPresetDeclaresWhetherTheEndpointSupportsModelListing`：deepseek / vllm 声明支持、volcano 与「自定义」不声明 | 拉取失败抛错 / 弹框、或把 `unavailable` 当空清单静默 ⇒ 判红 |
 | `T-3.40-12` **上限 20 档 + 复制/改名** | 配置面动作 | `testProfileCountIsCappedAtTwenty`：加到 20 档后 `addProfile` 与 `duplicateProfile` 都返回失败且档数不变；`testDuplicateCopiesNonSecretFieldsAndMovesActive`：副本紧跟原档插入并切过去、端点/模型/预设随复制、空名改名被拒（`renameProfile` 返回 `false`）、正常改名只动这一档；界面侧 `TestsUISnapshot/AgentProfileEditorProbeTests` 4 例：下拉三条、四枚动作各派发一次、**只剩一档时删除 `isEnabled=false` 且点不动**、测试在途时那一枚 `isEnabled=false` | 到上限还能加、复制沿用原条目、灰着的删除仍派发 ⇒ 判红 |
 **覆盖声明**：`T-3.40-01/02` 是**存储层**真跑（`TestsPlatform`）；`T-3.40-03/04` 是**配置层**单测；`T-3.40-05`（切档不改写历史会话）目前只有**代码路径** —— 会话记录里没有模型档字段，切档只换后续请求的路由，**没有独立探针用例**，只报「设计如此，待真机点验」；`T-3.40-06` 由 `T-3.40-07` 的同一路径覆盖（切档前把草稿写回旧档，切回后端点 / 模型名逐字相同）；`T-3.40-07`–`T-3.40-12` 真跑读数：`swift test --filter "AgentProfileManagementTests|AgentConnectionProbeTests"` ⇒ `Executed 17 tests, with 0 failures`；`DOYAH_UI_SNAPSHOT=1 swift test -Xswiftc -DDOYAH_UI_SNAPSHOT --filter AgentProfileEditorProbeTests` ⇒ `Executed 4 tests, with 0 failures`。**边界**：探针量的是「请求真发出去时带的是什么」与「控件在两种状态下可不可点」，**不是**「对端真的认这把 Key」—— 后者要有真端点，归人工点验。
+
+### 3.41 上下文装配 · 意图回显 · 步骤执行面（契约同步 · 实现归下一批）
+
+> 2026-12-27 主人令（D2 / F2 / E1）在需求书与概设落了三条契约，本节给本端落点与判据口径 —— **本批只落契约，未改产品代码**（`529505d4` 的【先把意图落地】提示词是此前已落的一笔，属 F2 的前半）。
+
+| 契约 | 本端落点 | 判据（下一批建） |
+|---|---|---|
+| `FR-AGT-CORE-CTX-002` 上下文装配 | `Core/AgentSystemPrompt.build`（段序）· `Core/AgentProjectRules`（指令链有界）· `Core/AgentMemoryRetrieval`（记忆段） | 段序固定（同输入两次装配逐字节一致）· 指令链超 64KB 报截断 · 技能正文按需拉取 · 记忆固定在记忆段 · 装配纯函数可注入 |
+| `FR-AGT-PLAN-CLAR-001` ④~⑥ 意图回显 | 提示词面 `Core/AgentSystemPrompt`（【先把意图落地】，`529505d4`）· 待建：一次「揣摩」模型调用（结构化意图：假设 / 依据 / 不确定点 / 建议动作）· 本地分流闸门（`Core/AgentClarificationGate` 扩） | 模糊输入先回显再行动、用户一否即改方向 · 揣摩是结构化模型输出 · 本地关键词表冒充揣摩判红 · 纯知识问句 / 明确指令不套回显 |
+| `FR-AGT-CORE-LOOP-004` ⑦~⑨ 步骤执行面 | `Core/AgentLoop`（步骤清单 `AgentTaskList`）· 待建：每步执行面标注（本地工具 / 模型 / 人）与「本地先做」分流 | 纯本地可判步骤不产生模型请求 · 走模型的步骤留「为什么走模型」· 「工具关键词 → 走模型」本地规则表判红 |
 
 ## 4. 数据与状态
 
