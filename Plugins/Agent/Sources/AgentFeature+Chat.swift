@@ -170,6 +170,10 @@ extension AgentFeature {
         var context = AgentLoopContext(systemPrompt: systemPrompt, userPrompt: promptWithNotes,
                                        baseRequest: request, sessionID: sessionID, workspace: workspacePath,
                                        checkpointScopeID: checkpointScopeID)
+        // `FR-AGT-PLAN-CLAR-001` ④~⑥（意图回显 · F2）：疑似字面不全 ⇒ 先揣摩、回显等用户确认再动手；
+        // 宿主这侧只开开关 + 把当前界面语言交进去（判定与渲染都在 Core）。
+        context.intentEcho = true
+        context.replyLanguage = agentIMLanguage
         // 多轮：把这一段会话里已经说过的话带上（`FR-AI-17` 续聊）。空数组 = 单轮，行为不变。
         context.priorTurns = history
         // 审批决议：`run_command` / `write_file` 这类要人点头的工具，循环拿着单子来这里等

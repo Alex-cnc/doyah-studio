@@ -1288,6 +1288,19 @@ public enum LKey: String, CaseIterable, Sendable {
     case agentMessageCopy
     case agentMessageResend
     case agentResendNoAnchor
+    // 意图回显（`FR-AGT-PLAN-CLAR-001` ④~⑥ · 2026-12-27 F2）：
+    // 揣摩提示词（模型面，中文单语）+ 回显那一段（界面面，走语言表）+ 确认回执（模型面）。
+    case agentIntentGuessPromptSystem
+    case agentIntentGuessPromptUserPrefix
+    case agentIntentEchoLabelHypothesis
+    case agentIntentEchoLabelEvidence
+    case agentIntentEchoLabelUncertainty
+    case agentIntentEchoLabelAction
+    case agentIntentEchoFooter
+    case agentIntentEchoSeparator
+    case agentIntentEchoConfirmedMarker
+    case agentIntentEchoConfirmedLead
+    case agentIntentEchoConfirmedOriginalPrefix
     // 斜杠命令（`FR-AGT-UX-CONV-014` / `-015`）：全部**本地执行**的结果话术。
     case agentSlashCleared
     case agentSlashCompactApplied
@@ -5075,6 +5088,17 @@ public enum LocalizedStrings {
         .agentMessageCopy: [.simplifiedChinese: "复制这条", .english: "Copy this message"],
         .agentMessageResend: [.simplifiedChinese: "重发这条（同样的提问再跑一轮）", .english: "Resend this turn (run the same question again)"],
         .agentResendNoAnchor: [.simplifiedChinese: "这条前面没有对应的提问，没法重发。", .english: "There is no question behind this message, so it cannot be resent."],
+        .agentIntentGuessPromptSystem: [.simplifiedChinese: "你是意图揣摩器：只判断用户真正想要什么，不执行任务、不调用工具。只输出一个 JSON 对象，字段：hypothesis（一句话假设）、evidence（字符串数组，依据；没有就空数组）、uncertainty（字符串数组，不确定点；没有就空数组）、suggestedAction（一句话建议动作）。", .english: "You infer intent only: figure out what the user really wants; do not perform the task or call tools. Output exactly one JSON object with fields: hypothesis (one sentence), evidence (array of strings, or empty), uncertainty (array of strings, or empty), suggestedAction (one sentence)."],
+        .agentIntentGuessPromptUserPrefix: [.simplifiedChinese: "用户原话：", .english: "User's words: "],
+        .agentIntentEchoLabelHypothesis: [.simplifiedChinese: "我理解你要的是：", .english: "What I understand you want: "],
+        .agentIntentEchoLabelEvidence: [.simplifiedChinese: "依据：", .english: "Based on: "],
+        .agentIntentEchoLabelUncertainty: [.simplifiedChinese: "还不确定：", .english: "Not sure about: "],
+        .agentIntentEchoLabelAction: [.simplifiedChinese: "打算先做：", .english: "Plan: "],
+        .agentIntentEchoFooter: [.simplifiedChinese: "对的话回我一句「对」，不对就直接告诉我你要什么。", .english: "Reply \"yes\" if that is right; otherwise tell me what you want."],
+        .agentIntentEchoSeparator: [.simplifiedChinese: "；", .english: "; "],
+        .agentIntentEchoConfirmedMarker: [.simplifiedChinese: "【意图已确认】", .english: "[intent confirmed] "],
+        .agentIntentEchoConfirmedLead: [.simplifiedChinese: "用户已经确认了下面的理解，直接按它动手，不要再回显意图。", .english: "The user confirmed the understanding below; act on it directly and do not echo intent again."],
+        .agentIntentEchoConfirmedOriginalPrefix: [.simplifiedChinese: "用户原话：", .english: "User's words: "],
         .agentSlashCleared: [.simplifiedChinese: "已清空本会话的对话上下文；盘上的会话记录还在，随时能回看。", .english: "Conversation context cleared. The session log on disk is untouched and can still be reviewed."],
         .agentSlashCompactApplied: [.simplifiedChinese: "已压缩：早期的 %ld 条助手正文折成一行，%ld → %ld token；你问过的话一句没动（会话记录也还在盘上）。", .english: "Compacted: %ld earlier assistant replies folded into one line, %ld → %ld tokens. None of your own messages were touched (the session log is still on disk)."],
         .agentSlashCompactDeferred: [.simplifiedChinese: "压缩已排队：回合内不改上下文（§3.21），本回合收尾的会话边界上执行 —— 做完会在这里报读数。", .english: "Compaction queued: context is never rewritten mid-turn, so it runs at this turn's session boundary. The reading will show up here when it is done."],

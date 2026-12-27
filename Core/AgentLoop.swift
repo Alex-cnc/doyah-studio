@@ -347,6 +347,13 @@ public struct AgentLoopContext: Sendable {
     /// 计划模式下写类 / 执行类工具要批准才放行；只读照旧（探索与设计本来就要读）。
     /// 不给 ⇒ 旧行为**逐字不变**（计划模式是 opt-in，不是默认态）。
     public var planState: AgentPlanState? = nil
+    /// **意图回显**（`FR-AGT-PLAN-CLAR-001` ④~⑥）：打开 ⇒ 开跑前先做一次「揣摩」调用，字面不全就回显等确认。
+    /// 缺省关 ⇒ 旧行为**逐字不变**（回显是 opt-in）。
+    public var intentEcho: Bool = false
+    /// 回显文案用哪种语言（`nil` = 跟随系统）。**不写死** —— 由宿主把当前界面语言传进来。
+    public var replyLanguage: AppLanguage? = nil
+    /// 回显的待确认台账放哪（`nil` = 会话留痕旁；单测注入临时目录）。
+    public var intentEchoStore: AgentIntentEchoPendingStore? = nil
 
     public init(systemPrompt: String, userPrompt: String, baseRequest: LLMRequest,
                 sessionID: String, workspace: String, chainID: String? = nil,
@@ -733,6 +740,19 @@ public struct AgentLoop: Sendable {
 
         // 干预会改「下一跳看什么」，所以拿一份可变上下文；旧行为（无干预）逐字不变。
         var activeContext = context
+        // ⓪′ **意图回显**（`FR-AGT-PLAN-CLAR-001` ④~⑥ · F2）：字面不全 ⇒ 先揣摩、把推断的意图回显给用户等确认
+        //（这一轮不跑主循环）；用户已经说过「对」⇒ 把原话改写成确认回执，接着跑。纯知识问句 / 明确指令一次调用都不多发。
+        if let stage = await Self.intentEchoStage(context: context, client: client) {
+            if let text = stage.promptOverride { activeContext.userPrompt = text }
+            if let echo = stage.echoText {
+                recordTurn(context: activeContext, kind: .model, role: "user",
+                           text: summarise(activeContext.userPrompt), at: startedAt)
+                recordTurn(context: activeContext, kind: .model, role: "assistant", text: echo, at: startedAt)
+                return seal(AgentLoopResult(outcome: .finished(text: echo), steps: 1,
+                                            executedTools: executed, rejectedTools: rejected,
+                                            usage: usage, text: echo))
+            }
+        }
         while true {
             // ⓪ **中途干预**（`FR-AGT-UX-CONV-007`）：上一跳做完才生效，不动已产生的工具结果。
             if let inbox = interventionInbox {
@@ -1897,58 +1917,6 @@ public struct AgentLoop: Sendable {
         }
         request.stream = true
         return (request, report, digestReport)
-    }
-
-    /// 把一次工具调用翻译成「伤害性动作」候选（`FR-AGT-CORE-LOOP-007`）：
-    /// **按能力翻译，不认工具名** —— 工具名只许出现在注册表（`AgentToolRegistrySourceTests` 盯着这条）。
-    static func preAction(for invocation: AgentToolInvocation, capability: AgentToolCapability) -> AgentPreAction? {
-        switch capability {
-        case .queryDatabase:
-            guard let sql = Self.stringArgument(invocation.argumentsJSON, "query")
-                ?? Self.stringArgument(invocation.argumentsJSON, "sql") else { return nil }
-            return .sql(sql)
-        case .writeFile, .editFile:
-            guard let path = Self.pathArgument(invocation.argumentsJSON) else { return nil }
-            return .fileWrite(path: path, exists: FileManager.default.fileExists(atPath: path))
-        case .runCommand:
-            guard let command = Self.stringArgument(invocation.argumentsJSON, "command") else { return nil }
-            return .command(command)
-        default:
-            return nil   // 不落「伤害性动作」四类的，交给下层自己的判据（不猜）
-        }
-    }
-
-    /// 取参数里的某个字符串键。
-    static func stringArgument(_ argumentsJSON: String, _ key: String) -> String? {
-        guard let data = argumentsJSON.data(using: .utf8),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let value = object[key] as? String, !value.isEmpty else { return nil }
-        return value
-    }
-
-    /// 能力 → 文件访问类型（`nil` = 这个能力不落路径，不归运行时边界管）。
-    static func fileAccess(for capability: AgentToolCapability) -> AgentFileAccess? {
-        switch capability {
-        case .readFile, .listDirectory, .search: return .read
-        case .writeFile, .editFile: return .write
-        default: return nil
-        }
-    }
-
-    /// 取参数里的路径（没有 `path` 键 ⇒ `nil`，交给下层自己判）。
-    static func pathArgument(_ argumentsJSON: String) -> String? {
-        guard let data = argumentsJSON.data(using: .utf8),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let path = object["path"] as? String, !path.isEmpty else { return nil }
-        return path
-    }
-
-    /// 边界违规 → 对模型说的拒绝码：越界说「出界」，只读根说「策略不许」，别的都说「不可用」。
-    static func refusal(for violation: AgentSandboxViolation) -> AgentToolRefusal {
-        switch violation {
-        case .outsideRoots, .invalidPath, .rootMissing: return .outsideWorkspace
-        case .writeDeniedReadOnly, .writeDeniedReadOnlyLevel: return .deniedByPolicy
-        }
     }
 
     private func summarise(_ text: String) -> String {

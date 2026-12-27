@@ -3,7 +3,8 @@
 
 | 版本 | 日期 | 变更要点（逐轮细节看 git 提交） |
 |---|---|---|
-| **v1.3.28** | 2026-12-27 | §3.41 D2 行由「待建」改为已落（`Core/AgentStepSurface.swift` + `AgentLoop` 本地面直跑 + 14 例）|
+| **v1.3.29** | 2026-12-27 | §3.41 F2 行改「已落」（`Core/AgentIntentGuess.swift` / `AgentIntentEcho.swift` / `AgentIntentEchoStore.swift` / `AgentIntentEchoStage.swift` + `AgentLoop` 意图回显阶段 + 14 例）|
+| v1.3.28 | 2026-12-27 | §3.41 D2 行由「待建」改为已落（`Core/AgentStepSurface.swift` + `AgentLoop` 本地面直跑 + 14 例）|
 | v1.3.27 | 2026-12-27 | §3.41 补 `FR-AGT-CORE-CTX-003` 按意图精准装配（G1 · 契约同步 · 无实现）|
 | v1.3.26 | 2026-12-27 | **§3.41 契约同步（D2/F2/E1）**：新增「上下文装配 · 意图回显 · 步骤执行面」落点表（本批只落契约、无产品代码改动）|
 | v1.3.25 | 2026-12-14 | **Retro 退场补清**：侧栏派生口径删 `.retro`（对齐代码 `item != .notes`）、理由列删「周报」 |
@@ -2053,7 +2054,7 @@ DOYAH_UI_SNAPSHOT=1 "$SWIFT" test --scratch-path .build-agent \
 | 契约 | 本端落点 | 判据（下一批建） |
 |---|---|---|
 | `FR-AGT-CORE-CTX-002` 上下文装配 | `Core/AgentSystemPrompt.build`（段序）· `Core/AgentProjectRules`（指令链有界）· `Core/AgentMemoryRetrieval`（记忆段） | 段序固定（同输入两次装配逐字节一致）· 指令链超 64KB 报截断 · 技能正文按需拉取 · 记忆固定在记忆段 · 装配纯函数可注入 |
-| `FR-AGT-PLAN-CLAR-001` ④~⑥ 意图回显 | 提示词面 `Core/AgentSystemPrompt`（【先把意图落地】，`529505d4`）· 待建：一次「揣摩」模型调用（结构化意图：假设 / 依据 / 不确定点 / 建议动作）· 本地分流闸门（`Core/AgentClarificationGate` 扩） | 模糊输入先回显再行动、用户一否即改方向 · 揣摩是结构化模型输出 · 本地关键词表冒充揣摩判红 · 纯知识问句 / 明确指令不套回显 |
+| `FR-AGT-PLAN-CLAR-001` ④~⑥ 意图回显（**2026-12-27 已落**） | `Core/AgentIntentGuess.swift`（`AgentIntentGuess.parse(raw:)` 只认**模型一次调用的 JSON**：假设 / 依据 / 不确定点 / 建议动作；非 JSON 或缺字段逐档拒）+ `AgentIntentGuessPrompt`（揣摩提示词）· `Core/AgentIntentEcho.swift`（`route(for:)` **要不要猜**：纯知识问句 / 明确指令 / 已确认回执 ⇒ `.direct`；`render` 回显走语言表；`classifyReply` 对 / 不对 / 别的话；`confirmationPrompt` 确认回执 + 原话）· `Core/AgentIntentEchoStore.swift`（待确认台账旁挂 `.intent-echo.json`，核会话号 + 工作区）· `Core/AgentIntentEchoStage.swift` + `AgentLoop`（开跑前分流：字面不全 ⇒ 一次揣摩调用 + 回显、本轮不跑主循环；说「对」⇒ 原话改写成确认回执接着跑；说「不是」⇒ 清掉旧猜测、按新话重新分流；揣摩没给出结构化结果 ⇒ 如实降级照旧问模型）· `AgentFeature+Chat` 开开关 + 传界面语言 | 14 例（`Tests/AgentIntentEchoTests.swift`）：模糊输入一次揣摩 + 回显不跑主循环 · 说「对」才动手（原话 + 确认回执都在）· 一否即改方向且不沿用旧猜测 · 纯知识问句 / 明确指令一次揣摩调用都不发 · 本地路由不造意图 · 非 JSON 如实降级 · 回显中英各一份 |
 | `FR-AGT-CORE-LOOP-004` ⑦~⑨ 步骤执行面（**2026-12-27 已落**） | `Core/AgentStepSurface.swift`（`AgentStepSurfaceGate.decide/nextHop`：本地面须带 `local:{tool,arguments}` 且能力 ∈ 本地可判定四档（读文件 / 列目录 / 搜索 / 查表结构）、模型面须带 `why`、没标 ⇒ `.cannotJudge` 不猜）· `Core/AgentTaskList.swift`（解析 `surface`/`why`/`local`）· `Core/AgentLoop.swift`（本地面在 `makeRequest` 之前直接 `dispatchAsync` 并 `continue` —— **不产生模型请求**；模型面把 `why` 写进会话留痕）· `Core/AgentToolRegistry.swift`（`update_tasks` 说明补三档）| 14 例（`Tests/AgentStepSurfaceTests.swift`）：本地步骤只 1 次模型请求 · 模型面缺理由拒 · 未标面不猜 · 本地面拒绝写/命令类工具 |
 | `FR-AGT-CORE-CTX-003` 按意图精准装配 | 待建：意图假设 → 候选池（会话历史轮次 / 记忆条目 / 文件段）→ 相关性挑选（入选附「为什么相关」）· 现状无实现（`Core/AgentContextLedger` 只有量、没有挑） | 全量灌入判红 · 入选附理由 · 无关混入判红 · 意图被否定即重挑 · 回合数与模型调用次数对比全量回放基线 · 纯函数可注入 |
 

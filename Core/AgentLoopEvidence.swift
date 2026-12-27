@@ -94,4 +94,56 @@ extension AgentLoop {
         let parts = invocations.map { "\($0.name)#\(AgentFingerprint.hash($0.argumentsJSON))" }
         return "tools:" + parts.joined(separator: "|")
     }
+
+    /// 把一次工具调用翻译成「伤害性动作」候选（`FR-AGT-CORE-LOOP-007`）：
+    /// **按能力翻译，不认工具名** —— 工具名只许出现在注册表（`AgentToolRegistrySourceTests` 盯着这条）。
+    static func preAction(for invocation: AgentToolInvocation, capability: AgentToolCapability) -> AgentPreAction? {
+        switch capability {
+        case .queryDatabase:
+            guard let sql = Self.stringArgument(invocation.argumentsJSON, "query")
+                ?? Self.stringArgument(invocation.argumentsJSON, "sql") else { return nil }
+            return .sql(sql)
+        case .writeFile, .editFile:
+            guard let path = Self.pathArgument(invocation.argumentsJSON) else { return nil }
+            return .fileWrite(path: path, exists: FileManager.default.fileExists(atPath: path))
+        case .runCommand:
+            guard let command = Self.stringArgument(invocation.argumentsJSON, "command") else { return nil }
+            return .command(command)
+        default:
+            return nil   // 不落「伤害性动作」四类的，交给下层自己的判据（不猜）
+        }
+    }
+
+    /// 取参数里的某个字符串键。
+    static func stringArgument(_ argumentsJSON: String, _ key: String) -> String? {
+        guard let data = argumentsJSON.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let value = object[key] as? String, !value.isEmpty else { return nil }
+        return value
+    }
+
+    /// 能力 → 文件访问类型（`nil` = 这个能力不落路径，不归运行时边界管）。
+    static func fileAccess(for capability: AgentToolCapability) -> AgentFileAccess? {
+        switch capability {
+        case .readFile, .listDirectory, .search: return .read
+        case .writeFile, .editFile: return .write
+        default: return nil
+        }
+    }
+
+    /// 取参数里的路径（没有 `path` 键 ⇒ `nil`，交给下层自己判）。
+    static func pathArgument(_ argumentsJSON: String) -> String? {
+        guard let data = argumentsJSON.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let path = object["path"] as? String, !path.isEmpty else { return nil }
+        return path
+    }
+
+    /// 边界违规 → 对模型说的拒绝码：越界说「出界」，只读根说「策略不许」，别的都说「不可用」。
+    static func refusal(for violation: AgentSandboxViolation) -> AgentToolRefusal {
+        switch violation {
+        case .outsideRoots, .invalidPath, .rootMissing: return .outsideWorkspace
+        case .writeDeniedReadOnly, .writeDeniedReadOnlyLevel: return .deniedByPolicy
+        }
+    }
 }
