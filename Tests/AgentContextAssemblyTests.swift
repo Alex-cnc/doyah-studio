@@ -204,4 +204,26 @@ final class AgentContextAssemblyTests: XCTestCase {
         XCTAssertFalse(wired.contains(AgentSkillLibrary.promptFragment(for: skill("s1"))),
                        "没披露 ⇒ 正文不进提示词")
     }
+
+    // MARK: - 生产入口接线（2026-12-27 E1 收口 · 源锚点）
+
+    /// 判据 ③④ 的生产那一半：对话循环真的把指令链 / 记忆 / 技能交给各自那一段。
+    /// 只判装配器不判接线，就会出现「Core 全绿、真跑起来还是老样子」（E1 的 🟡 就是这一半）。
+    func testChatLoopWiresInstructionsMemoryAndSkills() throws {
+        let url = StateSourceScope.url("Plugins/Agent/Sources/AgentFeature+Chat.swift")
+        let text = try String(contentsOf: url, encoding: .utf8)
+        for needle in ["instructions: promptContext.instructions",
+                       "memory: promptContext.memory",
+                       "skills: skillBook.skills",
+                       "disclosedSkills: Set(disclosed.map(\\.name))",
+                       "AgentSkillBook.load(workspacePath: workspacePath)",
+                       "AgentProjectRules.load(workspacePath: workspacePath).sources",
+                       "AgentMemoryRetrieval.lines("] {
+            XCTAssertTrue(text.contains(needle), "生产入口缺 `\(needle)` —— E1 没接到生产那条路上")
+        }
+        XCTAssertFalse(text.contains("AgentMemoryRetrieval.references("),
+                       "记忆不许再走引用块（要固定在【记忆】段）")
+        XCTAssertTrue(text.contains("remaining.projectRules = nil"),
+                      "指令链只走 instructions 段：facts 里的 projectRules 必须摘掉，否则同一份规矩出现两遍")
+    }
 }

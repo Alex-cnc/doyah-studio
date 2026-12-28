@@ -30,16 +30,25 @@ extension AgentFeature {
         // 「活着的上下文」那一段（表结构摘要 / 活跃页签 / 记忆 / `@` 提及 / 工作区现场）——
         // 抽成 `agentPromptContext` 只为让本函数留在单函数 120 有效行的硬顶以内，口径一字未改。
         let promptContext = await agentPromptContext(prompt: prompt, workspacePath: workspacePath)
-        var references = promptContext.references
+        let references = promptContext.references
         let promptWithNotes = promptContext.promptWithNotes
         let workspaceRoot = URL(fileURLWithPath: workspacePath)
         // 灵魂（`FR-AI-34`）：L0 读包内 `soul-L0.md`、L1 读 `<工作区>/.doyah/soul-role.md`；
         // 缺项由 `AgentSoul.compose` **如实写进提示词**（不静默当没有），缺 L0 属缺陷。
         let soul = AgentSoul.load(workspacePath: workspacePath)
+        // **E1 收口（`FR-AGT-CORE-CTX-002`）**：指令链 / 记忆 / 技能各进各自那一段 ——
+        // 指令链 = 工作区规则（`AgentProjectRules`）· 记忆 = 本轮检索出的那几条（`【记忆】` 段）·
+        // 技能 = `<workspace>/.doyah/skills.json` 的登记（常驻只列名称 + 适用面，正文只给本轮披露的）。
+        let skillBook = AgentSkillBook.load(workspacePath: workspacePath)
+        let disclosed = AgentSkillLibrary.disclose(skillBook.skills, for: prompt)
         let systemPrompt = AgentSystemPrompt.build(model: model, endpoint: endpoint,
                                                    workspacePath: workspacePath,
                                                    references: references,
-                                                   soul: soul)
+                                                   soul: soul,
+                                                   instructions: promptContext.instructions,
+                                                   memory: promptContext.memory,
+                                                   skills: skillBook.skills,
+                                                   disclosedSkills: Set(disclosed.map(\.name)))
         let request = LLMRequest(endpoint: url,
                                  model: model,
                                  apiKey: agentAPIKey,
@@ -175,7 +184,13 @@ extension AgentFeature {
         context.intentEcho = true
         context.replyLanguage = agentIMLanguage
         // 多轮：把这一段会话里已经说过的话带上（`FR-AI-17` 续聊）。空数组 = 单轮，行为不变。
-        context.priorTurns = history
+        // **`FR-AGT-CORE-CTX-003`（G1）**：历史不是全量回放 —— 只挑跟本次意图相关的那几轮
+        // （意图假设来自 `FR-AGT-PLAN-CLAR-001` 的揣摩：有待确认的那一份就用它，没有就用本句原话）。
+        let pendingGuess = (context.intentEchoStore ?? AgentIntentEchoPendingStore())
+            .load(sessionID: sessionID, workspace: workspacePath)?.guess
+        context.priorTurns = AgentIntentContextSelector.selectHistoryTurns(history,
+                                                                         intent: pendingGuess,
+                                                                         prompt: prompt)
         // 审批决议：`run_command` / `write_file` 这类要人点头的工具，循环拿着单子来这里等
         // 「行 / 不行」。没有这条，人点了批准也回不到循环里 —— 卡片一遍遍被重新要，命令永不执行。
         context.approvalDecision = { [weak self] request in
@@ -192,7 +207,7 @@ extension AgentFeature {
     private func agentPromptContext(
         prompt: String,
         workspacePath: String
-    ) async -> (references: [AgentContextReference], promptWithNotes: String) {
+    ) async -> AgentPromptContext {
         // `FR-AI-22` 上下文供给（第一批：**当前连接的表结构摘要 + 活跃页签**）：
         // · 摘要**与 NL→SQL 共用同一处**（`agentSchemaSummary`）—— 不另起一份；表数 / 列数预算（NFR-AI-01）也只有一处；
         // · 取不到摘要（没连库 / 元数据拿不到）⇒ **不带这一段**，而不是编一个空壳出来；
@@ -220,12 +235,12 @@ extension AgentFeature {
         // 隔离的第二层（连接）在这里落到读法上：选了连接就只看那个连接的记忆。
         let memoryRead = AgentMemoryStore(directory: AgentMemoryStore.defaultDirectory)
             .entries(workspace: workspacePath, connection: selectedConnection?.name)
+        var memory: [String] = []
         if !memoryRead.entries.isEmpty {
             // `FR-AGT-KNOW-MEM-007`：**按本次任务挑**，不再「最近八条一律带上」。
             // 零命中 = 一条都不挂（宁可少给）；命中理由由检索层给，界面不复算。
-            references.append(contentsOf: AgentMemoryRetrieval.references(from: memoryRead.entries,
-                                                                         query: prompt,
-                                                                         now: Date()))
+            // **E1 收口**：记忆走 `【记忆】` 段（`AgentContextAssembly.memory`），不再混进引用块。
+            memory = AgentMemoryRetrieval.lines(from: memoryRead.entries, query: prompt, now: Date())
         }
         // `FR-AI-22` ①：**用户点名的东西真的读进来** —— `@a.swift` / `@Sources/` 以前没人解析。
         // 越界（`../`、绝对路径、`~`）与不存在由解析器拒掉并给一句说法，不静默丢。
@@ -249,11 +264,26 @@ extension AgentFeature {
         // 取数在界面（三样分属三个视图级模型，`AppState` 不持有它们）；裁留在
         // `AgentWorkspaceFacts` → `AgentWorkspaceContext`（空的不带、选中在前、终端留尾）。
         // 没接供给口（单测 / 工作区没打开）⇒ 如实不带，不编一段空壳。
+        let instructions = AgentProjectRules.load(workspacePath: workspacePath).sources
         if let facts = agentWorkspaceFactsProvider?() {
-            references.append(contentsOf: AgentWorkspaceContext.references(from: facts))
+            var remaining = facts
+            // 指令链只走 `instructions` 段（`AgentContextAssembly` 的 64KB 预算那一处），
+            // 不再同时进引用块 —— 同一份规矩出现两遍就是两份预算、两种截断口径。
+            remaining.projectRules = nil
+            references.append(contentsOf: AgentWorkspaceContext.references(from: remaining))
         }
 
-        return (references, promptWithNotes)
+        return AgentPromptContext(references: references, promptWithNotes: promptWithNotes,
+                                  instructions: instructions, memory: memory)
+    }
+
+    /// `agentPromptContext` 的返回值（`FR-AGT-CORE-CTX-002` E1 之后多带指令链与记忆两样：
+    /// 它们各有自己的段，不能挤在引用块里）。
+    private struct AgentPromptContext {
+        var references: [AgentContextReference]
+        var promptWithNotes: String
+        var instructions: [AgentProjectRuleSource]
+        var memory: [String]
     }
 
     /// 循环来这里等一个决定。**超时就按「不行」**（`AgentApprovalDecision.timeout`）——

@@ -44,7 +44,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LEDGER_REL = "Docs/Doyah产品开发计划任务清单-macOS.md"
 # 2026-12-14：Doyah Retro 退场（删 82 条 `FR-RTR` 台账行），实测 393 行 ⇒ 下限收到 350。
 LEDGER_FLOOR = 350
-TABLE_FLOOR = 2        # 2026-11-09：真值只剩 2 条（三书合一后按台账复算）；解析失败时行数为 0，空跑防护照旧生效
+TABLE_FLOOR = 1        # 2026-12-28：FR-AGT-CORE-CTX-002 / -CTX-003 / -TOOL-SYS-002 三条双 ✅ 收口后真值只剩 1 条（FR-AGT-TOOL-MEDIA-001 挂起）⇒ 2 → 1；解析失败时行数为 0，空跑防护照旧生效
 
 HEADING_RE = re.compile(r"^###\s*7\.1\s*智能体剩余\s*(\d+)\s*条")
 AGT_RE = re.compile(r"^\|\s*`?(FR-AGT-[A-Z0-9-]+)`?\s*\|")

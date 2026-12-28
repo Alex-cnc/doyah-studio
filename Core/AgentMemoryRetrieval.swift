@@ -110,13 +110,32 @@ public extension AgentMemoryRetrieval {
                            now: Date,
                            limit: Int = 8,
                            calendar: Calendar = .current) -> [AgentContextReference] {
-        let retained = entries.filter { entry in
+        references(retrieve(retained(entries, now: now, calendar: calendar), query: query, limit: limit))
+    }
+
+    /// **记忆段的行**（`FR-AGT-CORE-CTX-002`「记忆固定在记忆段」）：一条一行，正文 + 命中理由。
+    ///
+    /// 与 `references(from:…)` 同一套口径（先按 `FR-AI-15` 滤该忘的，再按相关性挑），
+    /// 差别只在产出形态 —— 记忆进 `【记忆】` 段（`AgentContextAssembly` 的 `memory` 入参），
+    /// 不再走引用块。
+    static func lines(from entries: [AgentMemoryEntry],
+                      query: String,
+                      now: Date,
+                      limit: Int = 8,
+                      calendar: Calendar = .current) -> [String] {
+        retrieve(retained(entries, now: now, calendar: calendar), query: query, limit: limit).map { hit in
+            hit.reason.isEmpty ? hit.entry.note : hit.entry.note + "（" + hit.reason + "）"
+        }
+    }
+
+    /// 该留的那几条（`FR-AI-15` 的该忘的不挂 + 认得出类别的）。
+    static func retained(_ entries: [AgentMemoryEntry], now: Date, calendar: Calendar) -> [AgentMemoryEntry] {
+        entries.filter { entry in
             guard entry.memoryKind != nil else { return false }
             guard let explanation = AgentMemoryReasons.describe(entry: entry, now: now, calendar: calendar) else {
                 return false
             }
             return explanation.isRetained
         }
-        return references(retrieve(retained, query: query, limit: limit))
     }
 }
