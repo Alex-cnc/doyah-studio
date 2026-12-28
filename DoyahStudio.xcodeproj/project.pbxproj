@@ -789,6 +789,7 @@
 		A40B74593EAD1B72E9E9E232 /* TableDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E7741FC99170EFDCE590F2B /* TableDesign.swift */; };
 		A41F62BFAAC2EAAC4D4EDF69 /* SQLGeneratorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A484FFD5DC6FE385D3117DCD /* SQLGeneratorTests.swift */; };
 		A456F49B0937D81BB841ADDE /* NotebookMovePromptTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C165AB182278BEBACA2A3E92 /* NotebookMovePromptTests.swift */; };
+		A45867F698F8A8AA9E1F4960 /* AgentContextCandidate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4151601A2C102C99C8A774F /* AgentContextCandidate.swift */; };
 		A45D257CC03C89C6B0EB9091 /* BackupCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F2F90ED96DFCE3C01A7FC09 /* BackupCommand.swift */; };
 		A4AB61ECC4BC32D4613CB1C7 /* DebugBreakpointsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E6F64BFB7417EC3AA281348 /* DebugBreakpointsTests.swift */; };
 		A560293BFB200714AA718E8F /* AgentDatabaseToolTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 876929342DBB540E7CA0F7AA /* AgentDatabaseToolTests.swift */; };
@@ -2169,6 +2170,7 @@
 		B314D21D99765AB09396E4E4 /* UndoGranularity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UndoGranularity.swift; sourceTree = "<group>"; };
 		B37DBCBB7020023328839820 /* AgentDecisionAuditTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentDecisionAuditTests.swift; sourceTree = "<group>"; };
 		B3F5C57F60F0F1E1E2C89F7C /* XLSXWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XLSXWriter.swift; sourceTree = "<group>"; };
+		B4151601A2C102C99C8A774F /* AgentContextCandidate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentContextCandidate.swift; sourceTree = "<group>"; };
 		B41EABC3B81D84326140D510 /* LicenseScopeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LicenseScopeTests.swift; sourceTree = "<group>"; };
 		B42BA6FB2BD86E07D258CBAA /* WorkspaceAreaView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceAreaView.swift; sourceTree = "<group>"; };
 		B42BE321F5914814D5B12837 /* MemoryGeneralStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryGeneralStore.swift; sourceTree = "<group>"; };
@@ -3248,6 +3250,7 @@
 				65FA85542D2AA2BA81629DBF /* AgentConnectionProbe.swift */,
 				D3C6C1301CE04BD997C3B0C2 /* AgentContext.swift */,
 				6764BC84884366906EFDA1BA /* AgentContextAssembly.swift */,
+				B4151601A2C102C99C8A774F /* AgentContextCandidate.swift */,
 				E998272AAA6916DA3A9F3FD7 /* AgentContextCompression.swift */,
 				C0BDDC2286E5F174FE9C69A3 /* AgentContextEngine.swift */,
 				91CD8AC40D0C81389124AB2A /* AgentContextLedger.swift */,
@@ -4543,6 +4546,7 @@
 				96D463AFE0098D7EF6B51677 /* AgentConnectionProbe.swift in Sources */,
 				6DCA85E26F51773E29663FCC /* AgentContext.swift in Sources */,
 				65AEB8302A7224ACC3AC310C /* AgentContextAssembly.swift in Sources */,
+				A45867F698F8A8AA9E1F4960 /* AgentContextCandidate.swift in Sources */,
 				4D0B5292DAC48AEF8A1FEF3A /* AgentContextCompression.swift in Sources */,
 				2EBA8BEDA14F7E1823CD89E5 /* AgentContextEngine.swift in Sources */,
 				F43EFF6066F465D88DACF351 /* AgentContextLedger.swift in Sources */,
