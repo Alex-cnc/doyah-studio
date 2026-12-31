@@ -690,14 +690,17 @@ public struct AgentLoop: Sendable {
 
         /// 收尾：把压缩读数的**累计**与**配额账本**一并落到返回值上（两条都是「调用方要回写」的东西）。
         /// 没接压缩 / 没接配额 ⇒ 对应字段保持原样（`nil`），旧行为逐字不变。
-        func seal(_ result: AgentLoopResult) -> AgentLoopResult {
+        /// `auditAnswer`：这一份正文要不要算「答复的出处账」（`FR-AGT-QUAL-VERIFY-004`）。
+        /// 意图回显那段是**问用户认不认这份推断**，不是结论 ⇒ 传 `false`（否则 5 条推断全被判「无出处」，
+        /// 真机 2026-12-31：用户看不见回显，只看到「Some claims in this answer have no source」横幅）。
+        func seal(_ result: AgentLoopResult, auditAnswer: Bool = true) -> AgentLoopResult {
             var copy = compression.applied(to: result)
             copy.quotaLedger = quota == nil ? nil : quotaLedger
             copy.stepTrace = trace.records.isEmpty ? nil : trace
             copy.subtaskLedger = ledger.delegations.isEmpty ? nil : ledger
             // **出处账只在这里算一处**：收口是唯一同时拿得到「成文答复」与「本轮真做过的动作」的地方。
             // 没有答复（停止 / 失败）⇒ 不挂账；有答复但一条断言都没有 ⇒ 也不挂（空账没有信息量）。
-            if !copy.text.isEmpty {
+            if auditAnswer, !copy.text.isEmpty {
                 let evidence = AgentEvidenceLedger.collect(executedTools: copy.executedTools)
                 let provenance = AgentAnswerAuditor.audit(answer: copy.text, evidence: evidence)
                 copy.answerProvenance = provenance.claims.isEmpty ? nil : provenance
@@ -742,15 +745,18 @@ public struct AgentLoop: Sendable {
         var activeContext = context
         // ⓪′ **意图回显**（`FR-AGT-PLAN-CLAR-001` ④~⑥ · F2）：字面不全 ⇒ 先揣摩、把推断的意图回显给用户等确认
         //（这一轮不跑主循环）；用户已经说过「对」⇒ 把原话改写成确认回执，接着跑。纯知识问句 / 明确指令一次调用都不多发。
-        if let stage = await Self.intentEchoStage(context: context, client: client) {
+        if let stage = await Self.intentEchoStage(context: context, client: client, audit: audit) {
             if let text = stage.promptOverride { activeContext.userPrompt = text }
             if let echo = stage.echoText {
-                recordTurn(context: activeContext, kind: .model, role: "user",
-                           text: summarise(activeContext.userPrompt), at: startedAt)
+                recordTurn(context: activeContext, kind: .model, role: "user", text: summarise(activeContext.userPrompt), at: startedAt)
                 recordTurn(context: activeContext, kind: .model, role: "assistant", text: echo, at: startedAt)
+                // **回显正文要上屏**（2026-12-31 真机）：界面只吃 `.hopStarted` / `.delta` 两条事件 ——
+                // 只 recordTurn 不 emit ⇒ 用户看不到「我理解你要的是…」，只剩一句「这一轮说完了」。
+                await emit(.hopStarted(index: 0)); await emit(.delta(echo))
+                // 回显不是结论 ⇒ 不过「声明溯源」那一关（`auditAnswer: false`）。
                 return seal(AgentLoopResult(outcome: .finished(text: echo), steps: 1,
                                             executedTools: executed, rejectedTools: rejected,
-                                            usage: usage, text: echo))
+                                            usage: usage, text: echo), auditAnswer: false)
             }
         }
         while true {

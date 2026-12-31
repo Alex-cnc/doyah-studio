@@ -19,7 +19,8 @@ extension AgentLoop {
     /// 2. **纯知识问句 / 明确指令不套回显**（判据 ⑥）：`AgentIntentEcho.route(for:)` 说 `.direct` ⇒ 一次调用都不发。
     /// 3. **用户一否即改方向**（判据 ④）：上一份等确认的清掉、不沿用；对「对」就改写成本轮原话的确认回执。
     static func intentEchoStage(context: AgentLoopContext,
-                                client: LLMStreamingClient) async -> IntentEchoStageResult? {
+                                client: LLMStreamingClient,
+                                audit: (any AgentAuditSink)? = nil) async -> IntentEchoStageResult? {
         guard context.intentEcho else { return nil }
         let store = context.intentEchoStore ?? AgentIntentEchoPendingStore()
         let language = context.replyLanguage ?? AppLanguage.systemDefault
@@ -38,21 +39,51 @@ extension AgentLoop {
         guard AgentIntentEcho.route(for: prompt) == .echo else { return nil }
 
         // ② 一次「揣摩」模型调用（不带工具：这一步只出结构化意图，不执行任何动作）。
+        // **这一次也是模型调用 ⇒ 同样留痕**（`FR-AGT-GUARD-SOUL-002`；2026-12-31 真机：
+        // 揣摩直接 `client.stream`，绕开了主循环那四处 `audit?.record` ⇒ 审计账上第 1 轮一条都没有）。
         var request = context.baseRequest
         request.systemPrompt = AgentIntentGuessPrompt.system()
         request.userPrompt = AgentIntentGuessPrompt.user(text: prompt)
         request.tools = nil
         request.toolChoice = nil
         var raw = ""
+        var usage: LLMUsage?
+        let callStarted = Date()
+        let endpointURL = OpenAICompatibleClient.chatCompletionsURL(from: request.endpoint).absoluteString
         do {
             let stream = try await client.stream(request)
             for try await event in stream {
-                if case .textDelta(let piece) = event { raw += piece }
+                switch event {
+                case .textDelta(let piece): raw += piece
+                case .usage(let reported, _): usage = reported
+                default: break
+                }
             }
         } catch {
+            await audit?.record(AgentActionRecord.makeModelCall(
+                requestSummary: request.userPrompt,
+                model: request.model,
+                durationMilliseconds: Int(Date().timeIntervalSince(callStarted) * 1000),
+                outcome: .failed,
+                detail: "intentGuess · \(error.localizedDescription)",
+                endpoint: endpointURL,
+                sessionID: context.sessionID,
+                hopIndex: 0,
+                chainID: context.chainID))
             // 揣摩没跑成 ⇒ 不拦这一轮：照旧把原话交给主循环（如实降级，不编回显）。
             return nil
         }
+        await audit?.record(AgentActionRecord.makeModelCall(
+            requestSummary: request.userPrompt,
+            model: request.model,
+            durationMilliseconds: Int(Date().timeIntervalSince(callStarted) * 1000),
+            outcome: .generated,
+            detail: "intentGuess",
+            endpoint: endpointURL,
+            usage: usage,
+            sessionID: context.sessionID,
+            hopIndex: 0,
+            chainID: context.chainID))
         guard case .success(let guess) = AgentIntentGuess.parse(raw: raw) else { return nil }
 
         // ③ 回显 + 记下这份等确认的（下一句由它判「对 / 不对」）。

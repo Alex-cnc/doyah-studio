@@ -154,6 +154,74 @@ final class AgentIntentEchoTests: XCTestCase {
         XCTAssertEqual(pending?.guess.hypothesis, "把 README 更新成新版本说明")
     }
 
+    // MARK: - ⑥ 回显正文要上屏 / 不过声明溯源 / 揣摩调用要留痕（2026-12-31 真机三处修）
+
+    private final class RecordingObserver: AgentLoopObserver, @unchecked Sendable {
+        private let lock = NSLock()
+        private var storage: [AgentLoopEvent] = []
+        var events: [AgentLoopEvent] {
+            lock.lock(); defer { lock.unlock() }
+            return storage
+        }
+        func observe(_ event: AgentLoopEvent) async {
+            lock.lock(); storage.append(event); lock.unlock()
+        }
+    }
+
+    private final class RecordingAuditSink: AgentAuditSink, @unchecked Sendable {
+        private let lock = NSLock()
+        private var storage: [AgentActionRecord] = []
+        var records: [AgentActionRecord] {
+            lock.lock(); defer { lock.unlock() }
+            return storage
+        }
+        func record(_ record: AgentActionRecord) async {
+            lock.lock(); storage.append(record); lock.unlock()
+        }
+    }
+
+    /// 真机 2026-12-31：回显正文只进会话文件、没 emit ⇒ App 的对话流只显示一句「这一轮说完了」。
+    func testEchoIsStreamedSoTheAppCanShowIt() async {
+        let client = ScriptedClient([guessHop()])
+        let observer = RecordingObserver()
+        let loop = AgentLoop(client: client, dispatcher: RecordingDispatcher(),
+                             sessionStore: sessionStore, observer: observer)
+
+        _ = await loop.run(context: makeContext("那个东西帮我弄一下"))
+
+        let deltas = observer.events.compactMap { event -> String? in
+            if case .delta(let piece) = event { return piece }
+            return nil
+        }
+        XCTAssertEqual(deltas.count, 1, "回显正文要作为一条增量发给观察口（App 的对话流只吃 .hopStarted / .delta）")
+        XCTAssertTrue(deltas.joined().contains("把 README 更新成新版本说明"), deltas.joined())
+    }
+
+    /// 真机 2026-12-31：回显被「声明溯源」审成 5 条无出处断言并弹横幅 —— 回显不是结论，不该审。
+    func testEchoIsNotAuditedAsADeliverableAnswer() async {
+        let client = ScriptedClient([guessHop()])
+        let loop = AgentLoop(client: client, dispatcher: RecordingDispatcher(), sessionStore: sessionStore)
+
+        let result = await loop.run(context: makeContext("那个东西帮我弄一下"))
+
+        XCTAssertNil(result.answerProvenance, "回显是问用户认不认这份推断，不是结论 —— 不该被声明溯源审查")
+    }
+
+    /// 真机 2026-12-31：揣摩那一次模型调用绕开了循环里的 `audit?.record`，审计账上一条都没有。
+    func testGuessModelCallIsAudited() async {
+        let sink = RecordingAuditSink()
+        let client = ScriptedClient([guessHop()])
+        let loop = AgentLoop(client: client, dispatcher: RecordingDispatcher(),
+                             sessionStore: sessionStore, audit: sink)
+
+        _ = await loop.run(context: makeContext("那个东西帮我弄一下"))
+
+        let calls = sink.records.filter { $0.resolvedOrigin == .modelCall }
+        XCTAssertEqual(calls.count, 1, "揣摩那一次也是模型调用 —— 要留痕（FR-AGT-GUARD-SOUL-002）")
+        XCTAssertEqual(calls.first?.outcome, .generated)
+        XCTAssertTrue(calls.first?.detail?.contains("intentGuess") == true, calls.first?.detail ?? "nil")
+    }
+
     // MARK: - ② 用户一否即改方向 / 说「对」才动手（判据 ④）
 
     func testConfirmationRewritesPromptAndRunsTask() async {
