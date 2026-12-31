@@ -453,7 +453,8 @@ public final class CloudSyncService: @unchecked Sendable {
     public let endpoints: CloudSyncEndpoints
 
     private let transport: CloudAuthTransport
-    private let stateStore: CloudSyncStateStore
+    /// 注：同 `ledger` —— `CloudSyncService+Restore.swift` 拉完要把游标落盘。
+    let stateStore: CloudSyncStateStore
     private let tokenProvider: @Sendable () throws -> String
     /// 续期器：拿刷新令牌换新访问令牌并**写回凭据存储**（`CloudAuthClient.refresh()`）。
     /// 没有它时行为与旧版一致（过期即抛错）——给测试与无会话场景留退路。
@@ -468,12 +469,16 @@ public final class CloudSyncService: @unchecked Sendable {
     private let now: @Sendable () -> Date
 
     /// 本地账（决胜结果与两版兜底都落在这里；`云B` 的 `SyncLedger`）。
-    public private(set) var ledger: SyncLedger
+    /// 注：`internal(set)` 而非 `private(set)` —— `CloudSyncService+Restore.swift`（同模块另一文件）要在全量还原里推进决胜账。
+    public internal(set) var ledger: SyncLedger
 
-    private var state: CloudSyncState
+    /// 注：同 `ledger`，`CloudSyncService+Restore.swift` 要从这里读游标、写 `revByUID`。
+    var state: CloudSyncState
 
     /// 单页拉取上限（`IR-15` 分页）。
     public var pageLimit: Int = 200
+    /// 全量还原最多拉几页（保护：200 条/页 × 500 页 = 十万条）。
+    public var maxRestorePages: Int = 500
 
     public init(
         endpoints: CloudSyncEndpoints,
@@ -641,27 +646,7 @@ public final class CloudSyncService: @unchecked Sendable {
 
     /// 一页记录（`IR-15`）：`updated_after=<游标>` 取回、滤掉同刻已见过的那些。
     public func fetchPage(token: String, family: SyncFamily = .note) throws -> [CloudNoteRow] {
-        var query: [(String, String)] = [("select", "*"), ("order", "updated_at.asc"), ("limit", String(pageLimit))]
-        // 游标**按家族各读各的**（`CloudSyncState.cursor(for:)`）：两条表的 `updated_at` 序列
-        // 互不相干，共用一格会把「比笔记旧的那半页待办」当成已见过（下行静默丢条）。
-        if let after = state.cursor(for: family).updatedAfter {
-            query.append(("updated_at", "gte.\(CloudSyncCoding.iso8601String(after))"))
-        }
-        let response = try send(
-            CloudAuthHTTPRequest(
-                method: "GET",
-                url: endpoints.tableURL(family.tableName, query: query),
-                headers: ["Authorization": "Bearer \(token)"]
-            )
-        )
-        guard (200...299).contains(response.status) else {
-            throw CloudSyncError.server(code: "HTTP_\(response.status)", status: response.status)
-        }
-        do {
-            return try CloudSyncCoding.decoder().decode([CloudNoteRow].self, from: response.body)
-        } catch {
-            throw CloudSyncError.malformedResponse
-        }
+        try fetchPage(token: token, family: family, updatedAfter: state.cursor(for: family).updatedAfter)
     }
 
     /// 增量下拉一页并应用到本地账（`IR-15`）。
@@ -807,7 +792,7 @@ public final class CloudSyncService: @unchecked Sendable {
 
     // MARK: 内部 · 网络
 
-    private func requireToken() throws -> String {
+    func requireToken() throws -> String {
         do {
             // 到期前（调用方按 60 秒余量判）先续期再取令牌：契约 §3.4.8「令牌自动续期」。
             // **先记代数、再判到期**：并发的 8 个请求会读到同一个代数，先拿到锁的那个真续期，
@@ -867,7 +852,7 @@ public final class CloudSyncService: @unchecked Sendable {
         }
     }
 
-    private func send(_ request: CloudAuthHTTPRequest, allowReauth: Bool = true) throws -> CloudAuthHTTPResponse {
+    func send(_ request: CloudAuthHTTPRequest, allowReauth: Bool = true) throws -> CloudAuthHTTPResponse {
         var headers = request.headers
         headers["Content-Type"] = "application/json"
         headers["Accept"] = "application/json"

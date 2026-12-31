@@ -749,6 +749,7 @@
 		9A0B8C1E22CF11446FF0DFBE /* WorkspaceTabStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36E44C47B40FBC90C620CCA8 /* WorkspaceTabStrip.swift */; };
 		9A52DE92A6C76AFEBBB71578 /* SSHTunnelWiringTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91818024008EC872EC3986F7 /* SSHTunnelWiringTests.swift */; };
 		9A6BB06889D1DB4F57D13000 /* AgentEgressSealTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFD34164B27317EB6828A996 /* AgentEgressSealTests.swift */; };
+		9A817A573458928008551271 /* CloudSyncService+Restore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A71381EBCA4ECF0F4F3BACC3 /* CloudSyncService+Restore.swift */; };
 		9A87230DAF2F6666E550DB27 /* NoteNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66D350CC650D825E1A929FC3 /* NoteNavigation.swift */; };
 		9AD63853D74DD3071E5CF3C1 /* TodoStorageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0479CF873290A97B82742B1 /* TodoStorageTests.swift */; };
 		9AE28B32F601624AFFE5001B /* AgentIMOutboundSendTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A98B2FF0160B74DA3783648A /* AgentIMOutboundSendTests.swift */; };
@@ -954,6 +955,7 @@
 		C6154926151AFC416EA89B0F /* MultiCursor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98ECE349080FB4D8CD2D9F24 /* MultiCursor.swift */; };
 		C65BC62DF91CF7C2B6D63CF3 /* AgentExtensionPointsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECA74044DF396DB2C1FF20CC /* AgentExtensionPointsTests.swift */; };
 		C65D3455A373ED9ADA1ECBC4 /* AgentClaimTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F02B25F23A0CCFF503E2A79 /* AgentClaimTrace.swift */; };
+		C6BC16F1D2E3DAC1795CA203 /* NoteCloudRestoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E8D41C31F9C00445ED3A0F9 /* NoteCloudRestoreTests.swift */; };
 		C6FF05B86AC0B6955F9F430D /* DatabaseStatsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C15BD464126E73010FF0727B /* DatabaseStatsTests.swift */; };
 		C701514C9E4E1E5B06157C52 /* AgentScheduleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8286453AD87DA8EEBE3C7D7E /* AgentScheduleTests.swift */; };
 		C72C9F752F3B7AA849C0548A /* ToolbarIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC7C23FC1D7DA0DAE8E75B23 /* ToolbarIcon.swift */; };
@@ -1036,6 +1038,7 @@
 		D41E8990DC861A9582F84F4F /* AgentSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C022953682128554895CDE3 /* AgentSessionTests.swift */; };
 		D4422C1770864D1B5FA9C0B8 /* HTMLPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AEB36C734F351F5D32A6590 /* HTMLPreviewView.swift */; };
 		D466908E4E7BAD6FB7A9B247 /* AgentContextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED94ED7EAA4E6496BF8B0C84 /* AgentContextTests.swift */; };
+		D4A2ADEB51046F95B1C802CE /* NoteCloudRestore.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED2B30D0BB13699F5C171F25 /* NoteCloudRestore.swift */; };
 		D4B950F20C15ECEFA3FD8068 /* AgentThinkingStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA2E428BC650324434706D5B /* AgentThinkingStream.swift */; };
 		D50498B2EB11ACFECF5B3CEB /* AgentCodeAndOrchestrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEF7A58B20ECF80D9C6F7E80 /* AgentCodeAndOrchestrationTests.swift */; };
 		D532B605B9A690DCB762181F /* FoundationSecurityScopedBookmarking.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF0B97CE0F60557E9F1BB533 /* FoundationSecurityScopedBookmarking.swift */; };
@@ -1634,6 +1637,7 @@
 		3E0E7997E32621F29D734463 /* AgentEditJournalTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentEditJournalTests.swift; sourceTree = "<group>"; };
 		3E40EF5C973A5B38B3FBFFFF /* rg */ = {isa = PBXFileReference; path = rg; sourceTree = "<group>"; };
 		3E6523603226B14944DB3254 /* ObjectSearchPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObjectSearchPanel.swift; sourceTree = "<group>"; };
+		3E8D41C31F9C00445ED3A0F9 /* NoteCloudRestoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteCloudRestoreTests.swift; sourceTree = "<group>"; };
 		3EF953EDD3AA3E8E6107C2AE /* AgentActionGateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentActionGateTests.swift; sourceTree = "<group>"; };
 		3F09A34A32E1BCEB3CFAC9EF /* AgentProjectRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentProjectRules.swift; sourceTree = "<group>"; };
 		3F66EBD18DD42BF64B42CF38 /* LLMRetry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LLMRetry.swift; sourceTree = "<group>"; };
@@ -2108,6 +2112,7 @@
 		A5D246204EDD370F17895942 /* AgentQuotaPersistenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentQuotaPersistenceTests.swift; sourceTree = "<group>"; };
 		A60337209C66AC5DE283C27C /* ConnectionFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionFormView.swift; sourceTree = "<group>"; };
 		A6A104E0F62586CFE7DA445C /* AgentSchedulePresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentSchedulePresentationTests.swift; sourceTree = "<group>"; };
+		A71381EBCA4ECF0F4F3BACC3 /* CloudSyncService+Restore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CloudSyncService+Restore.swift"; sourceTree = "<group>"; };
 		A7C73242D6C68919BFD613E3 /* AgentToolSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentToolSummary.swift; sourceTree = "<group>"; };
 		A80A13B3F1B9B1D0B4BE7148 /* NoteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteTests.swift; sourceTree = "<group>"; };
 		A80F3E59CA98EF69B8569735 /* LicenseScope.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LicenseScope.swift; sourceTree = "<group>"; };
@@ -2441,6 +2446,7 @@
 		ECA74044DF396DB2C1FF20CC /* AgentExtensionPointsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentExtensionPointsTests.swift; sourceTree = "<group>"; };
 		ECBE3B2AB9659799859C0E25 /* TodoSyncFamilyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodoSyncFamilyTests.swift; sourceTree = "<group>"; };
 		ECF3678B931BF2EDCC5FA82B /* NotebookEditPromptTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotebookEditPromptTests.swift; sourceTree = "<group>"; };
+		ED2B30D0BB13699F5C171F25 /* NoteCloudRestore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteCloudRestore.swift; sourceTree = "<group>"; };
 		ED589BEB8A1F97CC6E523575 /* EditorTextSyncTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorTextSyncTests.swift; sourceTree = "<group>"; };
 		ED607403CD8E32896432C6BE /* ExecutionRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExecutionRegistry.swift; sourceTree = "<group>"; };
 		ED94ED7EAA4E6496BF8B0C84 /* AgentContextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentContextTests.swift; sourceTree = "<group>"; };
@@ -3039,6 +3045,7 @@
 				CCADC37BB5BF2B221BF615C7 /* NotebookStorageTests.swift */,
 				66CB005D8F870189BDF054BB /* NotebookTests.swift */,
 				1AAFA15AC5090BD659A54969 /* NoteCaptureTests.swift */,
+				3E8D41C31F9C00445ED3A0F9 /* NoteCloudRestoreTests.swift */,
 				D5B513E42CC7DADE6A4CDFAC /* NoteCrashSafetyTests.swift */,
 				FBE5308316B042A4E78A4DF1 /* NoteDataBoundaryTests.swift */,
 				FD10A6FC2CA6EBB8B24B5A05 /* NoteDeletionTombstoneTests.swift */,
@@ -3970,6 +3977,8 @@
 			children = (
 				4102C0AE26307138311FD4CA /* CloudAuth.swift */,
 				5F9C788FBC8BF62708BE76C5 /* CloudSyncService.swift */,
+				A71381EBCA4ECF0F4F3BACC3 /* CloudSyncService+Restore.swift */,
+				ED2B30D0BB13699F5C171F25 /* NoteCloudRestore.swift */,
 				35B506BD980F332838FB0A6C /* SyncConflictResolution.swift */,
 				999C59DA4999B07BBACCD6CD /* SyncCore.swift */,
 				A47AC2173A3410C94267452F /* SyncQueue.swift */,
@@ -4705,6 +4714,7 @@
 				A01CF647E9E3C310536142AF /* CancellationNoise.swift in Sources */,
 				64F71A17B1CBEDBF75DF58F5 /* CellInspector.swift in Sources */,
 				D6D9E19D3BDA59EFB6A5213B /* CloudAuth.swift in Sources */,
+				9A817A573458928008551271 /* CloudSyncService+Restore.swift in Sources */,
 				5782CBEDCBEA2A2DFC301F4A /* CloudSyncService.swift in Sources */,
 				2B285D138A2CE090E4B828A0 /* CodeAutoPairing.swift in Sources */,
 				A7EA76145F928F55710695FD /* CodeCommentToggle.swift in Sources */,
@@ -4837,6 +4847,7 @@
 				6E3EA4756C1188F14087DE6A /* NoteBody.swift in Sources */,
 				BD1B4A7A6E22B8BD7CA5AD44 /* NoteBodyMigration.swift in Sources */,
 				E18C84F1EE4482C9F2747304 /* NoteCapture.swift in Sources */,
+				D4A2ADEB51046F95B1C802CE /* NoteCloudRestore.swift in Sources */,
 				14103070FFC39C6658D5C5FD /* NoteDatabase.swift in Sources */,
 				65EFAB1596C4AAEB80F843E0 /* NoteHTMLExport.swift in Sources */,
 				5F064F8758DEC19B522E3572 /* NoteLandingPage.swift in Sources */,
@@ -5338,6 +5349,7 @@
 				C5D4B80CBD03EB86FC8C7288 /* NoteBodyMigrationTests.swift in Sources */,
 				2BD93F294EDBDA96CC9924A1 /* NoteBodyTests.swift in Sources */,
 				B3FA64B042D321443C0AC8A7 /* NoteCaptureTests.swift in Sources */,
+				C6BC16F1D2E3DAC1795CA203 /* NoteCloudRestoreTests.swift in Sources */,
 				3534A18ED8EE13A1DD211FF9 /* NoteCrashSafetyTests.swift in Sources */,
 				B1EA42C36321C0335ABD4F07 /* NoteDataBoundaryTests.swift in Sources */,
 				E64329A8F6D0476ADAA86ABE /* NoteDeletionTombstoneTests.swift in Sources */,

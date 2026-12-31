@@ -752,6 +752,18 @@
       "kind": "text",
       "maxSites": 3,
       "reason": "2026-12-14 元数据族搬进 `DoyahMetadataCore`：`reloadDataTaskRuns` 的 catch 分支改读宿主 seam（插件里不许 import `ErrorPresenter`，那是平台层）。同一句话的等价形状在 Export/Connection 插件里已在面内，这里按新形状登记，`unknownBudget` 保持 128 不动。2026-12-14 笔记族再出 target（`DoyahNotesFeatureCore`）：`exportNotes(_:to:)` 与 `importNotes(from:)` 两处 catch 里 `L(.notesExportFailed, …)` / `L(.notesImportFailed, …)` 的实参同一形状（`host?.errorText(for: error) ?? error.localizedDescription`）⇒ 处数 1 → 3（本族新增 2 处，同一形状不新建条目）。"
+    },
+    {
+      "shape": ".created",
+      "kind": "number",
+      "maxSites": 1,
+      "reason": "2026-12-31 `FR-NTS-NOTE-SYNC-001` ⑥（从云端全量还原）：`App/Features/Notes/AppState+Notes.swift` 的 `L(.notesCloudRestoreDone, totals.created, totals.updated)` 第 1 个 `%d` 槽。类型有出处：`Plugins/Notes/Sources/NoteSync/NoteCloudRestore.swift:6` `public var created: Int` —— 门禁判不出成员访问的类型，按形状登记（kind=number，进 A′ 槽位交叉检查）；比照 `<found>` 先例。"
+    },
+    {
+      "shape": ".updated",
+      "kind": "number",
+      "maxSites": 1,
+      "reason": "同上第 2 个 `%d` 槽：`Plugins/Notes/Sources/NoteSync/NoteCloudRestore.swift:8` `public var updated: Int`。"
     }
   ],
   "exceptions": []

@@ -208,6 +208,10 @@ public enum LKey: String, CaseIterable, Sendable {
     case accountSyncHintOn
     case accountSyncHintOff
     case accountSyncNeedsSignIn
+    case notesCloudRestore
+    case notesCloudRestoreDone
+    case notesCloudRestoreNeedsSync
+    case notesCloudRestoreFailed
     case accountRecoveryEntry
     case accountRecoveryDeferred
 
@@ -4059,6 +4063,10 @@ public enum LocalizedStrings {
         .accountSyncHintOn: [.simplifiedChinese: "只同步笔记正文与随正文的元数据；附件单列。", .english: "Only note bodies and their metadata sync; attachments are handled separately."],
         .accountSyncHintOff: [.simplifiedChinese: "关闭时不会向云端发送任何内容。", .english: "While off, nothing is sent to the cloud."],
         .accountSyncNeedsSignIn: [.simplifiedChinese: "登录后才能开启云同步。", .english: "Sign in first to turn on cloud sync."],
+        .notesCloudRestore: [.simplifiedChinese: "从云端全量还原笔记…", .english: "Restore All Notes from Cloud…"],
+        .notesCloudRestoreDone: [.simplifiedChinese: "已从云端还原：新建 %d 条 / 更新 %d 条。", .english: "Restored from the cloud: %d created / %d updated."],
+        .notesCloudRestoreNeedsSync: [.simplifiedChinese: "先从「账户与同步…」登录并打开「同步到云端」，才能从云端还原。", .english: "Sign in under Account & Sync and turn on Sync to the cloud first."],
+        .notesCloudRestoreFailed: [.simplifiedChinese: "从云端还原中断：已落库的可能只是一部分，请检查网络后再试一次。", .english: "Cloud restore stopped part-way: only some notes may have been written. Check the network and try again."],
         .accountRecoveryEntry: [.simplifiedChinese: "找回 / 重置口令…", .english: "Recover or reset password…"],
         .accountRecoveryDeferred: [.simplifiedChinese: "这个入口先留着：找回 / 重置的本体还没做。重置后该账号的既有会话会全部作废。", .english: "This entry point is reserved: the reset flow itself isn't built yet. A reset invalidates every existing session for that account."],
         .menuFormat: [.simplifiedChinese: "格式化代码", .english: "Format Code"],

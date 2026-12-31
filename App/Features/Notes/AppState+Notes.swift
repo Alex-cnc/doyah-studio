@@ -586,4 +586,40 @@ extension AppState: NotesHost {
     func notePrivacyAuthorizer() -> any NotePrivacyAuthorizing {
         SystemNotePrivacyAuthorizer()
     }
+
+    // MARK: - 从云端全量还原（`FR-NTS-NOTE-SYNC-001` 判据 ⑥）
+
+    /// 命令入口（「笔记」菜单 / ⌘K 面板都走这一条）：进笔记面之后调一次从云端还原。
+    func requestCloudRestore() {
+        Task { await restoreNotesFromCloud() }
+    }
+
+    /// ⑥ **本地数据丢失后从云端副本全量还原**：拉全量 → 逐页落库 → 重读笔记列表 → 报读数。
+    ///
+    /// 三条口径：
+    ///   · 同步开关没开 / 没登录 ⇒ 如实说一句，一个字节都不动（判据 ⑦「云端可关闭」同一条）；
+    ///   · 中途断了 ⇒ 结论里说「可能只落了一部分」，不假装全还原；
+    ///   · 落库走 `NoteCloudRestore`（云端行 → 本地库：新建 / 更新 / 墓碑三态，一行坏不挡其余）。
+    @MainActor
+    func restoreNotesFromCloud() async {
+        guard CloudSyncPreference.isEnabled() else {
+            statusMessage = L(.notesCloudRestoreNeedsSync)
+            return
+        }
+        do {
+            let service = try cloudSync()
+            let applier = NoteCloudRestore(library: NoteLibrary.defaultLibrary())
+            var totals = NoteCloudRestoreReport()
+            let report = try await service.restoreAll { rows in
+                let page = try await applier.apply(rows)
+                totals.add(page)
+            }
+            await reloadNotes()
+            statusMessage = report.complete
+                ? L(.notesCloudRestoreDone, totals.created, totals.updated)
+                : L(.notesCloudRestoreFailed)
+        } catch {
+            statusMessage = L(.notesCloudRestoreFailed)
+        }
+    }
 }

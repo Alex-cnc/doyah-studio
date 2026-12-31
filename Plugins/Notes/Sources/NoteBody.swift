@@ -230,6 +230,52 @@ public enum NoteBodyExchange {
         return "{\"version\":\(body.version),\"spans\":[\(spans)]}"
     }
 
+    /// **交换面 → 内部模型**（下行唯一入口：`FR-NTS-NOTE-SYNC-001` 判据 ⑥「从云端副本恢复」用它）。
+    ///
+    /// 与 `json(_:)` 互为逆：认 `{"version":N,"spans":[{"type","content","styles":{…},"link"?,"checked"?}]}`。
+    /// 形状不对（不是 JSON / 没有 `spans` 数组）⇒ `nil`（不猜）；
+    /// 认不出的 `type` 字面量原样留进 `unknownFields`（前向兼容：老版本读新数据不丢字段）。
+    public static func parse(_ json: String) -> NoteBody? {
+        guard let data = json.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        let version = (object["version"] as? Int) ?? NoteBodyFormat.currentVersion
+        guard let rawSpans = object["spans"] as? [[String: Any]] else { return nil }
+        let spans: [NoteSpan] = rawSpans.map { raw in
+            let typeRaw = (raw["type"] as? String) ?? "TEXT"
+            let checked = (raw["checked"] as? Bool) ?? false
+            let stylesObject = (raw["styles"] as? [String: Any]) ?? [:]
+            var styles: Set<NoteSpan.Style> = []
+            if (stylesObject["bold"] as? Bool) == true { styles.insert(.bold) }
+            if (stylesObject["italic"] as? Bool) == true { styles.insert(.italic) }
+            if (stylesObject["underline"] as? Bool) == true { styles.insert(.underline) }
+            if (stylesObject["code"] as? Bool) == true { styles.insert(.code) }
+            var unknown: [String: NoteJSONValue] = [:]
+            var block: NoteSpan.Block?
+            if typeRaw != "TEXT" {
+                if let recognized = NoteSpan.Block.from(exchangeType: typeRaw, checked: checked) {
+                    block = recognized
+                } else {
+                    // 不认得的块级类型：原样留住（写回时一并带出）
+                    unknown["type"] = .string(typeRaw)
+                    if raw["checked"] != nil { unknown["checked"] = .bool(checked) }
+                }
+            } else if raw["checked"] != nil {
+                unknown["checked"] = .bool(checked)
+            }
+            return NoteSpan(
+                text: (raw["content"] as? String) ?? "",
+                styles: styles,
+                color: (stylesObject["color"] as? String).flatMap { $0 == "#000000" ? nil : $0 },
+                size: (stylesObject["fontSize"] as? Int).flatMap { $0 == 16 ? nil : $0 },
+                link: raw["link"] as? String,
+                backgroundColor: stylesObject["backgroundColor"] as? String,
+                block: block,
+                unknownFields: unknown
+            )
+        }
+        return NoteBody(version: version, spans: spans)
+    }
+
     /// 单个 span：`type` → `content` → `styles` →（有值才写）`link` · `checked`。
     private static func spanJSON(_ span: NoteSpan) -> String {
         var parts: [String] = []

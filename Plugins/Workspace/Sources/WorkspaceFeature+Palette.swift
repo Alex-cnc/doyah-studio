@@ -133,6 +133,10 @@ extension WorkspaceFeature {
         case "notesImportBackup":
             guard host?.enterNotesAreaForNotesCommand() == true else { return }
             notesArchiveRequest = .importPackage
+        // 从云端全量还原（`FR-NTS-NOTE-SYNC-001` 判据 ⑥）：进笔记面后由宿主动手（它才拿得到云同步服务与笔记库）。
+        case "notesRestoreCloud":
+            guard host?.enterNotesAreaForNotesCommand() == true else { return }
+            host?.requestCloudRestore()
         case "schemaDiff": isSchemaDiffPresented = true
         case "erDiagram": isERDiagramPresented = true
         case "serverObjects":

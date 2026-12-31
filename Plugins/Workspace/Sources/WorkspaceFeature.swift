@@ -85,6 +85,8 @@ public protocol WorkspaceHost: AnyObject {
     func beginNewNotebook(inShelf shelfUid: String?)
     func beginQuickCapture()
     func selectNotesScope(_ scope: NotesScope)
+    /// 从云端副本全量还原笔记（`FR-NTS-NOTE-SYNC-001` 判据 ⑥；动作在宿主那边跑）。
+    func requestCloudRestore()
     var notesSearchScope: NotesSearchScope { get set }
     var notesArchiveRequest: NoteArchiveRequest? { get set }
 

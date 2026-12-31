@@ -69,6 +69,8 @@ enum AppCommandCatalog {
             item("notesExportPlainText", .notesExportPlainText, "export plain text txt 导出 纯文本", "export notes plain text", .paletteCategoryNotes),
             item("notesExportBackup", .notesExportBackup, "export backup package 导出 备份包 迁移", "export notes backup", .paletteCategoryNotes),
             item("notesImportBackup", .notesImportBackup, "import backup restore 导入 备份包 还原", "import notes backup", .paletteCategoryNotes),
+            // 从云端全量还原（`FR-NTS-NOTE-SYNC-001` 判据 ⑥）：本地库丢了之后从云端副本整份拉回来。
+            item("notesRestoreCloud", .notesCloudRestore, "restore cloud full 还原 恢复 云端 笔记", "restore notes from cloud", .paletteCategoryNotes),
             item("noteSearchScopeCurrent", .notesSearchScopeCurrent, "scope current 搜索范围 当前 笔记本", "search scope current", .paletteCategoryNotes),
             item("noteSearchScopeAll", .notesSearchScopeAll, "scope all notebooks 搜索范围 全部 笔记本", "search scope all notebooks", .paletteCategoryNotes),
             item("noteFavorites", .notesFavorites, "favorites 已收藏 收藏", "favorites", .paletteCategoryNotes),
@@ -118,6 +120,8 @@ enum AppCommandCatalog {
         "notesExportPlainText",
         "notesExportBackup",
         "notesImportBackup",
+        // 从云端全量还原（`FR-NTS-NOTE-SYNC-001` 判据 ⑥）。
+        "notesRestoreCloud",
     ]
 
     /// 按上面的顺序取出「笔记」菜单的成员（`N-UI-4`：进笔记面时菜单栏多出这个菜单）。

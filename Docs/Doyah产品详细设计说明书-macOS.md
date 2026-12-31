@@ -3,7 +3,8 @@
 
 | 版本 | 日期 | 变更要点（逐轮细节看 git 提交） |
 |---|---|---|
-| **v1.3.32** | 2026-12-28 | §3.41 `FR-AGT-CORE-CTX-003` 行订正：`AgentContextCandidate` 已拆到 `Core/AgentContextCandidate.swift`（上一版仍写在 `AgentIntentContextSelection.swift` 名下）|
+| **v1.3.33** | 2026-12-29 | **笔记云同步判据 ⑥（全量还原）落点登记**：§2.2 落点表「笔记」行补 `CloudSyncService+Restore.swift`（`restoreAll`：不看本地游标、按页拉到底）/ `NoteCloudRestore.swift`（云端行落真 SQLite 库：交换面正文 `NoteBodyExchange.parse`、新建/更新/墓碑三态）|
+| v1.3.32 | 2026-12-28 | §3.41 `FR-AGT-CORE-CTX-003` 行订正：`AgentContextCandidate` 已拆到 `Core/AgentContextCandidate.swift`（上一版仍写在 `AgentIntentContextSelection.swift` 名下）|
 | v1.3.31 | 2026-12-28 | **FR-AGT 三条落地**：§3.41 `FR-AGT-CORE-CTX-002` 行补生产接线（`AgentSkillBook` / `AgentMemoryRetrieval.lines` / `AgentProjectRules.load`）· `FR-AGT-CORE-CTX-003` 行由「待建」改「已落」（`Core/AgentIntentContextSelection.swift` + 6 例）|
 | v1.3.30 | 2026-12-27 | §3.41 E1 行改「已落」（`Core/AgentContextAssembly.swift` + `AgentSystemPrompt.build` 走装配器 + 11 例）|
 | v1.3.29 | 2026-12-27 | §3.41 F2 行改「已落」（`Core/AgentIntentGuess.swift` / `AgentIntentEcho.swift` / `AgentIntentEchoStore.swift` / `AgentIntentEchoStage.swift` + `AgentLoop` 意图回显阶段 + 14 例）|
@@ -192,7 +193,7 @@
 | 智能体回合 | `Core/AgentLoop.swift`、`AgentToolRegistry.swift`、`AgentStandardDispatcher.swift`、`AgentSQLGenerator.swift` | 概要设计 §18.1 |
 | 审批与审计 | `Core/AgentApprovalGate.swift`、`AgentAudit.swift`、`AgentPlanRows.swift` | 概要设计 §5.4 / §6.3 |
 | 会话与上下文 | `Core/AgentSession.swift`、`AgentContext.swift`、`AgentMemory.swift` | 概要设计 §4.10 / §5.1 |
-| 笔记 | `Plugins/Notes/Sources/NoteStorage/`（`NoteLibrary`、`NoteDatabase`、`NoteAutosave`）、`NoteSync/`（`CloudSyncService`、`SyncQueue`） | 概要设计 §15 |
+| 笔记 | `Plugins/Notes/Sources/NoteStorage/`（`NoteLibrary`、`NoteDatabase`、`NoteAutosave`）、`NoteSync/`（`CloudSyncService`、`SyncQueue`、`CloudSyncService+Restore`（`restoreAll` 全量还原 · 判据 ⑥）、`NoteCloudRestore`（云端行落库）） | 概要设计 §15 |
 | 内嵌浏览器 | `App/Views/BrowserTabView.swift`、`Core/BrowserTabStore.swift`、`Platform/macOS/WebKitBrowserEngine.swift` | 概要设计 §3.1 |
 | 命令登记 | `App/AppCommandCatalog.swift` | 概要设计 §8.3 / §8.9 |
 
