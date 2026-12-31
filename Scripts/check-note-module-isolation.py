@@ -126,6 +126,10 @@ NOTE_SOURCES = [
     "Plugins/Notes/Sources/NoteStorage/NoteLibrary.swift",
     "Plugins/Notes/Sources/NoteStorage/NoteLibraryMigration.swift",
     "Plugins/Notes/Sources/NoteStorage/NoteSearchDisclosure.swift",
+    # 2026-12-31 `FR-NTS-NOTE-SYNC-001` ⑥（从云端全量还原）：两份新文件都只 `import Foundation`、
+    # 不碰数据库 / Ultra 类型 ⇒ 按笔记侧登记（不是宿主侧适配层）。
+    "Plugins/Notes/Sources/NoteSync/CloudSyncService+Restore.swift",
+    "Plugins/Notes/Sources/NoteSync/NoteCloudRestore.swift",
 ]
 
 # 刻意**不在**清单里的笔记相关文件：它们按设计就引用 Ultra 侧类型，属于宿主侧适配层。

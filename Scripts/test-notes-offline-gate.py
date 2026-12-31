@@ -116,6 +116,10 @@ TREE_FILES = [
     "Plugins/Notes/Sources/NoteSync/CloudSyncService.swift",
     "Plugins/Notes/Sources/NoteSync/SyncCore.swift",
     "Plugins/Notes/Sources/NoteSync/SyncQueue.swift",
+    # 2026-12-31 `FR-NTS-NOTE-SYNC-001` ⑥（从云端全量还原）：两份新件在解耦门禁的 NOTE_SOURCES 与
+    # 本标准 outOfScope 里都登记了 ⇒ 夹具必须与台账声明同集合（少带一个，「干净副本」就假红）
+    "Plugins/Notes/Sources/NoteSync/CloudSyncService+Restore.swift",
+    "Plugins/Notes/Sources/NoteSync/NoteCloudRestore.swift",
     "Tests/NoteTests.swift",
     "Tests/NoteBodyTests.swift",
     "Tests/NoteDataBoundaryTests.swift",

@@ -336,6 +336,18 @@
       "bannedTokenHits": 0,
       "reason": "同步队列（本轮实测命中令牌表 0 处）—— 同上：逐件登记，等前门定性",
       "layer": "core"
+    },
+    {
+      "path": "Plugins/Notes/Sources/NoteSync/CloudSyncService+Restore.swift",
+      "bannedTokenHits": 0,
+      "reason": "云同步全量还原（`FR-NTS-NOTE-SYNC-001` ⑥：`restoreAll` 按页拉到底）—— 只 `import Foundation`、本轮实测命中令牌表 0 处；它是 `CloudSyncService` 的扩展，同族逐件登记在面外等前门定性（同 SyncCore / SyncQueue）",
+      "layer": "core"
+    },
+    {
+      "path": "Plugins/Notes/Sources/NoteSync/NoteCloudRestore.swift",
+      "bannedTokenHits": 0,
+      "reason": "云端行 → 本地库的落库器（新建 / 更新 / 墓碑）—— 只 `import Foundation`、本轮实测命中令牌表 0 处；同族逐件登记在面外等前门定性",
+      "layer": "core"
     }
   ],
   "bannedTokens": [
